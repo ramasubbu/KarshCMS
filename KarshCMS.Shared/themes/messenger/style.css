@@ -1,0 +1,23 @@
+/* Messenger: Chat-bubble shapes in fresh green. */
+@font-face{font-family:"Poppins";src:url(/theme/_core/fonts/poppins-regular.woff) format("woff");font-weight:400;font-display:swap}
+@font-face{font-family:"Poppins";src:url(/theme/_core/fonts/poppins.woff) format("woff");font-weight:600 700;font-display:swap}
+:root{--line:#cfe6db;--soft:#4f6d61;--tint:#def4e9;--on-accent:#fff;--head:"Poppins","Segoe UI",system-ui,"Noto Sans","Noto Sans Tamil","Noto Sans Devanagari",sans-serif;--font:"Poppins","Segoe UI",system-ui,"Noto Sans","Noto Sans Tamil","Noto Sans Devanagari",sans-serif}
+h1,h2,h3,.brand b{font-family:var(--head)}
+.row-header{border:0}
+.menu a{border-radius:18px 18px 18px 4px}
+.menu a[aria-current]{background:var(--accent);color:#fff}
+.tile{border:0;background:#fff;border-radius:22px 22px 22px 5px;box-shadow:0 2px 10px #0b73501a}
+.tile:nth-child(even){background:#d9f3e5;border-radius:22px 22px 5px 22px}
+.doors{display:flex;flex-wrap:wrap;gap:.8rem;border:0;background:none;overflow:visible}
+.door{border-radius:22px 22px 5px 22px;background:var(--accent);color:#fff}
+.door b{color:#fff}
+.door small{color:#d5f3e4}
+.door:hover{background:#095f42}
+.door:nth-child(even){border-radius:22px 22px 22px 5px;background:#ffcf56}
+.door:nth-child(even) b,.door:nth-child(even) small{color:#3e2c00}
+.btn{border-radius:99px}
+.bubble.mine{background:#c7f0dc}
+.row-footer{background:#0d3426;color:#d5f3e4;border:0}
+.row-footer a,.row-footer .menu a{color:#d5f3e4}
+.row-footer .menu a[aria-current]{background:none;text-decoration:underline}
+.row-footer::before,body:not(.path-front) .row-header::after{content:"";display:block;height:12px;background:url(pattern.svg) 0 0/40px 12px repeat-x}

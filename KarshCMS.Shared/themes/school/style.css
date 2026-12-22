@@ -1,0 +1,19 @@
+/* School ERP: Blue skies, a yellow bus and playful rounded shapes. */
+@font-face{font-family:"Poppins";src:url(/theme/_core/fonts/poppins-regular.woff) format("woff");font-weight:400;font-display:swap}
+@font-face{font-family:"Poppins";src:url(/theme/_core/fonts/poppins.woff) format("woff");font-weight:600 700;font-display:swap}
+:root{--line:#cfe3ef;--soft:#516b7e;--tint:#e3f2fb;--on-accent:#fff;--head:"Poppins","Segoe UI",system-ui,"Noto Sans","Noto Sans Tamil","Noto Sans Devanagari",sans-serif;--font:"Poppins","Segoe UI",system-ui,"Noto Sans","Noto Sans Tamil","Noto Sans Devanagari",sans-serif}
+h1,h2,h3,.brand b{font-family:var(--head)}
+.row-header{border:0;border-bottom:6px solid #ffc21a}
+.menu a{border-radius:99px}
+.menu a[aria-current]{background:#ffc21a;color:#17324a}
+.strip h2{font-size:1.8rem}
+.tile{border:3px solid #a9dcf7;border-radius:22px}
+.tile:nth-child(3n+2){border-color:#ffd76a}
+.tile:nth-child(3n){border-color:#a9d98f}
+.door{background:#fff7dc}
+.doors{background:#ffc21a;border:3px solid #ffc21a;border-radius:22px;gap:3px}
+.btn{border-radius:99px}
+.row-footer{background:#17324a;color:#e3f2fb;border:0}
+.row-footer a,.row-footer .menu a{color:#e3f2fb}
+.row-footer .menu a[aria-current]{background:none;text-decoration:underline}
+.row-footer::before,body:not(.path-front) .row-header::after{content:"";display:block;height:12px;background:url(pattern.svg) 0 0/80px 12px repeat-x}

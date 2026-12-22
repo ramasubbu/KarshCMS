@@ -1,0 +1,21 @@
+/* Broadcasting: A studio-dark newsroom with loud headlines and an on-air mark. */
+@font-face{font-family:"Anton";src:url(/theme/_core/fonts/anton.woff) format("woff");font-weight:400 900;font-display:swap}
+@font-face{font-family:"DM Sans";src:url(/theme/_core/fonts/dm-sans.woff) format("woff");font-weight:100 1000;font-display:swap}
+:root{--line:#d6daea;--soft:#565d78;--tint:#fde7e4;--on-accent:#fff;--head:"Anton","Segoe UI",system-ui,"Noto Sans","Noto Sans Tamil","Noto Sans Devanagari",sans-serif;--font:"DM Sans","Segoe UI",system-ui,"Noto Sans","Noto Sans Tamil","Noto Sans Devanagari",sans-serif}
+h1,h2,h3,.brand b{font-family:var(--head)}
+.row-header{background:#0a1029;border:0}
+.row-header .brand,.row-header .menu>ul>li>a{color:#eef1fb}
+.row-header .menu>ul>li>a:hover{color:#eef1fb;background:#ffffff1f}
+.row-header .menu>ul>li>a[aria-current]{background:#ff4b3e;color:#0a1029}
+.row-header .icon-btn{color:#eef1fb}
+h1,h2,.brand b{text-transform:uppercase;font-weight:400;letter-spacing:.01em}
+.mast h1{font-size:clamp(3rem,7.4vw,6rem);line-height:1}
+.strip h2{font-size:2rem;border-top:6px solid var(--ink);padding-top:.6rem}
+.strip h2::before{content:"";display:inline-block;width:.55em;height:.55em;border-radius:50%;background:#ff4b3e;margin-right:.5rem;vertical-align:.1em}
+.tile{background:#10183a;color:#fff;border:0;border-radius:4px}
+.tile small,.tile>span{color:#b9c2e2}
+.tile img,.noimg{aspect-ratio:16/9;margin:-1rem -1rem .5rem;width:calc(100% + 2rem);border-radius:4px 4px 0 0}
+.row-footer{background:#0a1029;color:#cdd4ee;border:0}
+.row-footer a,.row-footer .menu a{color:#cdd4ee}
+.row-footer .menu a[aria-current]{background:none;text-decoration:underline}
+.row-footer::before,body:not(.path-front) .row-header::after{content:"";display:block;height:14px;background:url(pattern.svg) 0 0/34px 14px repeat-x}

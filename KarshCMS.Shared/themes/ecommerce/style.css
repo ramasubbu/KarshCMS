@@ -1,0 +1,23 @@
+/* Online Shop: A cheerful storefront with big product pictures. */
+@font-face{font-family:"Montserrat";src:url(/theme/_core/fonts/montserrat.woff) format("woff");font-weight:100 900;font-display:swap}
+:root{--line:#f0ddd2;--soft:#74564b;--tint:#fff0e8;--on-accent:#fff;--head:"Montserrat","Segoe UI",system-ui,"Noto Sans","Noto Sans Tamil","Noto Sans Devanagari",sans-serif;--font:"Montserrat","Segoe UI",system-ui,"Noto Sans","Noto Sans Tamil","Noto Sans Devanagari",sans-serif}
+h1,h2,h3,.brand b{font-family:var(--head)}
+.row-header{border:0;background:var(--hero-bg)}
+body:not(.path-front) .row-header{background:var(--ground)}
+.region-header{background:var(--paper);border-radius:99px;padding:.45rem 1.3rem;margin:.9rem 0;box-shadow:0 3px 16px #0000001a}
+.menu a{border-radius:99px}
+@media(max-width:820px){.region-header{border-radius:22px;padding:.8rem 1rem}}
+.brand b{font-weight:800}
+h1,h2{font-weight:800;letter-spacing:-.03em}
+.cards{gap:1.6rem 1.2rem}
+.tile{border:0;padding:0}
+.tile img,.noimg{aspect-ratio:1;border-radius:22px}
+.tile strong,.product .price{color:var(--accent);font-weight:800;font-size:1.1rem}
+a.tile:hover img{filter:brightness(.95)}
+.btn{border-radius:99px}
+.doors{border:0;gap:.8rem;background:none}
+.door{border-radius:18px;background:#fff0e8}
+.row-footer{background:#4a160b;color:#ffe3d3;border:0}
+.row-footer a,.row-footer .menu a{color:#ffe3d3}
+.row-footer .menu a[aria-current]{background:none;text-decoration:underline}
+.row-footer::before,body:not(.path-front) .row-header::after{content:"";display:block;height:8px;background:url(pattern.svg) 0 0/40px 8px repeat-x}

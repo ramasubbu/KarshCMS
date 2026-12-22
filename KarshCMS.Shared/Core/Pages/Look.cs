@@ -8,6 +8,7 @@ public static class Look
         Router.Get("admin/appearance", "administer themes", List);
         Router.Post("admin/appearance/upload", "administer themes", Upload);
         Router.Post("admin/appearance/{theme}/use", "administer themes", Use);
+        Router.Post("admin/appearance/{theme}/own", "administer themes", Own);
         Router.Post("admin/appearance/{theme}/delete", "administer themes", Delete);
         Router.Post("admin/appearance/rules", "administer themes", async c => { await c.Site.SetVar("theme_rules", c.F("rules").Replace("\r", "")); c.Msg(c.T("Saved.")); return c.Redirect("admin/appearance"); });
         Router.Both("admin/appearance/{theme}/settings", "administer themes", Settings);
@@ -20,8 +21,10 @@ public static class Look
 
     private static async Task<Page?> List(Ctx c)
     {
-        var all = (await Themes.Map(c.Site)).Values.Where(t => !t.Admin && t.Name != "_core"); var cur = await c.Site.Var("theme", "meridian");
-        return new Page("Appearance", $"<p>{H(c.T("Set and configure the default theme for your website. Alternative themes are available."))}</p><div class=\"themes\">{Join(all, t => $"<article class=\"theme{When(t.Name == cur, " on")}\"><iframe src=\"/?_theme={t.Name}\" title=\"{H(t.Title)}\" loading=\"lazy\" tabindex=\"-1\"></iframe><div><h2>{H(t.Title)}</h2><p>{H(t.Description)}</p><footer>{(t.Name == cur ? $"<span class=\"badge good\">{H(c.T("default theme"))}</span>" : Ui.Button(c, $"admin/appearance/{t.Name}/use", "Set default", "btn btn-primary btn-sm"))}<a class=\"btn btn-sm\" href=\"{c.U($"admin/appearance/{t.Name}/settings")}\">{H(c.T("Settings"))}</a><a class=\"btn btn-sm\" href=\"{c.U($"admin/structure/block/list/{t.Name}")}\">{H(c.T("Blocks"))}</a><a class=\"btn btn-sm\" href=\"{c.U($"admin/appearance/{t.Name}/files")}\">{H(c.T("Templates"))}</a>{When(t.Uploaded && t.Name != cur, Ui.Button(c, $"admin/appearance/{t.Name}/delete", "Delete", "btn btn-sm", "Delete this theme and its blocks?"))}</footer></div></article>")}</div>"
+        var all = await Themes.Offered(c.Site); var cur = await c.Site.Var("theme", "meridian"); var rules = await c.Site.Var("theme_rules");
+        var hidden = (await Themes.Map(c.Site)).Values.Count(t => !t.Admin && t.Name != "_core") - all.Count;
+        string One(Theme t) => $"<article id=\"theme-{t.Name}\" class=\"theme{When(t.Name == cur, " on")}\">{(File.Exists(Path.Combine(t.Dir, "screenshot.webp")) ? $"<a class=\"shot\" href=\"/?_theme={t.Name}\" target=\"_blank\"><img src=\"/theme/{t.Name}/screenshot.webp\" alt=\"{H(c.T("Preview"))}: {H(t.Title)}\" width=\"640\" height=\"440\" loading=\"lazy\"></a>" : $"<iframe src=\"/?_theme={t.Name}\" title=\"{H(t.Title)}\" loading=\"lazy\" tabindex=\"-1\"></iframe>")}<div><h2>{H(t.Title)}</h2><p>{H(t.Description)}</p><footer>{(t.Name == cur ? $"<span class=\"badge good\">{H(c.T("default theme"))}</span>" : Ui.Button(c, $"admin/appearance/{t.Name}/use", "Set default", "btn btn-primary btn-sm"))}{When(t.Module != "" && t.Name != cur, Ui.Button(c, $"admin/appearance/{t.Name}/own", rules.Contains($"| {t.Name}\n") || rules.EndsWith($"| {t.Name}") ? "Stop using on its own pages" : "Use on its own pages", "btn btn-sm"))}<a class=\"btn btn-sm\" href=\"{c.U($"admin/appearance/{t.Name}/settings")}\">{H(c.T("Settings"))}</a><a class=\"btn btn-sm\" href=\"{c.U($"admin/structure/block/list/{t.Name}")}\">{H(c.T("Blocks"))}</a><a class=\"btn btn-sm\" href=\"{c.U($"admin/appearance/{t.Name}/files")}\">{H(c.T("Templates"))}</a>{When(t.Uploaded && t.Name != cur, Ui.Button(c, $"admin/appearance/{t.Name}/delete", "Delete", "btn btn-sm", "Delete this theme and its blocks?"))}</footer></div></article>";
+        return new Page("Appearance", $"<p>{H(c.T("Set and configure the default theme for your website. Alternative themes are available."))}</p>{Join(all.GroupBy(t => t.Module != ""), g => $"<h2>{H(c.T(g.Key ? "Designs for your products" : "General themes"))}</h2><div class=\"themes\">{Join(g, One)}</div>")}{When(hidden > 0, $"<p class=\"hint\">{hidden} {H(c.T("more designs appear here when you turn on the product they belong to."))}</p>")}"
             + Ui.Card(c.T("Make a theme from your files"), $"<p>{H(c.T("Choose your .html, .css and .js files, with images and fonts, or one .zip. Header, menus, sections and footer become regions with blocks you can move."))}</p>" + Ui.Form(c, Ui.Text(c, "name", "Theme name", "", "", "text", true) + "<div class=\"drop\"><input type=\"file\" name=\"files\" multiple aria-label=\"Files\" accept=\".html,.htm,.css,.js,.zip,.png,.jpg,.jpeg,.gif,.svg,.webp,.woff,.woff2,.ttf,.otf,.ico,.mp4,.json,.map\" required></div>", "Create theme", c.U("admin/appearance/upload"), "", true))
             + Ui.Card(c.T("Different themes for different pages"), Ui.Form(c, Ui.Area(c, "rules", "Rules", await c.Site.Var("theme_rules"), "One per line: path | theme. For example shop* | bazaar", 4, true), "Save rules", c.U("admin/appearance/rules")))) { Tabs = [("List", "admin/appearance"), ("Settings", $"admin/appearance/{cur}/settings")] };
     }
@@ -33,6 +36,22 @@ public static class Look
         return new Page("Your theme is ready", Ui.Card(c.T("What was set up"), $"<ul>{Join(report, r => $"<li>{H(r)}</li>")}</ul><p><a class=\"btn\" href=\"/?_theme={name}\" target=\"_blank\">{H(c.T("Preview"))}</a> <a class=\"btn\" href=\"{c.U("admin/structure/block/list/" + name)}\">{H(c.T("Arrange blocks"))}</a> {Ui.Button(c, $"admin/appearance/{name}/use", "Set default", "btn btn-primary")}</p>")) { Crumbs = [("Appearance", "admin/appearance")] };
     }
     private static async Task<Theme> Get(Ctx c) => (await Themes.Map(c.Site)).GetValueOrDefault(c.R["theme"]) is { } t && t.Name != "_core" ? t : throw new NotFound();
+
+    /// <summary>Uses a product's design only on that product's own pages, or stops doing so.</summary>
+    private static async Task<Page?> Own(Ctx c)
+    {
+        var t = await Get(c); if (t.Module == "" || !await c.Site.On(t.Module)) throw new UserError("Turn on the product first.");
+        var rules = (await c.Site.Var("theme_rules")).Split('\n', StringSplitOptions.RemoveEmptyEntries).ToList(); var had = rules.RemoveAll(r => r.Split('|')[^1].Trim() == t.Name) > 0;
+        if (!had)
+        {
+            var m = (await c.Site.Enabled())[t.Module]; var paths = new List<string>();
+            foreach (var e in m.Entities) { if (e.Public && e.Path != "") { paths.Add(e.Path); paths.Add(e.Path + "/*"); } if (e.Has("submit")) paths.Add("form/" + e.Name); }
+            foreach (var f in new[] { "shop", "feed", "chat", "meet", "match", "notebook", "live" }) if (m.Features.Contains(f)) { paths.Add(f); paths.Add(f + "/*"); }
+            if (paths.Count == 0) throw new UserError("This product has no public pages. Set its design as the default theme instead.");
+            rules.AddRange(paths.Distinct().Select(p => $"{p} | {t.Name}"));
+        }
+        await c.Site.SetVar("theme_rules", string.Join("\n", rules)); c.Msg(c.T(had ? "The pages use your main theme again." : "The design is now used on this product's own pages.")); return c.Redirect("admin/appearance");
+    }
 
     private static async Task<Page?> Use(Ctx c)
     {
@@ -63,7 +82,7 @@ public static class Look
             await c.Site.SetVar($"theme.{t.Name}.css", c.F("css")); if (c.Form.Files.FirstOrDefault(f => f.Length > 0) is { } l) await c.Site.SetVar("logo", await Ui.SaveUpload(c, l)); if (c.F("nologo") == "1" || c.Form["nologo"].LastOrDefault() == "1") await c.Site.SetVar("logo", "");
             c.Msg(c.T("Saved.")); return c.Redirect($"admin/appearance/{t.Name}/settings");
         }
-        return new Page(t.Title + " settings", Ui.Form(c, $"<div class=\"fields\">{Join(set, k => Ui.Text(c, "s_" + k.Key, ModuleDef.Humanise(k.Key.Replace('-', '_')), k.Value, "", Regex.IsMatch(k.Value, "^#[0-9a-fA-F]{6}$") ? "color" : "text"))}{Ui.Wrap(c, "logo", "Logo", "<input type=\"file\" id=\"f-logo\" name=\"logo\" accept=\"image/*\">", "Shown on every theme that has a branding block.")}{Ui.Check(c, "nologo", "Remove the current logo", false)}</div>" + Ui.Area(c, "css", "Your own CSS", await c.Site.Var($"theme.{t.Name}.css"), "", 10, true), "Save settings", "", "", true)) { Crumbs = [("Appearance", "admin/appearance")] };
+        return new Page(t.Title + " settings", Ui.Form(c, $"<div class=\"fields\">{Join(set, k => Ui.Text(c, "s_" + k.Key, ModuleDef.Humanise(k.Key.Replace('-', '_')), k.Value, "", Regex.IsMatch(k.Value, "^#[0-9a-fA-F]{6}$") ? "color" : "text"))}{When(t.Art != "", $"<p class=\"hint wide\">{H(c.T("Leave Headline empty to show your own Welcome banner blocks over the picture."))}</p>")}{Ui.Wrap(c, "logo", "Logo", "<input type=\"file\" id=\"f-logo\" name=\"logo\" accept=\"image/*\">", "Shown on every theme that has a branding block.")}{Ui.Check(c, "nologo", "Remove the current logo", false)}</div>" + Ui.Area(c, "css", "Your own CSS", await c.Site.Var($"theme.{t.Name}.css"), "", 10, true), "Save settings", "", "", true)) { Crumbs = [("Appearance", "admin/appearance")] };
     }
 
     private static async Task<Page?> Files(Ctx c)

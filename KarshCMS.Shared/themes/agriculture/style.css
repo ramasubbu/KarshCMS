@@ -1,0 +1,19 @@
+/* Agriculture: Sunlit fields and deep greens for farms, growers and produce sellers. */
+@font-face{font-family:"Gelasio";src:url(/theme/_core/fonts/gelasio.woff) format("woff");font-weight:400 700;font-display:swap}
+@font-face{font-family:"Fira Sans";src:url(/theme/_core/fonts/fira-sans.woff) format("woff");font-weight:400;font-display:swap}
+@font-face{font-family:"Fira Sans";src:url(/theme/_core/fonts/fira-sans-bold.woff) format("woff");font-weight:600 700;font-display:swap}
+:root{--line:#dfe2c8;--soft:#5d6650;--tint:#eaf1d8;--on-accent:#fff;--head:"Gelasio",Georgia,"Noto Serif","Noto Serif Tamil","Noto Serif Devanagari",serif;--font:"Fira Sans","Segoe UI",system-ui,"Noto Sans","Noto Sans Tamil","Noto Sans Devanagari",sans-serif}
+h1,h2,h3,.brand b{font-family:var(--head)}
+.row-header{background:#2f5a2a;border:0}
+.row-header .brand,.row-header .menu>ul>li>a{color:#fdf8e3}
+.row-header .menu>ul>li>a:hover{color:#fdf8e3;background:#ffffff1f}
+.row-header .menu>ul>li>a[aria-current]{background:#f6dc93;color:#2f5a2a}
+.row-header .icon-btn{color:#fdf8e3}
+.strip h2{display:flex;align-items:center;gap:.9rem}
+.strip h2::after{content:"";flex:1;height:10px;background:url(pattern.svg) 0 50%/44px 10px repeat-x}
+.tile{border:0;border-bottom:5px solid #9cb857;border-radius:6px 6px 0 0}
+.tile strong{color:var(--accent)}
+.row-footer{background:#23351b;color:#eef1dc;border:0}
+.row-footer a,.row-footer .menu a{color:#eef1dc}
+.row-footer .menu a[aria-current]{background:none;text-decoration:underline}
+.row-footer::before,body:not(.path-front) .row-header::after{content:"";display:block;height:10px;background:url(pattern.svg) 0 0/44px 10px repeat-x}

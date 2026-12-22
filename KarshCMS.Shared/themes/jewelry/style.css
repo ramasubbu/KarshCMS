@@ -1,0 +1,29 @@
+/* Jewellery ERP: Garnet and gold, with the quiet feel of a showroom. */
+@font-face{font-family:"Cardo";src:url(/theme/_core/fonts/cardo.woff) format("woff");font-weight:400;font-display:swap}
+@font-face{font-family:"Cardo";src:url(/theme/_core/fonts/cardo-bold.woff) format("woff");font-weight:700;font-display:swap}
+@font-face{font-family:"DM Sans";src:url(/theme/_core/fonts/dm-sans.woff) format("woff");font-weight:100 1000;font-display:swap}
+:root{--line:#e8dac6;--soft:#6f5550;--tint:#f8ecee;--on-accent:#fff;--head:"Cardo",Georgia,"Noto Serif","Noto Serif Tamil","Noto Serif Devanagari",serif;--font:"DM Sans","Segoe UI",system-ui,"Noto Sans","Noto Sans Tamil","Noto Sans Devanagari",sans-serif}
+h1,h2,h3,.brand b{font-family:var(--head)}
+.row-header{background:#1f0a11;border:0}
+.row-header .brand,.row-header .menu>ul>li>a{color:#f0d592}
+.row-header .menu>ul>li>a:hover{color:#f0d592;background:#ffffff1f}
+.row-header .menu>ul>li>a[aria-current]{background:#d4a64a;color:#1f0a11}
+.row-header .icon-btn{color:#f0d592}
+.region-header{justify-content:center;gap:.5rem 1.2rem;padding:1.2rem 0 .7rem}
+.region-header>.block:first-child{flex:0 0 100%}
+.region-header .block-menu{flex:none}
+.region-header .menu>ul{justify-content:center;gap:.2rem .8rem}
+.brand{font-size:1.8rem;justify-content:center}
+@media(max-width:820px){.region-header .block-menu{flex:0 0 100%}}
+.row-header .menu>ul>li>a[aria-current]{background:none;color:#f0d592;border-bottom:1px solid #d4a64a}
+.menu a,.btn{border-radius:0}
+.strip h2{text-align:center;font-size:2.1rem;font-weight:400}
+.strip h2::after{content:"";display:block;height:16px;margin:.7rem auto 0;max-width:180px;background:url(pattern.svg) 50%/36px 16px repeat-x}
+.tile{border:1px solid #d4a64a;outline:1px solid #d4a64a55;outline-offset:-7px;padding:1.4rem;text-align:center;align-items:center;border-radius:0}
+.tile b{font:700 1.2rem var(--head)}
+.mast h1{font-weight:400}
+.doors{border-color:#d4a64a;background:#d4a64a;border-radius:0}
+.row-footer{background:#1f0a11;color:#f0d592;border:0}
+.row-footer a,.row-footer .menu a{color:#f0d592}
+.row-footer .menu a[aria-current]{background:none;text-decoration:underline}
+.row-footer::before,body:not(.path-front) .row-header::after{content:"";display:block;height:16px;background:url(pattern.svg) 0 0/36px 16px repeat-x}

@@ -1,0 +1,21 @@
+/* Real Estate: A city at dusk with large property pictures. */
+@font-face{font-family:"Montserrat";src:url(/theme/_core/fonts/montserrat.woff) format("woff");font-weight:100 900;font-display:swap}
+:root{--line:#e2d9e8;--soft:#665b72;--tint:#f3eaf6;--on-accent:#fff;--head:"Montserrat","Segoe UI",system-ui,"Noto Sans","Noto Sans Tamil","Noto Sans Devanagari",sans-serif;--font:"Montserrat","Segoe UI",system-ui,"Noto Sans","Noto Sans Tamil","Noto Sans Devanagari",sans-serif}
+h1,h2,h3,.brand b{font-family:var(--head)}
+.row-header{background:#1d1b45;border:0}
+.row-header .brand,.row-header .menu>ul>li>a{color:#fff4ea}
+.row-header .menu>ul>li>a:hover{color:#fff4ea;background:#ffffff1f}
+.row-header .menu>ul>li>a[aria-current]{background:#f08a5d;color:#1d1b45}
+.row-header .icon-btn{color:#fff4ea}
+h1,h2{font-weight:750;letter-spacing:-.03em}
+@media(min-width:900px){.cards{grid-template-columns:repeat(3,1fr)}}
+.tile{border:0;padding:0 0 1.1rem;border-radius:8px;overflow:hidden;box-shadow:0 2px 12px #1d1b4524}
+.tile img,.noimg{aspect-ratio:3/2;border-radius:0;margin:0 0 .6rem}
+.tile>b,.tile>small,.tile>span,.tile>strong{padding:0 1.1rem}
+.tile strong{order:-1;align-self:start;margin-top:-3.4rem;margin-bottom:.6rem;background:#f08a5d;color:#23123a;padding:.35rem 1rem;position:relative}
+.tile img{order:-2}
+.tile:not(:has(img)) strong{margin-top:1rem}
+.row-footer{background:#1d1b45;color:#e9dff0;border:0}
+.row-footer a,.row-footer .menu a{color:#e9dff0}
+.row-footer .menu a[aria-current]{background:none;text-decoration:underline}
+.row-footer::before,body:not(.path-front) .row-header::after{content:"";display:block;height:18px;background:url(pattern.svg) 0 0/70px 18px repeat-x}

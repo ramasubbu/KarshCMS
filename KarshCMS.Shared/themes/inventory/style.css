@@ -1,0 +1,21 @@
+/* Inventory Management: Warehouse shelving, stock labels and clear numbers. */
+@font-face{font-family:"Fira Sans";src:url(/theme/_core/fonts/fira-sans.woff) format("woff");font-weight:400;font-display:swap}
+@font-face{font-family:"Fira Sans";src:url(/theme/_core/fonts/fira-sans-bold.woff) format("woff");font-weight:600 700;font-display:swap}
+:root{--line:#cfd8d0;--soft:#54635b;--tint:#fae8da;--on-accent:#fff;--head:"Fira Sans","Segoe UI",system-ui,"Noto Sans","Noto Sans Tamil","Noto Sans Devanagari",sans-serif;--font:"Fira Sans","Segoe UI",system-ui,"Noto Sans","Noto Sans Tamil","Noto Sans Devanagari",sans-serif}
+h1,h2,h3,.brand b{font-family:var(--head)}
+.row-header{background:#14342b;border:0}
+.row-header .brand,.row-header .menu>ul>li>a{color:#eaf6ee}
+.row-header .menu>ul>li>a:hover{color:#eaf6ee;background:#ffffff1f}
+.row-header .menu>ul>li>a[aria-current]{background:#f2a56f;color:#14342b}
+.row-header .icon-btn{color:#eaf6ee}
+.cards{border-bottom:12px solid #e8743b;padding-bottom:1rem}
+.tile{background:#f6e2c8;border:1px solid #d7b98f;border-radius:3px}
+.tile b{background:#fff;padding:.25rem .5rem;border:1px solid #d7b98f}
+.tile small,.tile>span{color:#5e4a30}
+.table thead{background:#14342b}
+.table th{color:#eaf6ee}
+.strip h2::before{content:"";display:inline-block;width:46px;height:22px;margin-right:.7rem;vertical-align:-2px;background:url(pattern.svg) 0 0/46px 22px}
+.row-footer{background:#14342b;color:#d8ebe0;border:0}
+.row-footer a,.row-footer .menu a{color:#d8ebe0}
+.row-footer .menu a[aria-current]{background:none;text-decoration:underline}
+.row-footer::before,body:not(.path-front) .row-header::after{content:"";display:block;height:22px;background:url(pattern.svg) 0 0/46px 22px repeat-x}

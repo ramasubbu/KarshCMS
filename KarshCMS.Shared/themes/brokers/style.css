@@ -1,0 +1,19 @@
+/* Real Estate Brokers: A map-room look in bronze and sage for broker networks. */
+@font-face{font-family:"Gelasio";src:url(/theme/_core/fonts/gelasio.woff) format("woff");font-weight:400 700;font-display:swap}
+@font-face{font-family:"Fira Sans";src:url(/theme/_core/fonts/fira-sans.woff) format("woff");font-weight:400;font-display:swap}
+@font-face{font-family:"Fira Sans";src:url(/theme/_core/fonts/fira-sans-bold.woff) format("woff");font-weight:600 700;font-display:swap}
+:root{--line:#ddd8c4;--soft:#676051;--tint:#f3ead9;--on-accent:#fff;--head:"Gelasio",Georgia,"Noto Serif","Noto Serif Tamil","Noto Serif Devanagari",serif;--font:"Fira Sans","Segoe UI",system-ui,"Noto Sans","Noto Sans Tamil","Noto Sans Devanagari",sans-serif}
+h1,h2,h3,.brand b{font-family:var(--head)}
+.row-header .menu a{border-radius:0;padding:.55rem .15rem;margin:0 .7rem;border-bottom:3px solid transparent}
+.row-header .menu>ul>li>a[aria-current],.row-header .menu>ul>li>a:hover{background:none;border-color:var(--accent)}
+.row-header{border-bottom:2px solid #7b4b12}
+h1,h2{font-weight:600}
+.strip h2::before{content:"";display:inline-block;width:.62em;height:.62em;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#c2562d;margin-right:.7rem}
+.tile{border:1px solid #cdbf9f;border-radius:6px 28px 6px 6px}
+.tile img,.noimg{border-radius:4px 22px 4px 4px}
+.tile strong{color:var(--accent)}
+.doors{background:#cdbf9f;border-color:#cdbf9f}
+.row-footer{background:#2f2712;color:#efe6d0;border:0}
+.row-footer a,.row-footer .menu a{color:#efe6d0}
+.row-footer .menu a[aria-current]{background:none;text-decoration:underline}
+.row-footer::before,body:not(.path-front) .row-header::after{content:"";display:block;height:12px;background:url(pattern.svg) 0 0/50px 12px repeat-x}

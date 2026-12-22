@@ -1,0 +1,20 @@
+/* Research Notebook: Ruled paper, highlighter marks and margin notes. */
+@font-face{font-family:"Gelasio";src:url(/theme/_core/fonts/gelasio.woff) format("woff");font-weight:400 700;font-display:swap}
+@font-face{font-family:"DM Sans";src:url(/theme/_core/fonts/dm-sans.woff) format("woff");font-weight:100 1000;font-display:swap}
+:root{--line:#d9d3c1;--soft:#5c686c;--tint:#e5eef0;--on-accent:#fff;--head:"Gelasio",Georgia,"Noto Serif","Noto Serif Tamil","Noto Serif Devanagari",serif;--font:"DM Sans","Segoe UI",system-ui,"Noto Sans","Noto Sans Tamil","Noto Sans Devanagari",sans-serif}
+h1,h2,h3,.brand b{font-family:var(--head)}
+.row-header .menu a{border-radius:0;padding:.55rem .15rem;margin:0 .7rem;border-bottom:3px solid transparent}
+.row-header .menu>ul>li>a[aria-current],.row-header .menu>ul>li>a:hover{background:none;border-color:var(--accent)}
+h1,h2{font-weight:600}
+.strip h2 a,.strip h2:not(:has(a)),.page-head h1{background:linear-gradient(transparent 58%,#ffe45c 58% 92%,transparent 92%);display:inline;padding:0 .25em}
+.strip h2{margin-bottom:1.4rem}
+.strip .cards,.strip.doors{margin-top:1.2rem}
+.tile{border:0;border-radius:2px;border-left:2px solid #e79c94;padding:1.05rem 1.1rem 1.05rem 1.4rem;background:repeating-linear-gradient(#fffefa 0 27px,#d5e1ea 27px 28px);box-shadow:0 1px 4px #0002}
+.tile>b{line-height:28px}
+.tile small,.tile>span{line-height:28px}
+.prose{font-family:var(--head);font-size:1.12rem}
+.door{border-left:4px solid #ffb627}
+.row-footer{background:#26343b;color:#ece7d6;border:0}
+.row-footer a,.row-footer .menu a{color:#ece7d6}
+.row-footer .menu a[aria-current]{background:none;text-decoration:underline}
+.row-footer::before,body:not(.path-front) .row-header::after{content:"";display:block;height:14px;background:url(pattern.svg) 0 0/32px 14px repeat-x}

@@ -1,0 +1,18 @@
+/* Academy and Coaching Centre: Full of lift-off energy for coaching centres and courses. */
+@font-face{font-family:"Poppins";src:url(/theme/_core/fonts/poppins-regular.woff) format("woff");font-weight:400;font-display:swap}
+@font-face{font-family:"Poppins";src:url(/theme/_core/fonts/poppins.woff) format("woff");font-weight:600 700;font-display:swap}
+:root{--line:#ecdfd0;--soft:#5b6872;--tint:#e4f1f6;--on-accent:#fff;--head:"Poppins","Segoe UI",system-ui,"Noto Sans","Noto Sans Tamil","Noto Sans Devanagari",sans-serif;--font:"Poppins","Segoe UI",system-ui,"Noto Sans","Noto Sans Tamil","Noto Sans Devanagari",sans-serif}
+h1,h2,h3,.brand b{font-family:var(--head)}
+.row-header{border:0;border-top:8px solid #0f3d5e}
+.menu a{border-radius:99px}
+.menu a[aria-current]{background:#0f3d5e;color:#fff}
+.strip h2{font-size:1.8rem}
+.tile{border:2px solid var(--ink);border-radius:18px;box-shadow:5px 5px 0 #2a9d8f}
+.tile:nth-child(3n+2){box-shadow:5px 5px 0 #ffa94d}
+.tile:nth-child(3n){box-shadow:5px 5px 0 #e2574c}
+.cards{gap:1.6rem}
+.doors{border:2px solid var(--ink);background:var(--ink);border-radius:18px;gap:2px}
+.row-footer{background:#0f3d5e;color:#e4f1f6;border:0}
+.row-footer a,.row-footer .menu a{color:#e4f1f6}
+.row-footer .menu a[aria-current]{background:none;text-decoration:underline}
+.row-footer::before,body:not(.path-front) .row-header::after{content:"";display:block;height:14px;background:url(pattern.svg) 0 0/60px 14px repeat-x}

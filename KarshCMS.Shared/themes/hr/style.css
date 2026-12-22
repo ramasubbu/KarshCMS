@@ -1,0 +1,20 @@
+/* HR and Payroll: Bright and people-first, with staff-badge cards. */
+@font-face{font-family:"Poppins";src:url(/theme/_core/fonts/poppins-regular.woff) format("woff");font-weight:400;font-display:swap}
+@font-face{font-family:"Poppins";src:url(/theme/_core/fonts/poppins.woff) format("woff");font-weight:600 700;font-display:swap}
+:root{--line:#e5e1d3;--soft:#5b6274;--tint:#fff2c9;--on-accent:#fff;--head:"Poppins","Segoe UI",system-ui,"Noto Sans","Noto Sans Tamil","Noto Sans Devanagari",sans-serif;--font:"Poppins","Segoe UI",system-ui,"Noto Sans","Noto Sans Tamil","Noto Sans Devanagari",sans-serif}
+h1,h2,h3,.brand b{font-family:var(--head)}
+.row-header{background:#ffcf4a;border:0}
+.row-header .brand,.row-header .menu>ul>li>a{color:#1b2a4a}
+.row-header .menu>ul>li>a:hover{color:#1b2a4a;background:#ffffff1f}
+.row-header .menu>ul>li>a[aria-current]{background:#1b2a4a;color:#fff}
+.row-header .icon-btn{color:#1b2a4a}
+.row-header .menu>ul>li>a:hover{background:#1b2a4a1a}
+.tile{position:relative;padding-top:2.1rem;border:2px solid var(--ink);border-radius:16px}
+.tile::before{content:"";position:absolute;top:.75rem;left:50%;width:52px;height:9px;margin-left:-26px;border-radius:9px;background:var(--ink)}
+.door{background:#fff7dd}
+.btn{border-radius:99px}
+.strip h2{font-size:1.75rem}
+.row-footer{background:#1b2a4a;color:#fdf3d3;border:0}
+.row-footer a,.row-footer .menu a{color:#fdf3d3}
+.row-footer .menu a[aria-current]{background:none;text-decoration:underline}
+.row-footer::before,body:not(.path-front) .row-header::after{content:"";display:block;height:10px;background:url(pattern.svg) 0 0/36px 10px repeat-x}

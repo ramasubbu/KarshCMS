@@ -1,0 +1,17 @@
+/* CRM: A crisp sales board look for teams that look after customers. */
+@font-face{font-family:"DM Sans";src:url(/theme/_core/fonts/dm-sans.woff) format("woff");font-weight:100 1000;font-display:swap}
+:root{--line:#d5deef;--soft:#566582;--tint:#e6eefb;--on-accent:#fff;--head:"DM Sans","Segoe UI",system-ui,"Noto Sans","Noto Sans Tamil","Noto Sans Devanagari",sans-serif;--font:"DM Sans","Segoe UI",system-ui,"Noto Sans","Noto Sans Tamil","Noto Sans Devanagari",sans-serif}
+h1,h2,h3,.brand b{font-family:var(--head)}
+.row-header .menu a{border-radius:0;padding:.55rem .15rem;margin:0 .7rem;border-bottom:3px solid transparent}
+.row-header .menu>ul>li>a[aria-current],.row-header .menu>ul>li>a:hover{background:none;border-color:var(--accent)}
+.cards{gap:.9rem}
+.tile{border-left:5px solid var(--accent)}
+.tile:nth-child(3n+2){border-left-color:#e0912b}
+.tile:nth-child(3n){border-left-color:#2fa67a}
+.strip h2{font-weight:800;letter-spacing:-.03em;font-size:1.7rem}
+h1{font-weight:800;letter-spacing:-.035em}
+.door{border-left:5px solid #ff6b4a}
+.row-footer{background:#10264f;color:#dce8fb;border:0}
+.row-footer a,.row-footer .menu a{color:#dce8fb}
+.row-footer .menu a[aria-current]{background:none;text-decoration:underline}
+.row-footer::before,body:not(.path-front) .row-header::after{content:"";display:block;height:6px;background:url(pattern.svg) 0 0/60px 6px repeat-x}

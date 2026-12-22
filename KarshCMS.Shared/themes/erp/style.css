@@ -1,0 +1,20 @@
+/* ERP: An industrial, blueprint-style design for whole-company systems. */
+@font-face{font-family:"Fira Sans";src:url(/theme/_core/fonts/fira-sans.woff) format("woff");font-weight:400;font-display:swap}
+@font-face{font-family:"Fira Sans";src:url(/theme/_core/fonts/fira-sans-bold.woff) format("woff");font-weight:600 700;font-display:swap}
+:root{--line:#cfd5da;--soft:#56616c;--tint:#fbe9dc;--on-accent:#fff;--head:"Fira Sans","Segoe UI",system-ui,"Noto Sans","Noto Sans Tamil","Noto Sans Devanagari",sans-serif;--font:"Fira Sans","Segoe UI",system-ui,"Noto Sans","Noto Sans Tamil","Noto Sans Devanagari",sans-serif}
+h1,h2,h3,.brand b{font-family:var(--head)}
+.row-header{background:#1b242e;border:0}
+.row-header .brand,.row-header .menu>ul>li>a{color:#f5efe4}
+.row-header .menu>ul>li>a:hover{color:#f5efe4;background:#ffffff1f}
+.row-header .menu>ul>li>a[aria-current]{background:#ffb067;color:#1b242e}
+.row-header .icon-btn{color:#f5efe4}
+.row-main{background:linear-gradient(#c9d1d855 1px,transparent 1px) 0 0/100% 32px,linear-gradient(90deg,#c9d1d855 1px,transparent 1px) 0 0/32px 100%}
+.tile,.door,.card{border-radius:0;border-color:#aeb8c1}
+.tile{position:relative}
+.tile::before{content:"";position:absolute;right:0;top:0;border:11px solid;border-color:#e5732a #e5732a transparent transparent}
+.strip h2{border-left:12px solid #e5732a;padding-left:.8rem}
+.doors{border-radius:0}
+.row-footer{background:#1b242e;color:#dfe4e8;border:0}
+.row-footer a,.row-footer .menu a{color:#dfe4e8}
+.row-footer .menu a[aria-current]{background:none;text-decoration:underline}
+.row-footer::before,body:not(.path-front) .row-header::after{content:"";display:block;height:12px;background:url(pattern.svg) 0 0/28px 12px repeat-x}

@@ -1,0 +1,19 @@
+/* College ERP: Columns, navy and brick red with a scholarly serif. */
+@font-face{font-family:"Gelasio";src:url(/theme/_core/fonts/gelasio.woff) format("woff");font-weight:400 700;font-display:swap}
+@font-face{font-family:"Fira Sans";src:url(/theme/_core/fonts/fira-sans.woff) format("woff");font-weight:400;font-display:swap}
+@font-face{font-family:"Fira Sans";src:url(/theme/_core/fonts/fira-sans-bold.woff) format("woff");font-weight:600 700;font-display:swap}
+:root{--line:#dfd7c6;--soft:#5d6373;--tint:#f6e8e2;--on-accent:#fff;--head:"Gelasio",Georgia,"Noto Serif","Noto Serif Tamil","Noto Serif Devanagari",serif;--font:"Fira Sans","Segoe UI",system-ui,"Noto Sans","Noto Sans Tamil","Noto Sans Devanagari",sans-serif}
+h1,h2,h3,.brand b{font-family:var(--head)}
+.row-header{border-top:10px solid #12284c;border-bottom:3px double #b9a878}
+.brand{font-size:1.5rem}
+.menu a{border-radius:0}
+.menu a[aria-current]{background:#12284c;color:#fff}
+h1,h2{font-weight:600}
+.strip h2{font-size:1.9rem;border-bottom:3px double #b9a878;padding-bottom:.5rem}
+.tile{border:0;border-top:4px solid var(--accent);border-radius:0;box-shadow:0 1px 5px #12284c1f}
+.tile>b{font:700 1.18rem/1.3 var(--head)}
+.doors,.door{border-radius:0}
+.row-footer{background:#12284c;color:#e9e0cd;border:0}
+.row-footer a,.row-footer .menu a{color:#e9e0cd}
+.row-footer .menu a[aria-current]{background:none;text-decoration:underline}
+.row-footer::before,body:not(.path-front) .row-header::after{content:"";display:block;height:16px;background:url(pattern.svg) 0 0/34px 16px repeat-x}

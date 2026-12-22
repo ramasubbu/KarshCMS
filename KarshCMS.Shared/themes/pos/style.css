@@ -1,0 +1,23 @@
+/* Point of Sale: Bold receipt-paper look with large, quick buttons. */
+@font-face{font-family:"Archivo Black";src:url(/theme/_core/fonts/archivo-black.woff) format("woff");font-weight:400 900;font-display:swap}
+@font-face{font-family:"DM Sans";src:url(/theme/_core/fonts/dm-sans.woff) format("woff");font-weight:100 1000;font-display:swap}
+:root{--line:#d9d6c4;--soft:#5d5e58;--tint:#dff2e8;--on-accent:#fff;--head:"Archivo Black","Segoe UI",system-ui,"Noto Sans","Noto Sans Tamil","Noto Sans Devanagari",sans-serif;--font:"DM Sans","Segoe UI",system-ui,"Noto Sans","Noto Sans Tamil","Noto Sans Devanagari",sans-serif}
+h1,h2,h3,.brand b{font-family:var(--head)}
+.row-header{background:#26282b;border:0}
+.row-header .brand,.row-header .menu>ul>li>a{color:#ffe98f}
+.row-header .menu>ul>li>a:hover{color:#ffe98f;background:#ffffff1f}
+.row-header .menu>ul>li>a[aria-current]{background:#ffe98f;color:#26282b}
+.row-header .icon-btn{color:#ffe98f}
+h1,h2,.brand b{font-weight:400;letter-spacing:-.02em}
+.tile{border:0;border-radius:0;padding:1.1rem 1.1rem 1.9rem;background:var(--paper);-webkit-mask:linear-gradient(#000 0 0) 0 0/100% calc(100% - 9px) no-repeat,conic-gradient(from -45deg at 50% 100%,#000 90deg,#0000 0) 0 100%/18px 9px repeat-x;mask:linear-gradient(#000 0 0) 0 0/100% calc(100% - 9px) no-repeat,conic-gradient(from 135deg at 50% 0,#000 90deg,#0000 0) 0 100%/18px 9px repeat-x}
+.tile>b{border-bottom:2px dashed var(--line);padding-bottom:.5rem;margin-bottom:.3rem}
+.door{background:#26282b;color:#fff}
+.door b{color:#ffe98f}
+.door small{color:#d6d6cf}
+.door:hover{background:#3a3d42}
+.doors{gap:.7rem;background:none;border:0}
+.door{border-radius:10px;border-bottom:5px solid #0a0b0c}
+.row-footer{background:#26282b;color:#eee9cf;border:0}
+.row-footer a,.row-footer .menu a{color:#eee9cf}
+.row-footer .menu a[aria-current]{background:none;text-decoration:underline}
+.row-footer::before,body:not(.path-front) .row-header::after{content:"";display:block;height:10px;background:url(pattern.svg) 0 0/20px 10px repeat-x}

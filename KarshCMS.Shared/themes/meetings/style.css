@@ -1,0 +1,20 @@
+/* Video Meetings: A calm dark call screen that puts faces first. */
+@font-face{font-family:"DM Sans";src:url(/theme/_core/fonts/dm-sans.woff) format("woff");font-weight:100 1000;font-display:swap}
+:root{--line:#d5deee;--soft:#566480;--tint:#e5eefb;--on-accent:#fff;--head:"DM Sans","Segoe UI",system-ui,"Noto Sans","Noto Sans Tamil","Noto Sans Devanagari",sans-serif;--font:"DM Sans","Segoe UI",system-ui,"Noto Sans","Noto Sans Tamil","Noto Sans Devanagari",sans-serif}
+h1,h2,h3,.brand b{font-family:var(--head)}
+.row-header{background:#0e1f3d;border:0}
+.row-header .brand,.row-header .menu>ul>li>a{color:#eef4ff}
+.row-header .menu>ul>li>a:hover{color:#eef4ff;background:#ffffff1f}
+.row-header .menu>ul>li>a[aria-current]{background:#4fe0a8;color:#0e1f3d}
+.row-header .icon-btn{color:#eef4ff}
+h1,h2{font-weight:750;letter-spacing:-.03em}
+.tile{background:#14284e;color:#fff;border:3px solid transparent;border-radius:18px}
+a.tile:hover{border-color:#4fe0a8}
+.tile small,.tile>span{color:#bccbe6}
+.tile strong{color:#7ff0c4}
+.doors{gap:.8rem;border:0;background:none}
+.door{border-radius:14px;border:1px solid var(--line)}
+.row-footer{background:#0e1f3d;color:#cfdcf4;border:0}
+.row-footer a,.row-footer .menu a{color:#cfdcf4}
+.row-footer .menu a[aria-current]{background:none;text-decoration:underline}
+.row-footer::before,body:not(.path-front) .row-header::after{content:"";display:block;height:12px;background:url(pattern.svg) 0 0/48px 12px repeat-x}

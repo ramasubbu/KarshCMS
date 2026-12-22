@@ -1,0 +1,26 @@
+/* Beauty Parlour: Soft arches and plum tones for salons, spas and stylists. */
+@font-face{font-family:"Cardo";src:url(/theme/_core/fonts/cardo.woff) format("woff");font-weight:400;font-display:swap}
+@font-face{font-family:"Cardo";src:url(/theme/_core/fonts/cardo-bold.woff) format("woff");font-weight:700;font-display:swap}
+@font-face{font-family:"DM Sans";src:url(/theme/_core/fonts/dm-sans.woff) format("woff");font-weight:100 1000;font-display:swap}
+:root{--line:#efd6da;--soft:#785463;--tint:#fbe9ec;--on-accent:#fff;--head:"Cardo",Georgia,"Noto Serif","Noto Serif Tamil","Noto Serif Devanagari",serif;--font:"DM Sans","Segoe UI",system-ui,"Noto Sans","Noto Sans Tamil","Noto Sans Devanagari",sans-serif}
+h1,h2,h3,.brand b{font-family:var(--head)}
+.region-header{justify-content:center;gap:.5rem 1.2rem;padding:1.2rem 0 .7rem}
+.region-header>.block:first-child{flex:0 0 100%}
+.region-header .block-menu{flex:none}
+.region-header .menu>ul{justify-content:center;gap:.2rem .8rem}
+.brand{font-size:1.8rem;justify-content:center}
+@media(max-width:820px){.region-header .block-menu{flex:0 0 100%}}
+.menu a{font-weight:500}
+.menu a[aria-current]{background:none;text-decoration:underline;text-underline-offset:7px;text-decoration-thickness:2px}
+h1,h2{font-weight:700;letter-spacing:0}
+.strip h2{text-align:center;font-size:2rem;margin-bottom:1.6rem}
+.tile{border:0;background:none;text-align:center;align-items:center;padding:0}
+.tile img,.noimg{aspect-ratio:4/5;border-radius:999px 999px 6px 6px}
+.tile b{font:700 1.25rem var(--head)}
+.doors{gap:1rem;background:none;border:0}
+.door{border:1px solid var(--line);text-align:center;border-radius:99px;padding:1rem 1.5rem}
+.btn{border-radius:99px}
+.row-footer{background:#f7dfe0;color:#43112c;border:0}
+.row-footer a,.row-footer .menu a{color:#43112c}
+.row-footer .menu a[aria-current]{background:none;text-decoration:underline}
+.row-footer::before,body:not(.path-front) .row-header::after{content:"";display:block;height:14px;background:url(pattern.svg) 0 0/40px 14px repeat-x}

@@ -7,7 +7,9 @@ namespace KarshCMS.Core.Engine;
 
 public sealed class Theme
 {
-    public string Name = "", Title = "", Description = "", Base = "", Dir = "", Layout = "";
+    public string Name = "", Title = "", Description = "", Base = "", Dir = "", Layout = "", Module = "", Art = "", Look = "";
+    /// <summary>Buttons in the opening banner. They show only while the theme's product is turned on.</summary>
+    public List<(string Path, string Label)> Links = [];
     public Dictionary<string, string> Regions = [];
     public List<string> Styles = [], Scripts = [];
     public Dictionary<string, string> Settings = [];
@@ -38,18 +40,41 @@ public static class Themes
             var k = line[..i].Trim(); var v = line[(i + 1)..].Trim();
             if (k.StartsWith("regions[")) t.Regions[k[8..^1]] = v;
             else if (k.StartsWith("settings[")) t.Settings[k[9..^1]] = v;
+            else if (k.StartsWith("link[")) t.Links.Add((k[5..^1], v));
             else switch (k)
             {
                 case "name": t.Title = v; break;
                 case "description": t.Description = v; break;
                 case "base": t.Base = v; break;
                 case "layout": t.Layout = v; break;
+                case "module": t.Module = v; break;
+                case "art": t.Art = v; break;
+                case "look": t.Look = v; break;
                 case "styles[]": t.Styles.Add(v); break;
                 case "scripts[]": t.Scripts.Add(v); break;
                 case "admin": t.Admin = v == "1"; break;
             }
         }
         return t;
+    }
+
+    /// <summary>Themes a person can choose: a product's own design is offered only while that product is turned on.</summary>
+    public static async Task<List<Theme>> Offered(Site s)
+    {
+        var on = await s.ModulesOn(); var cur = await s.Var("theme", "meridian");
+        return (await Map(s)).Values.Where(t => !t.Admin && t.Name != "_core" && (t.Module == "" || t.Name == cur || on.Contains(t.Module))).OrderBy(t => t.Module != "").ThenBy(t => t.Title).ToList();
+    }
+
+    /// <summary>The illustrated opening banner of the front page. An empty headline shows the Welcome banner blocks instead.</summary>
+    private static async Task<string> Masthead(Ctx c, Theme t, Dictionary<string, string> set, Dictionary<string, object?> regions)
+    {
+        if (t.Art == "" || c.Path != "") return "";
+        var head = set.GetValueOrDefault("headline", ""); var lead = set.GetValueOrDefault("lead", ""); var blocks = Val.Str(regions.GetValueOrDefault("hero"));
+        var copy = head != "" || blocks == "" ? $"<h1>{H(c.T(head != "" ? head : await c.Site.Var("site_name", "KarshCMS")))}</h1>{When(lead != "", $"<p>{H(c.T(lead))}</p>")}" : blocks;
+        regions["hero"] = "";
+        var links = t.Module == "" || await c.Site.On(t.Module) ? t.Links : [];
+        var go = Join(links.Select((l, i) => (l, i)), x => { var staff = c.Uid == 0 && x.l.Path.StartsWith("app/"); return $"<a class=\"btn {(x.i == 0 ? "btn-primary" : "btn-quiet")}\" href=\"{c.U(staff ? "user/login" : x.l.Path)}\">{H(c.T(staff ? "Sign in" : x.l.Label))}</a>"; });
+        return $"<section class=\"mast mast-{(t.Look == "" ? "split" : t.Look)}\"><div class=\"mast-in\"><div class=\"mast-copy\">{copy}{When(go != "", $"<div class=\"mast-go\">{go}</div>")}</div><img class=\"mast-art\" src=\"/theme/{t.Name}/{H(t.Art)}?v={await c.Site.Var("asset_version", "1")}\" alt=\"\" fetchpriority=\"high\"></div></section>";
     }
 
     public static Task<Dictionary<string, Theme>> Map(Site s) => s.Cached("themes", () => Task.FromResult(All(s)));
@@ -135,7 +160,7 @@ public static class Themes
             ["body_class"] = $"theme-{t.Name} path-{(c.Path == "" ? "front" : EntityStore.Slug(c.Path))}{When(c.Uid > 0, " signed-in")}{When(p.Full, " full")}", ["year"] = DateTime.Today.Year, ["path"] = c.Path,
             ["user"] = new Dictionary<string, object?> { ["id"] = c.Uid, ["name"] = c.User.Name }, ["admin_bar"] = await AdminShell.Toolbar(c), ["type"] = p.NodeType, ["breadcrumb"] = Trail(c, p), ["tabs"] = AdminShell.Tabs(c, p.Tabs)
         };
-        data["layout"] = LayoutHtml(await Layout(c.Site, t), regions, p.Full);
+        var mast = await Masthead(c, t, set, regions); data["layout"] = LayoutHtml(await Layout(c.Site, t), regions, p.Full, mast);
         var tpl = await TemplateFile(c.Site, t, c.Path == "" ? "page--front" : "page--" + c.Path.Split('/')[0], "page") ?? "{{{head}}}{{{layout}}}";
         return Template.Render(tpl, data);
     }
@@ -143,7 +168,7 @@ public static class Themes
     public static string Trail(Ctx c, Page p) => c.Path == "" || p.Full ? "" : $"<nav class=\"breadcrumb\" aria-label=\"{H(c.T("You are here"))}\"><a href=\"{c.U("")}\">{H(c.T("Home"))}</a>{Join(p.Crumbs, x => $" <i>»</i> <a href=\"{c.U(x.Path)}\">{H(c.T(x.Title))}</a>")}</nav>";
 
     /// <summary>Empty side regions collapse and the content region takes their space.</summary>
-    private static string LayoutHtml(string layout, Dictionary<string, object?> regions, bool full)
+    private static string LayoutHtml(string layout, Dictionary<string, object?> regions, bool full, string mast = "")
     {
         var sb = new StringBuilder();
         foreach (var row in layout.Split('|', StringSplitOptions.RemoveEmptyEntries))
@@ -160,8 +185,9 @@ public static class Themes
             sb.Append($"<{(main ? "main id=\"main\"" : "div")} class=\"row row-{cells[0].Name}{When(main, " row-main")}\"><div class=\"inner\">");
             foreach (var x in cells) sb.Append($"<div class=\"region region-{H(x.Name)}\" style=\"--span:{x.Span}\">{regions[x.Name]}</div>");
             sb.Append($"</div></{(main ? "main" : "div")}>");
+            if (mast != "" && cells.Any(x => x.Name == "header")) { sb.Append(mast); mast = ""; }
         }
-        return sb.ToString();
+        return mast + sb;
     }
 
     private static async Task<string> Head(Ctx c, Theme t, Page p, string siteName, Dictionary<string, string> set)
@@ -181,7 +207,7 @@ public static class Themes
         var all = await Map(c.Site); var chain = new List<Theme>();
         for (Theme? x = t; x != null; x = x.Base != "" ? all.GetValueOrDefault(x.Base) : null) chain.Insert(0, x);
         foreach (var x in chain) foreach (var s in x.Styles) sb.Append($"<link rel=\"stylesheet\" href=\"{(s.StartsWith("http") ? H(s) : $"/theme/{x.Name}/{H(s)}?v={v}")}\">");
-        var vars = Join(set.Where(k => Regex.IsMatch(k.Key, @"^[\w-]+$") && !Regex.IsMatch(k.Value, @"[;{}<>]")), k => $"--{k.Key}:{k.Value};");
+        var vars = Join(set.Where(k => k.Key is not ("headline" or "lead") && Regex.IsMatch(k.Key, @"^[\w-]+$") && !Regex.IsMatch(k.Value, @"[;{}<>]")), k => $"--{k.Key}:{k.Value};");
         if (vars != "") sb.Append($"<style>:root{{{vars}}}</style>");
         if (p.Feed != "") sb.Append($"<link rel=\"alternate\" type=\"application/rss+xml\" title=\"RSS\" href=\"{H(c.U(p.Feed))}\">"); if (await c.Site.Var("site_keywords") is { Length: > 0 } kw) sb.Append($"<meta name=\"keywords\" content=\"{H(kw)}\">");
         sb.Append(await c.Site.Var("head_html"));
@@ -463,7 +489,7 @@ public static class Blocks
                 var cs = (await c.Site.SysRows("sys_currency", "[id]")).Where(x => x.B("enabled")).ToList();
                 return cs.Count < 2 ? "" : $"<select class=\"switch\" data-cookie=\"kc_cur\" aria-label=\"{H(c.T("Currency"))}\">{Ui.Options(cs.Select(x => (x.S("code"), x.S("symbol") + " " + x.S("code"))), c.Currency)}</select>";
             }
-            case "Theme switcher": return $"<select class=\"switch\" data-cookie=\"kc_theme\" aria-label=\"{H(c.T("Theme"))}\">{Ui.Options((await Themes.Map(c.Site)).Values.Where(t => !t.Admin).Select(t => (t.Name, t.Title)), (await Themes.Active(c)).Name)}</select>";
+            case "Theme switcher": return $"<select class=\"switch\" data-cookie=\"kc_theme\" aria-label=\"{H(c.T("Theme"))}\">{Ui.Options((await Themes.Offered(c.Site)).Select(t => (t.Name, t.Title)), (await Themes.Active(c)).Name)}</select>";
             case "Search": return $"<form class=\"searchbox\" action=\"{c.U("search/node")}\" role=\"search\"><input type=\"search\" name=\"keys\" placeholder=\"{H(c.T("Search"))}\" aria-label=\"{H(c.T("Search"))}\"><button class=\"btn\" aria-label=\"{H(c.T("Search"))}\">{Icon("search")}</button></form>";
             case "Sign in": return c.Uid > 0 ? $"<a class=\"btn btn-sm\" href=\"{c.U("user")}\">{H(c.User.Name)}</a>" : $"<a class=\"btn btn-sm\" href=\"{c.U("user/login")}\">{H(c.T("Sign in"))}</a>";
             case "Cart":

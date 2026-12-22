@@ -1,0 +1,18 @@
+/* Clinic Management: Light, calm and clear, for clinics and family doctors. */
+@font-face{font-family:"DM Sans";src:url(/theme/_core/fonts/dm-sans.woff) format("woff");font-weight:100 1000;font-display:swap}
+:root{--line:#cde5e9;--soft:#4c6a71;--tint:#e0f4f6;--on-accent:#fff;--head:"DM Sans","Segoe UI",system-ui,"Noto Sans","Noto Sans Tamil","Noto Sans Devanagari",sans-serif;--font:"DM Sans","Segoe UI",system-ui,"Noto Sans","Noto Sans Tamil","Noto Sans Devanagari",sans-serif}
+h1,h2,h3,.brand b{font-family:var(--head)}
+.row-header{border:0}
+.menu a[aria-current]{background:#ddf3f6}
+h1,h2{font-weight:750;letter-spacing:-.03em}
+.strip h2{font-size:1.8rem}
+.tile{border:0;background:#e9f7f9;border-radius:22px;padding:1.3rem}
+.tile img,.noimg{width:92px;height:92px;aspect-ratio:1;border-radius:50%;background:#fff}
+.doors{border:0;background:none;gap:.8rem}
+.door{border-radius:16px;border:2px solid #bfe3e8}
+.door::before{content:"+";font:700 1.5rem/1 var(--font);color:#c93c2c}
+.btn{border-radius:99px}
+.row-footer{background:#0a3c49;color:#ddf3f6;border:0}
+.row-footer a,.row-footer .menu a{color:#ddf3f6}
+.row-footer .menu a[aria-current]{background:none;text-decoration:underline}
+.row-footer::before,body:not(.path-front) .row-header::after{content:"";display:block;height:14px;background:url(pattern.svg) 0 0/44px 14px repeat-x}

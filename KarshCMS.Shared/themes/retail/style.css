@@ -1,0 +1,19 @@
+/* Retail Business: A high-street shopfront with awnings and price tags. */
+@font-face{font-family:"Montserrat";src:url(/theme/_core/fonts/montserrat.woff) format("woff");font-weight:100 900;font-display:swap}
+:root{--line:#d6dcf3;--soft:#565e85;--tint:#e6ebff;--on-accent:#fff;--head:"Montserrat","Segoe UI",system-ui,"Noto Sans","Noto Sans Tamil","Noto Sans Devanagari",sans-serif;--font:"Montserrat","Segoe UI",system-ui,"Noto Sans","Noto Sans Tamil","Noto Sans Devanagari",sans-serif}
+h1,h2,h3,.brand b{font-family:var(--head)}
+.row-header{border:0}
+.row-header::after{content:""!important;display:block!important;height:26px;background:url(pattern.svg) 0 0/56px 26px repeat-x!important}
+.row-footer::before{height:0!important}
+h1,h2{font-weight:800;letter-spacing:-.03em}
+.tile{border:0;box-shadow:0 2px 0 var(--line),0 0 0 1px var(--line)}
+.tile strong{align-self:start;background:#ffd23f;color:#1c2450;padding:.15rem .7rem .15rem 1.3rem;clip-path:polygon(12px 0,100% 0,100% 100%,12px 100%,0 50%)}
+.door{background:#ffd23f}
+.door b,.door small{color:#1c2450}
+.doors{gap:.8rem;background:none;border:0}
+.door{border-radius:10px}
+.door:hover{background:#ffdc6b}
+.row-footer{background:#1a2562;color:#dfe5ff;border:0}
+.row-footer a,.row-footer .menu a{color:#dfe5ff}
+.row-footer .menu a[aria-current]{background:none;text-decoration:underline}
+.row-footer::before,body:not(.path-front) .row-header::after{content:"";display:block;height:26px;background:url(pattern.svg) 0 0/56px 26px repeat-x}

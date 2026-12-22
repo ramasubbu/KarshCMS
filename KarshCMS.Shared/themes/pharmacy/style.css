@@ -1,0 +1,16 @@
+/* Pharmacy: Neat shelves and label-style cards in chemist green. */
+@font-face{font-family:"DM Sans";src:url(/theme/_core/fonts/dm-sans.woff) format("woff");font-weight:100 1000;font-display:swap}
+:root{--line:#cde2d2;--soft:#4f6956;--tint:#e2f3e6;--on-accent:#fff;--head:"DM Sans","Segoe UI",system-ui,"Noto Sans","Noto Sans Tamil","Noto Sans Devanagari",sans-serif;--font:"DM Sans","Segoe UI",system-ui,"Noto Sans","Noto Sans Tamil","Noto Sans Devanagari",sans-serif}
+h1,h2,h3,.brand b{font-family:var(--head)}
+.row-header{border:0;border-bottom:4px solid #7fbf8d}
+h1,h2{font-weight:750;letter-spacing:-.03em}
+.cards{padding-bottom:.9rem;border-bottom:10px solid #7fbf8d}
+.tile{border:2px solid #1a7337;border-top-width:22px;border-radius:12px}
+.tile strong{color:var(--accent)}
+.tile:nth-child(3n+2){border-color:#256a8a}
+.tile:nth-child(3n){border-color:#a75212}
+.door{border-left:8px solid #7fbf8d}
+.row-footer{background:#113a1e;color:#dcf1e1;border:0}
+.row-footer a,.row-footer .menu a{color:#dcf1e1}
+.row-footer .menu a[aria-current]{background:none;text-decoration:underline}
+.row-footer::before,body:not(.path-front) .row-header::after{content:"";display:block;height:14px;background:url(pattern.svg) 0 0/48px 14px repeat-x}

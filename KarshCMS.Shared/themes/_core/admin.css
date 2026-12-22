@@ -58,3 +58,4 @@ main>.table-wrap,main>.form>.table-wrap{background:var(--paper);border:1px solid
 
 .steps-install form>.profile:first-child{margin-top:1.25rem}.install-grid aside img{width:88px!important}
 .taken{border:1px solid var(--accent);border-radius:12px;background:var(--paper);padding:1.1rem 1.25rem .4rem;margin:1.25rem 0}.taken h2{margin:0 0 .4rem;font-size:1.15rem}.taken p{margin:0 0 .6rem}.taken-row{display:flex;gap:1rem;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:.8rem 0}.taken-row form{margin:0;flex:none}.taken-row small{display:block;color:var(--soft)}@media(max-width:560px){.taken-row{flex-direction:column;align-items:stretch}.taken-row .btn{width:100%}}
+.theme .shot img{display:block;width:100%;height:auto;border-bottom:1px solid var(--line)}.theme:target{outline:3px solid var(--accent)}

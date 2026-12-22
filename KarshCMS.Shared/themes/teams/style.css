@@ -1,0 +1,20 @@
+/* Team Workspace: A lilac pinboard with coloured cards for busy teams. */
+@font-face{font-family:"Montserrat";src:url(/theme/_core/fonts/montserrat.woff) format("woff");font-weight:100 900;font-display:swap}
+:root{--line:#dcd8f3;--soft:#5e5a7d;--tint:#ebe8ff;--on-accent:#fff;--head:"Montserrat","Segoe UI",system-ui,"Noto Sans","Noto Sans Tamil","Noto Sans Devanagari",sans-serif;--font:"Montserrat","Segoe UI",system-ui,"Noto Sans","Noto Sans Tamil","Noto Sans Devanagari",sans-serif}
+h1,h2,h3,.brand b{font-family:var(--head)}
+.region-header{padding-bottom:0}
+.row-header .block-menu{align-self:flex-end}
+.row-header .menu>ul>li>a{border-radius:9px 9px 0 0;padding:.65rem 1rem}
+.row-header .menu>ul>li>a[aria-current]{background:var(--ground);box-shadow:inset 0 3px var(--accent)}
+.row-header{background:#ebe8ff;border:0}
+h1,h2{font-weight:800;letter-spacing:-.03em}
+.tile{border:0;background:#fff3b8;border-radius:4px;box-shadow:0 3px 8px #2d256012}
+.tile:nth-child(3n+2){background:#d6f3e6}
+.tile:nth-child(3n){background:#ffdcd5}
+.tile small,.tile>span{color:#4a4664}
+.doors{background:none;border:0;gap:.8rem}
+.door{border-radius:12px;border:2px solid #cfc9f5}
+.row-footer{background:#251d5a;color:#e2deff;border:0}
+.row-footer a,.row-footer .menu a{color:#e2deff}
+.row-footer .menu a[aria-current]{background:none;text-decoration:underline}
+.row-footer::before,body:not(.path-front) .row-header::after{content:"";display:block;height:10px;background:url(pattern.svg) 0 0/66px 10px repeat-x}
