@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="KarshCMS.Shared/KarshCMS.Shared.csproj" />
+  <Project Path="KarshCMS.Web/KarshCMS.Web.csproj" />
+  <Project Path="KarshCMS/KarshCMS.csproj" />
+</Solution>
