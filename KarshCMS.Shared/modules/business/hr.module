@@ -1,0 +1,226 @@
+name: HR and Payroll
+package: Business
+description: Employees, attendance, leave, payroll with PF and ESI, hiring, appraisals and assets.
+tagline: People, attendance and pay in one place.
+
+entity hr_department "Department"
+  name text "Name" required
+
+entity hr_employee "Employee" title=name owner=user
+  code auto(E-) "Code"
+  name text "Name" required
+  department ref(hr_department) "Department" required
+  job text "Job title" required
+  phone phone "Phone"
+  email email "Email"
+  joined date "Joined" default=today
+  born date "Date of birth"
+  user user "Login"
+  basic money "Basic pay" required private
+  hra money "HRA" default=0 private
+  allowance money "Other allowances" default=0 private
+  pan text "PAN" private
+  bank_account text "Bank account" private
+  leave_left decimal "Leave left (days)" default=18
+  photo image "Photo"
+  status status(Active|On notice|Left)
+
+entity hr_attendance "Attendance" "Attendance" title=employee date=day owner=employee.user
+  employee ref(hr_employee) "Employee" required
+  day date "Day" required default=today
+  in_time time "In"
+  out_time time "Out"
+  mark status(Present|Absent|Half day|Leave|Late)
+
+entity hr_leave "Leave request" title=employee date=starts submit=authenticated owner=employee.user cta="Ask for leave"
+  employee ref(hr_employee) "Employee" required
+  kind select(Casual|Sick|Earned|Unpaid) "Kind" default=Casual
+  starts date "From" required
+  ends date "To" required
+  total_days formula(days(starts, ends) + 1) "Days"
+  reason long "Reason"
+  status status(Requested|Approved|Rejected)
+
+entity hr_payslip "Payslip" title=employee+month_name owner=employee.user printtitle="Payslip"
+  employee ref(hr_employee) "Employee" required
+  month_name text "Month" required help="For example January 2027"
+  basic money "Basic" from=employee.basic
+  hra money "HRA" from=employee.hra
+  allowance money "Allowances" from=employee.allowance
+  bonus money "Bonus" default=0
+  unpaid_days decimal "Unpaid days" default=0
+  gross formula(round(basic + hra + allowance + bonus, 2)) "Gross pay" money
+  loss_of_pay formula(round((basic + hra + allowance) / 30 * unpaid_days, 2)) "Loss of pay" money
+  pf formula(round(min(basic, 15000) * 0.12, 0)) "PF 12%" money
+  esi formula(if(gross <= 21000, round(gross * 0.0075, 0), 0)) "ESI 0.75%" money
+  tds money "TDS" default=0
+  loan ref(hr_loan) "Loan"
+  loan_cut money "Loan instalment" from=loan.monthly
+  net formula(gross - loss_of_pay - pf - esi - tds - loan_cut) "Net pay" money
+  status status(Draft|Approved|Paid)
+
+entity hr_job "Job opening" title=name public path=jobs-with-us apply=hr_applicant applyfield=job publicwhere="status = 'Open'"
+  name text "Job title" required
+  department text "Department"
+  city text "City"
+  details html "Details"
+  status status(Open|Closed)
+
+entity hr_applicant "Applicant" title=name submit=anonymous cta="Apply for this job"
+  name text "Name" required
+  job ref(hr_job) "Job" required
+  email email "Email" required
+  phone phone "Phone"
+  resume file "Resume"
+  about long "Why you?"
+  notes long "Interview notes" private
+  status status(Applied|Shortlisted|Interview|Offered|Hired|Rejected)
+
+entity hr_appraisal "Appraisal" title=employee
+  employee ref(hr_employee) "Employee" required
+  period text "Period" required
+  quality int "Quality (1 to 5)" default=3
+  delivery int "Delivery (1 to 5)" default=3
+  teamwork int "Teamwork (1 to 5)" default=3
+  score formula(round((quality + delivery + teamwork) / 3, 1)) "Score"
+  comments html "Comments"
+  status status(Draft|Shared|Agreed)
+
+entity hr_asset "Asset" title=name
+  name text "Asset" required
+  serial text "Serial number"
+  holder ref(hr_employee) "Given to"
+  given_on date "Given on"
+  status status(In stock|Given|Repair|Retired)
+
+rule "Leave needs balance" on hr_leave when becomes('status','Approved') and kind != 'Unpaid' do require employee.leave_left >= total_days "{employee.title} has only {employee.leave_left} days left." ; add employee.leave_left -total_days
+rule "Dates in order" on hr_leave when not deleted() do require total_days > 0 "The end date must be on or after the start date."
+rule "Post salary" on hr_payslip when becomes('status','Paid') do post "Payment" dr "Salaries" gross - loss_of_pay cr "Salary Payable" pf + esi + tds cr "Staff Loans" loan_cut cr "Bank" net
+rule "Hired" on hr_applicant when becomes('status','Offered') do mail email "Your application" "Hello {name}, we'd like to offer you the job. We'll call you with the details."
+bulk "Mark attendance" hr_attendance of hr_employee by department
+kpi "People" count hr_employee where status = 'Active'
+kpi "Present today" count hr_attendance where day = today and mark = 'Present'
+kpi "Leave to approve" count hr_leave where status = 'Requested'
+kpi "Payroll this month" sum hr_payslip.net where status != 'Draft'
+chart "People by department" hr_employee by department
+chart "Applicants by stage" hr_applicant by status
+role "HR officer" view,create,edit: hr_department, hr_employee, hr_attendance, hr_leave, hr_payslip, hr_job, hr_applicant, hr_appraisal, hr_asset
+ai "Compare with the job" on hr_applicant "Compare what this applicant wrote with the job's needs. List matches, gaps and three interview questions. Judge only skills and experience. Never mention age, gender, religion, caste or family."
+seed hr_department _demo=1|name=Sales ; _demo=1|name=Accounts
+seed hr_employee _demo=1|name=Karthik Mohan|department=Sales|job=Sales executive|basic=18000|hra=7000|allowance=3000 ; _demo=1|name=Divya Iyer|department=Accounts|job=Accountant|basic=24000|hra=9600|allowance=4000
+seed hr_job _demo=1|name=Store supervisor|department=Sales|city=Chennai|details=Lead a team of six. Two years of retail experience needed.
+
+entity hr_holiday "Holiday" title=name date=day group="Attendance"
+  name text "Name" required
+  day date "Date" required
+  optional bool "Optional"
+
+entity hr_shift "Shift" title=name group="Attendance"
+  name text "Name" required
+  starts time "Starts" required
+  ends time "Ends" required
+  grace int "Grace minutes" default=10
+
+entity hr_overtime "Overtime" title=employee date=day submit=authenticated owner=employee.user cta="Claim overtime" group="Attendance"
+  employee ref(hr_employee) "Employee" required
+  day date "Day" default=today
+  hours decimal "Hours" required
+  rate money "Rate per hour" default=0 private
+  amount formula(round(hours * rate, 2)) "Amount" money
+  status status(Requested|Approved|Paid)
+
+entity hr_loan "Loan or advance" "Loans and advances" title=employee date=given_on submit=authenticated owner=employee.user cta="Ask for a loan or advance" group="Payroll"
+  employee ref(hr_employee) "Employee" required
+  amount money "Amount" required
+  monthly money "Monthly deduction" required
+  given_on date "Given on" default=today
+  repaid money "Repaid" default=0 private
+  left_over formula(amount - repaid) "Left" money
+  status status(Requested|Approved|Closed)
+
+entity hr_claim "Reimbursement" title=what date=spent_on submit=authenticated owner=employee.user cta="Claim an expense" group="Payroll"
+  employee ref(hr_employee) "Employee" required
+  what select(Travel|Food|Phone|Medical|Other) "For" required
+  amount money "Amount" required
+  spent_on date "Date" default=today
+  bill file "Bill"
+  status status(Submitted|Approved|Paid|Rejected)
+
+entity hr_training "Training" title=name date=starts group="Development"
+  name text "Name" required
+  trainer text "Trainer"
+  starts date "Starts"
+  ends date "Ends"
+  cost money "Cost" default=0
+  people long "Who attends"
+  status status(Planned|Running|Completed)
+
+entity hr_document "Employee document" title=kind+employee date=expires group="People"
+  employee ref(hr_employee) "Employee" required
+  kind select(Aadhaar|PAN|Offer letter|Contract|Degree|Passport|Other) "Document" required
+  file file "File" required private
+  expires date "Expires"
+
+entity hr_exit "Exit" title=employee date=last_day group="People"
+  employee ref(hr_employee) "Employee" required
+  reason select(Resigned|Retired|Contract ended|Terminated) "Reason" required
+  notice_on date "Notice given" default=today
+  last_day date "Last working day" required
+  assets_back bool "Assets returned"
+  dues_clear bool "Dues settled"
+  interview long "Exit interview"
+  status status(Notice|Clearance|Completed)
+
+entity hr_notice "Announcement" title=name date=posted group="People"
+  name text "Title" required
+  body html "Text" required
+  posted date "Date" default=today
+
+rule "Exit needs clearance" on hr_exit when becomes('status','Completed') do require assets_back = 1 and dues_clear = 1 "Take back assets and settle dues first." ; set employee.status = 'Left'
+rule "Holiday pay" on hr_overtime when becomes('status','Approved') do require hours <= 12 "Overtime can't be more than 12 hours in a day."
+kpi "Overtime to approve" count hr_overtime where status = 'Requested'
+report "Employee list" hr_employee columns code,name,department,job,phone,joined,status
+report "Employees by department" hr_employee by department
+report "Attendance summary" hr_attendance by mark
+report "Attendance register" hr_attendance columns employee,day,in_time,out_time,mark
+report "Leave by kind" hr_leave by kind sum total_days where status = 'Approved'
+report "Leave by employee" hr_leave by employee sum total_days where status = 'Approved'
+report "Payroll register" hr_payslip columns employee,month_name,gross,loss_of_pay,pf,esi,tds,net,status sum gross,pf,esi,tds,net
+report "Payroll by month" hr_payslip by month_name sum gross,pf,esi,tds,net
+report "Loans outstanding" hr_loan columns employee,given_on,amount,repaid,left_over sum amount,repaid,left_over where status = 'Approved'
+report "Applicants by stage" hr_applicant by status
+
+# ---- working screens
+screen "Today" todo items="Leave to approve: hr_leave where status = 'Requested'; New applicants: hr_applicant where status = 'Applied'; Claims to approve: hr_claim where status = 'Submitted'; Overtime to approve: hr_overtime where status = 'Requested'; Loans to approve: hr_loan where status = 'Requested'; Payslips to approve: hr_payslip where status = 'Draft'; Papers expiring: hr_document where expires < soon; People leaving: hr_exit where status != 'Completed'" about="Approvals and people waiting"
+screen "Mark attendance" register of=hr_employee group=department into=hr_attendance link=employee date=day mark=mark cells=in_time,out_time where="status = 'Active'" show=code,job about="By department, with a month sheet"
+screen "Run payroll" run of=hr_employee group=department make=hr_payslip link=employee ask=month_name once=month_name set="basic = basic; hra = hra; allowance = allowance" edit=unpaid_days month=1 pull="unpaid_days = count hr_attendance.employee where mark = 'Absent'; unpaid_days = sum hr_leave.employee.total_days where kind = 'Unpaid' and status = 'Approved'; loan = first hr_loan.employee where status = 'Approved'" where="status = 'Active'" show=department,job button="Make payslips" about="Payslips for everyone in one go"
+screen "Leave calendar" gantt of=hr_leave start=starts end=ends by=employee where="status != 'Rejected'" about="Who is away, and when"
+screen "Hiring board" pipeline of=hr_applicant won=Hired lost=Rejected show=job,phone,email about="Applicants by stage"
+screen "Employee file" profile of=hr_employee show=code,department,job,phone,email,joined,leave_left trend="hr_payslip.employee.created:net" about="Pay, leave, papers and reviews of one person"
+screen "Salary register" pivot of=hr_payslip rows=employee cols=month_name sum=net about="Net pay by month"
+screen "Overtime sheet" register of=hr_employee group=department into=hr_overtime link=employee date=day cells=hours,rate where="status = 'Active'" show=job about="Enter a day's overtime"
+screen "Performance" rank of=hr_appraisal value=score name=employee show=period,quality,delivery,teamwork about="Latest review scores"
+screen "Identity cards" labels of=hr_employee group=department show=code,job,phone code=code look=id where="status = 'Active'" about="Ready to print, with bar codes"
+screen "Offer letter" letter of=hr_applicant heading="Offer of employment" body="Dear {name},\nWe are pleased to offer you the position of {job} at {site}.\nPlease sign and return a copy of this letter to accept.\nWelcome to the team." about="For selected applicants"
+screen "Experience certificate" letter of=hr_employee heading="Experience certificate" body="This is to certify that {name}, employee {code}, has worked with {site} as {job} in {department} since {joined}.\nWe wish them success in their career." about="Filled in from the employee's record"
+action "Hire" on=hr_applicant make=hr_employee set="name = name; phone = phone; email = email; job = job.title; joined = today()" then="status = 'Hired'" when="status = 'Offered'"
+
+# ---- roles, reminders and samples
+screen "Yearly increment" change of=hr_employee group=department field=basic where="status = 'Active'" show=job,basic button="Give the raise" about="Raise basic pay by percent or amount"
+rule "Loan given" on hr_loan when becomes('status','Approved') do post "Payment" dr "Staff Loans" amount cr "Bank" amount
+rule "Loan instalment taken" on hr_payslip when becomes('status','Paid') and loan > 0 do add loan.repaid loan_cut
+rule "Loan finished" on hr_loan when changed('repaid') and status = 'Approved' and left_over <= 0 do set status = 'Closed'
+rule "Claim paid" on hr_claim when becomes('status','Paid') do post "Payment" dr "Office Expenses" amount cr "Bank" amount
+role "HR officer" view,create,edit: hr_holiday, hr_shift, hr_overtime, hr_loan, hr_claim, hr_training, hr_document, hr_exit, hr_notice
+role "Recruiter (HR)" view,create,edit: hr_job, hr_applicant; view: hr_department
+role "Team leader" view: hr_employee, hr_attendance, hr_department, hr_holiday, hr_shift, hr_notice; view,edit: hr_leave, hr_overtime; view,create,edit: hr_appraisal
+remind "Paper expiring" hr_document where expires <= soon and expires >= today mail employee.email "Your {kind} is about to expire" "Our copy of your {kind} expires on {expires}. Please bring the new one to HR."
+seed hr_holiday _demo=1|name=Pongal|day=today+23 ; _demo=1|name=Republic Day|day=today+34
+seed hr_shift _demo=1|name=General|starts=09:30|ends=18:30 ; _demo=1|name=Night|starts=21:00|ends=06:00
+seed hr_attendance _demo=1|employee=Karthik Mohan|day=today-1|mark=Present|in_time=09:28|out_time=18:35 ; _demo=1|employee=Divya Iyer|day=today-1|mark=Present|in_time=09:31|out_time=18:30
+seed hr_leave _demo=1|employee=Divya Iyer|kind=Casual|starts=today+5|ends=today+6|reason=Family wedding
+seed hr_applicant _demo=1|name=Santhosh B|job=Store supervisor|email=santhosh@example.com|phone=9840010001|about=Three years at a supermarket. ; _demo=1|name=Geetha L|job=Store supervisor|email=geetha@example.com|phone=9840010002|status=Shortlisted
+seed hr_loan _demo=1|employee=Karthik Mohan|amount=20000|monthly=2000
+seed hr_claim _demo=1|employee=Karthik Mohan|what=Travel|amount=850
+seed hr_asset _demo=1|name=Laptop|serial=LT-2207|holder=Divya Iyer|given_on=today-90|status=Given
+seed hr_notice _demo=1|name=Office closed for Pongal|body=The office is closed for the holiday. Please plan deliveries before it.

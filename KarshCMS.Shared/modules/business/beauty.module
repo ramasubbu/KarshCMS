@@ -1,0 +1,141 @@
+name: Beauty Parlour
+package: Services
+description: Online bookings, stylists, services, packages, memberships, commission and bills.
+tagline: Book a chair in under a minute.
+depends: party
+
+entity bp_service "Service" title=name public path=services
+  name text "Name" required
+  category select(Hair|Skin|Nails|Make-up|Spa|Bridal) "Category" required
+  price money "Price" required
+  minutes int "Minutes" default=30
+  photo image "Photo"
+  about html "About"
+
+entity bp_stylist "Stylist" title=name public path=stylists
+  name text "Name" required
+  skills tags "Skills"
+  photo image "Photo"
+  commission percent "Commission %" default=15 private
+  earned money "Commission earned" readonly default=0 private
+
+entity bp_booking "Booking" title=name date=time submit=anonymous owner cta="Book an appointment" thanks="Thank you. We'll confirm your time shortly."
+  name text "Name" required
+  phone phone "Phone" required
+  email email "Email"
+  service ref(bp_service) "Service" required
+  stylist ref(bp_stylist) "Stylist"
+  time datetime "Date and time" required
+  notes long "Notes"
+  status status(Requested|Confirmed|In progress|Completed|No show|Cancelled)
+
+entity bp_bill "Bill" title=number date=billed_on pay=total payfield=payment_status onpaid="payment_status:Paid"
+  number auto(B-) "Number"
+  billed_on date "Date" default=today
+  customer ref(party_customer) "Customer" required
+  subtotal sum(bp_bill_item.amount) "Services" money
+  discount money "Discount" default=0
+  total formula(max(subtotal - discount, 0)) "Total" money
+  payment_status select(Unpaid|Paid) "Payment" default=Unpaid
+
+entity bp_bill_item "Service" parent=bp_bill
+  service ref(bp_service) "Service" required
+  stylist ref(bp_stylist) "Stylist"
+  amount money "Amount" from=service.price
+
+entity bp_membership "Membership" title=customer date=ends
+  customer ref(party_customer) "Customer" required
+  plan select(Silver|Gold|Bridal package) "Plan" required
+  starts date "Starts" default=today
+  ends date "Ends" required
+  visits_left int "Visits left" default=10
+  price money "Price"
+  status status(Active|Expired)
+
+rule "Confirm booking" on bp_booking when becomes('status','Confirmed') do mail email "Your booking is confirmed" "Hello {name}, we'll see you on {time}."
+rule "Stylist commission" on bp_bill when becomes('payment_status','Paid') each bp_bill_item do add stylist.earned round(amount * stylist.commission / 100, 2)
+rule "Post income" on bp_bill when becomes('payment_status','Paid') do post "Receipt" dr "Cash" total cr "Service Income" total ; add customer.points floor(total / 100)
+kpi "Bookings today" count bp_booking where time >= today and time < tomorrow
+kpi "To confirm" count bp_booking where status = 'Requested'
+kpi "Income this month" sum bp_bill.total where billed_on >= monthstart and payment_status = 'Paid'
+chart "Bookings by service" bp_booking by service
+chart "Income by day" bp_bill by billed_on sum total
+role "Receptionist" view,create,edit: bp_booking, bp_bill, bp_membership, party_customer; view: bp_service, bp_stylist, bp_bill_item
+ai "Suggest an add-on" on bp_booking "Suggest one service that goes well with this booking and a one-line way to offer it."
+seed bp_service _demo=1|name=Haircut and styling|category=Hair|price=600|minutes=45 ; _demo=1|name=Classic facial|category=Skin|price=1200|minutes=60 ; _demo=1|name=Bridal make-up|category=Bridal|price=15000|minutes=180
+seed bp_stylist _demo=1|name=Lakshmi|skills=Hair,Bridal ; _demo=1|name=Farah|skills=Skin,Make-up
+
+entity bp_product "Salon product" title=name
+  name text "Name" required
+  brand text "Brand"
+  stock decimal "In stock" default=0
+  reorder_level decimal "Reorder at" default=2
+  cost money "Cost"
+  price money "Selling price"
+
+entity bp_use "Product used" "Products used" title=product date=used_on
+  product ref(bp_product) "Product" required
+  service ref(bp_service) "Service"
+  qty decimal "Quantity" required
+  used_on date "Date" default=today
+
+entity bp_package "Package" title=name public path=packages
+  name text "Name" required
+  includes html "Includes" required
+  price money "Price" required
+  saves money "You save"
+  photo image "Photo"
+
+entity bp_consult "Skin and hair record" title=customer date=seen_on
+  customer ref(party_customer) "Customer" required
+  seen_on date "Date" default=today
+  skin select(Normal|Dry|Oily|Combination|Sensitive) "Skin"
+  hair select(Normal|Dry|Oily|Coloured|Damaged) "Hair"
+  allergies text "Allergies"
+  before image "Before"
+  after image "After"
+  advice html "Advice"
+
+entity bp_leave "Stylist day off" "Stylist days off" title=stylist date=day
+  stylist ref(bp_stylist) "Stylist" required
+  day date "Day" required
+  reason text "Reason"
+
+entity bp_review "Review" title=name public path=reviews submit=anonymous cta="Leave a review"
+  name text "Name" required
+  stylist ref(bp_stylist) "Stylist"
+  stars select(5|4|3|2|1) "Stars" required
+  comment long "Comment"
+
+rule "Use product" on bp_use when created() do require product.stock >= qty "Only {product.stock} left." ; add product.stock -qty
+kpi "Members" count bp_membership where status = 'Active'
+report "Income by service" bp_bill_item by service sum amount
+report "Income by stylist" bp_bill_item by stylist sum amount
+report "Commission" bp_stylist columns name,commission,earned sum earned
+report "Bills" bp_bill columns number,billed_on,customer,subtotal,discount,total,payment_status sum subtotal,discount,total
+report "Bookings by state" bp_booking by status
+report "Memberships ending" bp_membership columns customer,plan,ends,visits_left,price where status = 'Active'
+report "Products used" bp_use by product sum qty
+
+# ---- working screens
+screen "Today" todo items="Bookings to confirm: bp_booking where status = 'Requested'; Memberships ending: bp_membership where status = 'Active' and ends < soon; Products running low: bp_product where stock <= reorder_level; Unpaid bills: bp_bill where payment_status = 'Unpaid'" about="Bookings, stock and renewals"
+screen "Appointment book" schedule of=bp_booking by=stylist time=time minutes=60 show=service,status where="status != 'Cancelled'" from=9 to=21 about="Stylists side by side; click a gap to book"
+screen "Floor today" flow of=bp_booking date=time by=stylist states="Confirmed>In progress>Completed" skip="No show,Cancelled" show=service,stylist,phone about="Who is here, in the chair or done"
+screen "Client card" profile of=party_customer show=phone,email,birthday,points about="Visits, skin notes, bills and memberships"
+screen "Billing counter" desk of=party_customer into=bp_bill link=customer amount=total columns=billed_on where="payment_status = 'Unpaid'" set="payment_status = 'Paid'" show=phone,points about="Collect and print a receipt"
+screen "Commission" rank of=bp_stylist value=earned name=name show=commission about="What each stylist has earned"
+screen "Income by service" pivot of=bp_bill_item rows=service cols=stylist sum=amount about="Who does what"
+screen "Bookings by month" pivot of=bp_booking rows=service cols=time about="Busy months for each service"
+action "Make bill" on=bp_booking make=bp_bill set="billed_on = today()" lines="bp_bill_item: service = service; stylist = stylist; amount = service.price" then="status = 'Completed'" when="status = 'Confirmed' or status = 'In progress'"
+
+# ---- roles, reminders and samples
+screen "Change prices" change of=bp_service group=category field=price show=minutes,price button="Update prices" about="By percent or amount"
+role "Receptionist" view,create,edit: bp_consult, bp_leave, bp_review; view: bp_package, bp_product
+role "Stylist" view,edit: bp_booking; view,create,edit: bp_consult, bp_use; view: bp_service, bp_product, bp_leave, party_customer
+role "Salon manager" view,create,edit: bp_service, bp_stylist, bp_booking, bp_bill, bp_membership, bp_product, bp_use, bp_package, bp_leave, bp_review, party_customer; view: bp_bill_item, bp_consult
+remind "Appointment reminder" bp_booking where status = 'Confirmed' and time >= tomorrow and time < week mail email "See you soon" "Hello {name}, your {service} is booked for {time}."
+seed bp_booking _demo=1|name=Asha Raman|phone=9840012345|service=Haircut and styling|stylist=Lakshmi|time=today|status=Confirmed ; _demo=1|name=Divya|phone=9840090002|service=Classic facial|stylist=Farah|time=today
+seed bp_product _demo=1|name=Herbal shampoo 1 L|brand=Karsh Care|stock=3|reorder_level=5|cost=340|price=520
+seed bp_package _demo=1|name=Festive glow|includes=Facial, haircut and manicure.|price=1999|saves=400
+seed bp_membership _demo=1|customer=Asha Raman|plan=Gold|starts=today-345|ends=today+20|visits_left=2|price=5999
+seed bp_review _demo=1|name=Meera|stylist=Lakshmi|stars=5|comment=Exactly the cut I wanted.

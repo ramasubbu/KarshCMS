@@ -1,0 +1,107 @@
+name: Point of Sale
+package: Commerce
+description: Touch till with barcode scanning, discounts, cash, UPI, card or credit, receipts and day closing.
+tagline: Scan, take payment, next customer.
+depends: party, catalog
+features: pos
+home: pos
+
+entity pos_sale "Sale" date=sold_on printtitle="Receipt"
+  number auto(S-) "Number"
+  sold_on datetime "Time" default=now
+  customer ref(party_customer) "Customer"
+  subtotal sum(pos_sale_item.amount) "Items" money
+  tax sum(pos_sale_item.tax) "GST included" money
+  discount money "Discount" default=0
+  total formula(max(subtotal - discount, 0)) "Total" money
+  method select(Cash|UPI|Card|Credit) "Paid by" default=Cash
+  cashier user "Cashier"
+  gift_code text "Gift card"
+  gift_used money "Paid by gift card" default=0
+  status status(Completed|Refunded)
+
+entity pos_sale_item "Item" parent=pos_sale
+  product ref(catalog_product) "Product" required
+  qty decimal "Qty" required default=1
+  price money "Price" from=product.price
+  gst_rate percent "GST %" from=product.gst
+  amount formula(round(qty * price, 2)) "Amount" money
+  tax formula(round(amount - amount * 100 / (100 + gst_rate), 2)) "GST" money private
+
+entity pos_closing "Day closing" title=closed_on
+  closed_on date "Date" required default=today
+  opening_cash money "Cash at opening" required
+  cash_sales money "Cash sales" required
+  cash_out money "Cash taken out" default=0
+  counted money "Cash counted" required
+  difference formula(counted - (opening_cash + cash_sales - cash_out)) "Difference" money
+  notes long "Notes"
+
+rule "Take stock" on pos_sale when created() each pos_sale_item do require product.stock >= qty "Only {product.stock} of {product.title} left." ; add product.stock -qty
+rule "Post cash sale" on pos_sale when created() and method = 'Cash' do post "Sales" dr "Cash" total - gift_used dr "Gift Cards" gift_used cr "Output GST" tax cr "Sales" total - tax
+rule "Post card or UPI sale" on pos_sale when created() and (method = 'UPI' or method = 'Card') do post "Sales" dr "Bank" total - gift_used dr "Gift Cards" gift_used cr "Output GST" tax cr "Sales" total - tax
+rule "Post credit sale" on pos_sale when created() and method = 'Credit' do add customer.balance total - gift_used ; post "Sales" dr "Accounts Receivable" total - gift_used dr "Gift Cards" gift_used cr "Output GST" tax cr "Sales" total - tax
+rule "Loyalty points" on pos_sale when created() and customer > 0 do add customer.points floor(total / 100)
+rule "Refund: put stock back" on pos_sale when becomes('status','Refunded') each pos_sale_item do add product.stock qty
+rule "Refund: reverse books" on pos_sale when becomes('status','Refunded') do post "Credit note" dr "Sales" total - tax dr "Output GST" tax cr "Cash" total
+kpi "Sales today" sum pos_sale.total where sold_on >= today and status = 'Completed'
+kpi "Bills today" count pos_sale where sold_on >= today
+kpi "Sales this month" sum pos_sale.total where sold_on >= monthstart and status = 'Completed'
+chart "Sales by day" pos_sale by sold_on sum total
+chart "Sales by payment" pos_sale by method sum total
+role "Cashier" view,create: pos_sale, pos_closing, party_customer; view: catalog_product, catalog_category, pos_sale_item
+
+entity pos_counter "Counter" title=name
+  name text "Name" required
+  place text "Where"
+  printer text "Printer"
+  status status(Open|Closed)
+
+entity pos_hold "Held bill" title=name date=held_at
+  name text "Customer or note" required
+  held_at datetime "Held at" default=now
+  items long "Items" required
+  total money "Total" default=0
+  status status(Held|Billed|Dropped)
+
+entity pos_gift "Gift card" title=code date=expires
+  code text "Code" required unique
+  value money "Value" required
+  used money "Used" default=0
+  left_over formula(value - used) "Left" money
+  sold_on date "Sold" default=today
+  expires date "Expires"
+  status status(Active|Used|Expired)
+
+entity pos_petty "Petty cash" "Petty cash" title=what date=paid_on
+  what text "What for" required
+  amount money "Amount" required
+  paid_on date "Date" default=today
+  bill file "Bill"
+  paid_by user "Paid by" default=me
+
+rule "Gift card sold" on pos_gift when created() do post "Receipt" dr "Cash" value cr "Gift Cards" value
+rule "Petty cash entry" on pos_petty when created() do post "Payment" dr "Office Expenses" amount cr "Cash" amount
+report "Sales register" pos_sale columns number,sold_on,customer,subtotal,tax,discount,total,method,cashier sum subtotal,tax,discount,total where status = 'Completed'
+report "Sales by cashier" pos_sale by cashier sum total
+report "Sales by payment" pos_sale by method sum total
+report "Sales by product" pos_sale_item by product sum qty,amount,tax
+report "Sales by day" pos_sale by sold_on sum total,tax
+report "Day closings" pos_closing columns closed_on,opening_cash,cash_sales,cash_out,counted,difference sum difference
+report "Refunds" pos_sale columns number,sold_on,customer,total sum total where status = 'Refunded'
+
+# ---- working screens
+screen "Today" todo items="Bills on hold: pos_hold where status = 'Held'; Running low: catalog_product where stock <= reorder_level; Gift cards expiring: pos_gift where status = 'Active' and expires < soon" about="Held bills and low stock"
+screen "Counters" map of=pos_counter show=place,printer about="Which counters are open"
+screen "Sales by month" pivot of=pos_sale rows=method cols=sold_on sum=total about="By way of payment"
+screen "Sales by cashier" pivot of=pos_sale rows=cashier cols=method sum=total where="sold_on >= monthstart" about="This month"
+screen "Best sellers" pivot of=pos_sale_item rows=product cols=gst_rate sum=qty about="Units sold by product"
+screen "Customer history" profile of=party_customer show=phone,points,balance about="What a customer bought"
+screen "Price tags" labels of=catalog_product group=category show=sku,price,mrp code=barcode about="With bar codes"
+screen "Split a bill" tool name=split about="Share a bill, with a tip"
+
+# ---- roles, reminders and samples
+role "Cashier" view,create,edit: pos_hold, pos_petty; view: pos_gift, pos_counter
+role "Till manager" view,create,edit: pos_sale, pos_closing, pos_counter, pos_gift, pos_petty, pos_hold; view: pos_sale_item, catalog_product, party_customer
+seed pos_counter _demo=1|name=Counter 1|place=Ground floor ; _demo=1|name=Counter 2|place=First floor|status=Closed
+seed pos_gift _demo=1|code=GIFT500|value=500|expires=today+300

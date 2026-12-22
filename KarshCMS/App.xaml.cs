@@ -1,15 +1,18 @@
-﻿namespace KarshCMS
+namespace KarshCMS
 {
     public partial class App : Application
     {
-        public App()
+        private readonly MainPage _page;
+
+        public App(MainPage page)
         {
             InitializeComponent();
+            _page = page;
         }
 
         protected override Window CreateWindow(IActivationState? activationState)
         {
-            return new Window(new MainPage()) { Title = "KarshCMS" };
+            return new Window(_page) { Title = "KarshCMS" };
         }
     }
 }

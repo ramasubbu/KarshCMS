@@ -9,3 +9,10 @@ obj/
 
 # OS-generated files
 .DS_Store
+
+# Site settings, databases and uploads (holds secrets)
+KarshCMS.Web/sites/
+
+# Set aside, safe to delete
+_to_delete/
+Claude outputs/

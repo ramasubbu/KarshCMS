@@ -1,0 +1,182 @@
+name: Online Shop
+package: Commerce
+description: Single-seller ecommerce: catalogue, cart, checkout, Razorpay or cash on delivery, orders, stock and returns.
+tagline: Your shop, open all day.
+depends: party, catalog
+features: shop
+home: shop
+
+entity shop_order "Order" date=created_on pay=total payfield=payment_status onpaid="payment_status:Paid" owner=buyer
+  number auto(ORD-) "Order"
+  created_on date "Date" list default=today
+  customer_name text "Customer" list required
+  email email "Email"
+  phone phone "Phone"
+  address long "Delivery address"
+  city text "City"
+  pin text "PIN code"
+  buyer user "Account" private
+  subtotal sum(shop_order_item.amount) "Items" money
+  tax sum(shop_order_item.tax) "GST included" money
+  shipping money "Delivery" default=0
+  coupon_off money "Coupon" default=0
+  coupon_code text "Coupon code"
+  total formula(subtotal + shipping - coupon_off) "Total" money list
+  method select(Online|Cash on delivery) "Payment method" default="Cash on delivery"
+  payment_status select(Unpaid|Paid|Refunded) "Payment" default=Unpaid list
+  courier text "Courier"
+  tracking text "Tracking number"
+  status status(New|Processing|Shipped|Delivered|Cancelled) list
+
+entity shop_order_item "Item" parent=shop_order
+  product ref(catalog_product) "Product" required
+  qty decimal "Qty" required default=1
+  price money "Price" from=product.price
+  gst_rate percent "GST %" from=product.gst
+  amount formula(round(qty * price, 2)) "Amount" money
+  tax formula(round(amount - amount * 100 / (100 + gst_rate), 2)) "GST" money
+
+entity shop_return "Return" title=reason owner submit=authenticated cta="Ask for a return"
+  order_no text "Order number" required
+  reason select(Damaged|Wrong item|Doesn't fit|Changed my mind) "Reason" required
+  details long "Details"
+  photo image "Photo"
+  status status(Requested|Approved|Received|Refunded|Rejected)
+
+entity shop_review "Review" title=product
+  product ref(catalog_product) "Product" required
+  stars select(5|4|3|2|1) "Stars" required
+  body long "Review"
+
+rule "Take stock" on shop_order when created() each shop_order_item do require product.stock >= qty "Only {product.stock} of {product.title} left." ; add product.stock -qty
+rule "Confirm by email" on shop_order when created() do mail email "Order {number}" "Thank you, {customer_name}. We have your order {number} for {total}."
+rule "Tell the buyer it shipped" on shop_order when becomes('status','Shipped') do mail email "Order {number} is on its way" "Sent with {courier}. Tracking number: {tracking}"
+rule "Cash collected" on shop_order when becomes('status','Delivered') and method = 'Cash on delivery' do set payment_status = 'Paid' ; post "Sales" dr "Cash" total cr "Output GST" tax cr "Sales" total - tax
+rule "Online payment" on shop_order when becomes('payment_status','Paid') and method = 'Online' do post "Sales" dr "Bank" total cr "Output GST" tax cr "Sales" total - tax
+rule "Cancelled: put stock back" on shop_order when becomes('status','Cancelled') each shop_order_item do add product.stock qty
+kpi "Orders to pack" count shop_order where status = 'New'
+kpi "Sales this month" sum shop_order.total where created_on >= monthstart and status != 'Cancelled'
+kpi "Average order" avg shop_order.total where status != 'Cancelled'
+chart "Orders by day" shop_order by created_on sum total
+chart "Orders by state" shop_order by status
+role "Shop assistant" view,edit: shop_order, shop_return; view: shop_order_item, catalog_product, catalog_category; view,create,edit: shop_review
+ai "Draft a reply to the buyer" on shop_order "Draft a short, warm message to the buyer about where this order stands."
+
+entity shop_coupon "Coupon" title=code group="Marketing"
+  code text "Code" required unique
+  kind select(Percent|Amount) "Kind" default=Percent
+  value decimal "Value" required
+  least money "Smallest order" default=0
+  starts date "From" default=today
+  ends date "Until"
+  uses_left int "Uses left" default=100
+  status status(Active|Paused|Ended)
+
+entity shop_rate "Delivery rate" title=area group="Delivery"
+  area text "City, state or PIN range" required
+  charge money "Charge" required
+  free_above money "Free above"
+  days int "Days to deliver" default=4
+
+entity shop_wish "Wish list item" title=product owner group="Customers"
+  product ref(catalog_product) "Product" required
+  added date "Added" default=today
+  tell_me bool "Tell me when the price drops"
+  price_then money "Price when saved" private
+
+entity shop_question "Product question" title=question submit=authenticated owner cta="Ask about a product" group="Customers"
+  product ref(catalog_product) "Product"
+  question long "Question" required
+  answer long "Answer"
+  status status(Open|Answered)
+
+entity shop_refund "Refund" title=order date=refunded_on group="Orders"
+  order ref(shop_order) "Order" required
+  amount money "Amount" required
+  reason text "Reason"
+  refunded_on date "Date" default=today
+  method select(Razorpay|Bank transfer|Store credit) "Method" default="Bank transfer"
+  status status(Requested|Approved|Paid|Rejected)
+
+rule "Refund paid" on shop_refund when becomes('status','Paid') do set order.payment_status = 'Refunded' ; post "Credit note" dr "Sales" amount cr "Bank" amount
+kpi "Returns waiting" count shop_return where status = 'Requested'
+kpi "Questions to answer" count shop_question where status = 'Open'
+report "Sales register" shop_order columns number,created_on,customer_name,city,subtotal,tax,shipping,total,method,payment_status sum subtotal,tax,shipping,total where status != 'Cancelled'
+report "Sales by city" shop_order by city sum total
+report "Sales by payment method" shop_order by method sum total
+report "Best selling products" shop_order_item by product sum qty,amount
+report "Orders by courier" shop_order by courier sum total
+report "Returns by reason" shop_return by reason
+report "Unpaid orders" shop_order columns number,created_on,customer_name,phone,total sum total where payment_status = 'Unpaid'
+
+# ---- working screens
+screen "Today" todo items="New orders: shop_order where status = 'New'; Paid, not sent: shop_order where status = 'Processing'; Returns to answer: shop_return where status = 'Requested'; Refunds to pay: shop_refund where status = 'Approved'; Questions to answer: shop_question where status = 'Open'; Running low: catalog_product where stock <= reorder_level; Coupons ending: shop_coupon where status = 'Active' and ends <= week" about="Orders, returns and questions waiting"
+screen "Pack and ship" flow of=shop_order states="New>Processing>Shipped>Delivered" skip=Cancelled lines=shop_order_item show=customer_name,city,pin,method,payment_status,courier,tracking about="Orders moving out of the door"
+screen "Returns" flow of=shop_return states="Requested>Approved>Received>Refunded" skip=Rejected show=order_no,details about="From request to refund"
+screen "Stock and prices" find of=catalog_product facets=category,online range=price,stock show=sku,price,mrp,stock about="Search the catalogue with filters"
+screen "Sales by month" pivot of=shop_order rows=status cols=created_on sum=total about="Order value by stage"
+screen "Best sellers" pivot of=shop_order_item rows=product cols=gst_rate sum=qty about="Units sold by product"
+screen "Sales by city" pivot of=shop_order rows=city cols=created_on sum=total about="Where buyers are"
+screen "Address labels" labels of=shop_order show=customer_name,phone,address,city,pin code=number where="status = 'Processing'" about="For parcels ready to go"
+screen "Product labels" labels of=catalog_product group=category show=sku,price,mrp code=barcode about="Price tags with bar codes"
+screen "GST calculator" tool name=gst about="With and without tax"
+action "Refund" on=shop_order make=shop_refund set="order = id; amount = total; reason = 'Order refund'" when="payment_status = 'Paid'" once=yes
+
+# ---- roles, reminders and samples
+screen "Change prices" change of=catalog_product group=category field=price show=sku,price button="Update prices" about="Sale or price rise for a whole category"
+role "Shop assistant" view,create,edit: shop_question, shop_refund, shop_coupon; view: shop_rate, shop_wish
+role "Shop manager" view,create,edit: shop_order, shop_return, shop_coupon, shop_rate, shop_question, shop_refund, shop_review, catalog_product, catalog_category; view: shop_order_item, shop_wish
+seed shop_coupon _demo=1|code=WELCOME10|kind=Percent|value=10|least=500|ends=today+60 ; _demo=1|code=FLAT100|kind=Amount|value=100|least=1500|ends=today+30
+seed shop_rate _demo=1|area=Chennai|charge=40|free_above=999|days=2 ; _demo=1|area=Everywhere|charge=80|free_above=1999|days=5
+seed shop_order _demo=1|created_on=today-1|customer_name=Asha Raman|phone=9840012345|address=14 Lake Road|city=Chennai|pin=600041|shop_order_item[0].product=Cotton saree|shop_order_item[0].qty=1
+seed shop_review _demo=1|product=Cotton saree|stars=5|body=Soft cloth and true to the photo.
+seed shop_question _demo=1|product=LED desk lamp|question=Does it have a warm light?|answer=Yes, it has three shades of light.|status=Answered
+
+# ---- complete product
+entity shop_shipment "Shipment" title=number date=sent_on group="Delivery"
+  number auto(SHP-) "Number"
+  order ref(shop_order) "Order" required
+  courier text "Courier" required
+  tracking text "Tracking number" required
+  weight decimal "Weight in kg" default=0.5
+  charge money "What the courier charges" default=0
+  sent_on date "Sent" default=today
+  arrives date "Expected"
+  status status(Packed|Picked up|On the way|Delivered|Came back)
+entity shop_alert "Stock alert" title=product submit=anonymous cta="Tell me when it's back" group="Buyers"
+  product ref(catalog_product) "Product" required
+  email email "Email" required
+  told bool "Told" private
+entity shop_news "Newsletter reader" title=email submit=anonymous cta="Get our offers by email" thanks="Thank you. You're on the list." group="Buyers"
+  email email "Email" required unique
+  name text "Name"
+  active bool "Active" default=1 private
+entity shop_address "Saved address" "Saved addresses" title=label owner submit=authenticated cta="Save an address" group="Buyers"
+  label text "Name for it" required default=Home
+  phone phone "Phone" required
+  address long "Address" required
+  city text "City" required
+  pin text "PIN code" required
+entity shop_banner "Shop banner" title=name date=starts group="Marketing"
+  name text "Name" required
+  image image "Picture" required
+  link text "Opens" default=/shop
+  starts date "From" default=today
+  ends date "To"
+entity shop_bundle "Bundle" title=name public path=bundles publicwhere="active = 1" group="Marketing"
+  name text "Name" required
+  includes html "What's in it" required
+  price money "Bundle price" required
+  photo image "Photo"
+  active bool "On sale" default=1
+rule "Shipment on its way" on shop_shipment when created() do require order.status != 'Cancelled' "This order was cancelled." ; set order.courier = courier ; set order.tracking = tracking ; set order.status = 'Shipped'
+rule "Shipment delivered" on shop_shipment when becomes('status','Delivered') do set order.status = 'Delivered' ; post "Journal" dr "Delivery Cost" charge cr "Accounts Payable" charge
+rule "Shipment came back" on shop_shipment when becomes('status','Came back') do set order.status = 'Cancelled'
+action "Send it" on=shop_order make=shop_shipment set="order = id" when="status = 'Processing' or status = 'New'" once=yes
+screen "Shipments" flow of=shop_shipment states="Packed>Picked up>On the way>Delivered" skip="Came back" date=sent_on show=order,courier,tracking about="Every parcel"
+screen "Courier costs" pivot of=shop_shipment rows=courier cols=sent_on sum=charge about="What delivery costs you"
+report "Shipments" shop_shipment columns number,order,courier,tracking,charge,status sum charge
+report "Newsletter readers" shop_news columns email,name,active
+kpi "Parcels on the way" count shop_shipment where status = 'On the way'
+role "Shop manager" view,create,edit: shop_shipment, shop_alert, shop_news, shop_banner, shop_bundle; view: shop_address
+role "Shop assistant" view,create,edit: shop_shipment; view: shop_alert, shop_address, shop_order

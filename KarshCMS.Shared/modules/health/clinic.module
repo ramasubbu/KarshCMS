@@ -1,0 +1,172 @@
+name: Clinic Management
+package: Health
+description: Appointments, tokens, patient files, consultations, prescriptions and bills for small clinics.
+tagline: Less paper, shorter waits.
+features: clinical
+
+entity cl_doctor "Doctor" title=name public path=clinic-doctors
+  name text "Name" required
+  speciality text "Speciality" required
+  fee money "Consultation fee" default=300
+  hours text "Hours"
+  photo image "Photo"
+
+entity cl_patient "Patient" title=name owner=user
+  code auto(P-) "Patient number"
+  name text "Name" required
+  phone phone "Phone" required
+  email email "Email"
+  born date "Date of birth"
+  gender select(Female|Male|Other) "Gender"
+  blood text "Blood group"
+  allergies text "Allergies"
+  conditions text "Long-term conditions"
+  user user "Login"
+
+entity cl_appointment "Appointment" title=name date=time submit=anonymous owner cta="Book a doctor" thanks="Thank you. The clinic will confirm your time."
+  name text "Patient's name" required
+  phone phone "Phone" required
+  email email "Email"
+  doctor ref(cl_doctor) "Doctor" required
+  time datetime "Date and time" required
+  reason text "Reason"
+  patient ref(cl_patient) "Patient file" private
+  token int "Token" private
+  status status(Requested|Confirmed|Waiting|Completed|No show|Cancelled)
+
+entity cl_visit "Consultation" title=patient+visited date=visited owner=patient.user printtitle="Prescription"
+  patient ref(cl_patient) "Patient" required
+  doctor ref(cl_doctor) "Doctor" required
+  visited datetime "Time" default=now
+  complaint long "Complaint" required
+  bp text "Blood pressure"
+  pulse int "Pulse"
+  temperature decimal "Temperature (°F)"
+  weight decimal "Weight (kg)"
+  findings html "Findings"
+  diagnosis text "Diagnosis"
+  advice html "Advice"
+  follow_up date "Come back on"
+
+entity cl_rx "Medicine" "Medicines" parent=cl_visit
+  medicine text "Medicine" required
+  dose text "Dose" required
+  times select(Once a day|Twice a day|Three times a day|Four times a day|When needed) "How often" default="Twice a day"
+  days int "Days" default=5
+  note text "Note"
+
+entity cl_bill "Bill" title=number date=billed_on owner=patient.user pay=balance payfield=payment_status onpaid="payment_status:Paid"
+  number auto(CB-) "Number"
+  billed_on date "Date" default=today
+  patient ref(cl_patient) "Patient" required
+  total sum(cl_bill_item.amount) "Total" money
+  balance formula(if(payment_status = 'Paid', 0, total)) "To pay" money
+  payment_status select(Unpaid|Paid) "Payment" default=Unpaid
+
+entity cl_bill_item "Charge" parent=cl_bill
+  what text "What for" required
+  amount money "Amount" required
+
+rule "Confirm" on cl_appointment when becomes('status','Confirmed') do mail email "Appointment confirmed" "Hello {name}, your appointment is on {time}."
+rule "Post income" on cl_bill when becomes('payment_status','Paid') do post "Receipt" dr "Cash" total cr "Service Income" total
+kpi "Appointments today" count cl_appointment where time >= today and time < tomorrow
+kpi "Waiting now" count cl_appointment where status = 'Waiting'
+kpi "Income this month" sum cl_bill.total where billed_on >= monthstart and payment_status = 'Paid'
+chart "Visits by day" cl_visit by visited
+chart "Appointments by state" cl_appointment by status
+role "Clinic doctor" view,create,edit: cl_visit; view,edit: cl_appointment, cl_patient; view: cl_doctor, cl_rx, cl_bill
+role "Clinic front desk" view,create,edit: cl_appointment, cl_patient, cl_bill; view: cl_doctor, cl_bill_item
+ai "Summary for the doctor" on cl_patient "Summarise this patient's history for a doctor about to see them: conditions, allergies, recent visits, current medicines."
+ai "Patient instructions" on cl_visit "Rewrite the advice and medicines as clear instructions a patient can follow at home. Don't change any dose."
+seed cl_doctor _demo=1|name=Dr Revathi Menon|speciality=General physician|hours=9 am to 1 pm ; _demo=1|name=Dr Imran Ali|speciality=Children|fee=400|hours=5 pm to 8 pm
+seed cl_patient _demo=1|name=Sundar Raj|phone=9840050001|gender=Male|born=1978-04-12|conditions=High blood pressure
+seed cl_appointment _demo=1|name=Sundar Raj|phone=9840050001|doctor=Dr Revathi Menon|time=today|reason=Check-up|status=Confirmed|patient=Sundar Raj
+
+entity cl_room "Consulting room" title=name group="Setup"
+  name text "Name" required
+  doctor ref(cl_doctor) "Doctor"
+  status status(Free|In use)
+
+entity cl_vaccine "Vaccination" title=vaccine+patient date=next_due owner=patient.user group="Patients"
+  patient ref(cl_patient) "Patient" required
+  vaccine text "Vaccine" required
+  dose_no int "Dose number" default=1
+  given_on date "Given on" default=today
+  batch_no text "Batch number"
+  next_due date "Next due"
+
+entity cl_test "Test request" title=test+patient date=asked_on owner=patient.user printtitle="Test request" group="Patients"
+  patient ref(cl_patient) "Patient" required
+  doctor ref(cl_doctor) "Doctor"
+  test text "Test" required
+  asked_on date "Asked on" default=today
+  result html "Result"
+  file file "Report"
+  status status(Asked|Received|Reviewed)
+
+entity cl_certificate "Medical certificate" title=patient owner=patient.user printtitle="Medical certificate" group="Patients"
+  patient ref(cl_patient) "Patient" required
+  doctor ref(cl_doctor) "Doctor" required
+  kind select(Sick leave|Fitness|Referral) "Kind" required
+  starts date "From" default=today
+  ends date "To"
+  text_body html "Text" required
+
+entity cl_stock "Clinic stock" "Clinic stock" title=name group="Stock"
+  name text "Item" required
+  stock decimal "In stock" default=0
+  reorder_level decimal "Reorder at" default=5
+  expiry date "Expiry"
+
+entity cl_expense "Expense" title=what date=paid_on group="Billing"
+  what text "What for" required
+  amount money "Amount" required
+  paid_on date "Date" default=today
+  bill file "Bill"
+
+entity cl_reminder "Reminder" title=patient+what date=due group="Patients"
+  patient ref(cl_patient) "Patient" required
+  what text "Reminder" required
+  due date "Send on" required
+  status status(Waiting|Sent)
+
+rule "Send a reminder" on cl_reminder when becomes('status','Sent') do mail patient.email "A reminder from the clinic" "Hello {patient.name}, this is a reminder: {what}."
+rule "Clinic expense" on cl_expense when created() do post "Payment" dr "Office Expenses" amount cr "Cash" amount
+kpi "Reminders due" count cl_reminder where due <= today and status = 'Waiting'
+report "Patient list" cl_patient columns code,name,phone,gender,blood,conditions
+report "Visits by doctor" cl_visit by doctor
+report "Visits by diagnosis" cl_visit by diagnosis
+report "Income" cl_bill columns number,billed_on,patient,total,balance,payment_status sum total,balance
+report "Expenses" cl_expense columns paid_on,what,amount sum amount
+report "Medicines prescribed" cl_rx by medicine
+report "Appointments by doctor" cl_appointment by doctor
+report "Follow-ups due" cl_visit columns follow_up,patient,doctor,diagnosis where follow_up >= today
+report "Vaccines due" cl_vaccine columns next_due,patient,vaccine,dose_no where next_due >= today
+
+# ---- working screens
+screen "Today" todo items="Appointments to confirm: cl_appointment where status = 'Requested'; Test results to review: cl_test where status = 'Received'; Vaccines due: cl_vaccine where next_due <= week; Reminders to send: cl_reminder where status = 'Waiting' and due <= today; Unpaid bills: cl_bill where payment_status = 'Unpaid'; Stock expiring: cl_stock where expiry < soon" about="Everything waiting for you"
+screen "Waiting room" flow of=cl_appointment date=time by=doctor states="Confirmed>Waiting>Completed" skip="No show,Cancelled" show=token,doctor,reason,phone about="Live queue with tokens"
+screen "Appointment book" schedule of=cl_appointment by=doctor time=time minutes=30 show=reason,status where="status != 'Cancelled'" from=8 to=21 about="Doctors side by side; click a gap to book"
+screen "Patient file" profile of=cl_patient show=code,born,gender,blood,phone alert=allergies,conditions trend="cl_visit.patient.visited:pulse,weight,temperature" about="Visits, medicines, tests and bills"
+screen "Billing counter" desk of=cl_patient into=cl_bill link=patient amount=balance columns=billed_on where="payment_status = 'Unpaid'" set="payment_status = 'Paid'" show=code,phone about="Collect and print a receipt"
+screen "Rooms" map of=cl_room show=doctor about="Which rooms are free"
+screen "Follow-ups" gantt of=cl_visit start=follow_up by=doctor months=2 about="Who should come back, and when"
+screen "Sick leave certificate" letter of=cl_certificate heading="Medical certificate" body="This is to certify that {patient} was examined by {doctor}.\n{text_body}\nRest is advised from {starts} to {ends}." about="Ready to print and sign"
+screen "Prescription" letter of=cl_visit heading="Prescription" body="Patient: {patient}\nDate: {visited}\nComplaint: {complaint}\nFindings: {findings}\nDiagnosis: {diagnosis}\nAdvice: {advice}\nNext visit: {follow_up}" about="Visit summary to hand over"
+screen "Visits by doctor" pivot of=cl_visit rows=doctor cols=visited about="Month by month"
+action "Start visit" on=cl_appointment make=cl_visit set="patient = patient; doctor = doctor; complaint = reason" then="status = 'Waiting'" when="patient > 0 and (status = 'Confirmed' or status = 'Waiting')"
+action "Register patient" on=cl_appointment make=cl_patient set="name = name; phone = phone; email = email" back=patient when="patient = 0 or empty(patient)"
+action "Make bill" on=cl_visit make=cl_bill set="patient = patient" lines="cl_bill_item: what = 'Consultation, ' + doctor.title; amount = doctor.fee"
+action "Ask for a test" on=cl_visit make=cl_test set="patient = patient; doctor = doctor; test = 'Write the test'"
+action "Remind to come back" on=cl_visit make=cl_reminder set="patient = patient; what = 'Follow-up visit'; due = follow_up" when="not empty(follow_up)"
+
+# ---- roles, reminders and samples
+role "Clinic doctor" view,create,edit: cl_test, cl_certificate, cl_vaccine; view: cl_reminder, cl_room
+role "Clinic front desk" view,create,edit: cl_room, cl_vaccine, cl_stock, cl_expense, cl_reminder, cl_test; view: cl_visit, cl_certificate
+remind "Appointment reminder" cl_appointment where status = 'Confirmed' and time >= tomorrow and time < week mail email "Your appointment" "Hello {name}, this is a reminder of your appointment with {doctor} on {time}."
+remind "Vaccine due" cl_vaccine where next_due <= week and next_due >= today mail patient.email "Vaccine due" "The next dose of {vaccine} for {patient} is due on {next_due}."
+seed cl_visit _demo=1|patient=Sundar Raj|doctor=Dr Revathi Menon|visited=today-10|complaint=Headache|bp=150/95|pulse=84|temperature=98.6|weight=81|diagnosis=Blood pressure not controlled|follow_up=today+4
+seed cl_room _demo=1|name=Room 1|doctor=Dr Revathi Menon ; _demo=1|name=Room 2|doctor=Dr Imran Ali
+seed cl_vaccine _demo=1|patient=Sundar Raj|vaccine=Influenza|dose_no=1|given_on=today-360|next_due=today+5
+seed cl_stock _demo=1|name=Syringe 5 ml|stock=40|reorder_level=50|expiry=today+300 ; _demo=1|name=Surgical gloves|stock=200|reorder_level=60|expiry=today+20
+seed cl_reminder _demo=1|patient=Sundar Raj|what=Blood pressure review|due=today

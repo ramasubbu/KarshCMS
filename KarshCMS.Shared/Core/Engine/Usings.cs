@@ -1,0 +1,12 @@
+global using System.Globalization;
+global using System.Net.Http.Json;
+global using System.Text;
+global using System.Text.Json;
+global using System.Text.Json.Nodes;
+global using System.Text.RegularExpressions;
+global using KarshCMS.Core.Cms;
+global using KarshCMS.Core.Engine;
+global using KarshCMS.Core.Pages;
+global using static KarshCMS.Core.Engine.Html;
+global using KarshCMS.Core.Http;
+global using Microsoft.Extensions.Logging;

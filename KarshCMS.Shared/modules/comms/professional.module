@@ -1,0 +1,157 @@
+name: Professional Network
+package: Social
+description: Work profiles, connections, posts, company pages, recommendations and jobs, in the style of LinkedIn.
+tagline: Your work, your network, your next step.
+depends: social, realtime
+features: feed, chat
+home: feed
+
+entity ln_company "Company page" title=name public path=companies submit=authenticated owner cta="Create a company page"
+  name text "Name" required
+  industry text "Industry"
+  city text "City"
+  website url "Website"
+  logo image "Logo"
+  about html "About"
+
+entity ln_job "Job" title=name public path=network-jobs submit=authenticated owner cta="Post a job" publicwhere="status = 'Open'" apply=ln_apply applyfield=job
+  name text "Job title" required
+  company text "Company" required
+  city text "City"
+  kind select(Full time|Part time|Contract|Internship|Remote) "Kind" default="Full time"
+  details html "Details" required
+  status status(Open|Closed)
+
+entity ln_recommend "Recommendation" title=about_person
+  about_person user "About" required
+  body long "Recommendation" required
+
+kpi "Companies" count ln_company
+kpi "Open jobs" count ln_job where status = 'Open'
+ai "Improve this job post" on ln_job "Rewrite this job post so it is clear and inclusive. Keep every fact."
+seed ln_company _demo=1|name=Suresh Textiles|industry=Textiles|city=Tiruppur|about=Knitwear for export since 1998.
+seed ln_job _demo=1|name=Merchandiser|company=Suresh Textiles|city=Tiruppur|details=Three years of export experience needed.
+
+entity ln_article "Article" title=name public path=network-articles submit=authenticated owner comments cta="Write an article"
+  name text "Title" required
+  body html "Text" required
+  cover image "Cover"
+  topic text "Topic"
+
+entity ln_endorse "Skill endorsement" title=skill submit=authenticated owner cta="Endorse a skill"
+  person user "Person" required
+  skill text "Skill" required
+
+entity ln_apply "Job application" title=name owner submit=authenticated cta="Apply with your profile"
+  job ref(ln_job) "Job" required
+  name text "Name" required
+  email email "Email" required
+  resume file "Resume"
+  status status(Applied|Viewed|Shortlisted|Rejected)
+
+entity ln_event "Professional event" title=name date=starts public path=network-events submit=authenticated owner cta="Create an event"
+  name text "Name" required
+  starts datetime "Starts" required
+  place text "Place or link"
+  about html "About"
+
+entity ln_course "Course" title=name public path=network-courses
+  name text "Name" required
+  teacher text "Teacher"
+  hours decimal "Hours"
+  link url "Link"
+
+entity ln_message "Introduction request" title=person submit=authenticated owner cta="Ask for an introduction"
+  person user "To" required
+  through user "Through"
+  note long "Why" required
+  status status(Asked|Introduced|Declined)
+
+chart "Jobs by city" ln_job by city
+role "Network editor" view,edit,delete: ln_article, ln_job, ln_company, ln_event, ln_course; create: ln_course
+report "Applications by job" ln_apply by job
+report "Endorsements by skill" ln_endorse by skill
+report "Companies by industry" ln_company by industry
+
+# ---- working screens
+screen "Today" todo items="Applications to view: ln_apply where status = 'Applied'; Introductions asked: ln_message where status = 'Asked'; Events to come: ln_event where starts >= today" about="Applications and introductions"
+screen "Search jobs" find of=ln_job facets=city,kind,company show=company,city,kind where="status = 'Open'" about="By city, company and kind"
+screen "Search people" find of=soc_profile facets=location show=headline,location,skills about="By skill, headline and place"
+screen "Applicants" flow of=ln_apply by=job states="Applied>Viewed>Shortlisted" skip=Rejected show=job,email about="By stage"
+screen "Company page" profile of=ln_company show=industry,city,website about="All about one company"
+screen "Event calendar" gantt of=ln_event start=starts months=4 about="What is coming up"
+screen "Skills endorsed" pivot of=ln_endorse rows=person cols=skill about="Who is known for what"
+
+# ---- roles, reminders and samples
+role "Network editor" view: ln_recommend, ln_endorse, ln_message; view,edit: ln_apply
+
+# ---- complete product
+extend ln_company
+  followers int "Followers" readonly default=0
+  size select(1-10|11-50|51-200|201-1000|More) "People"
+  founded int "Founded"
+extend ln_job
+  salary text "Salary"
+  skills tags "Skills"
+  applicants int "Applicants" readonly default=0
+  closes date "Closes on"
+extend ln_apply
+  cover long "Why you?"
+  notes long "Notes" private
+entity ln_experience "Work experience" "Work experience" title=job owner submit=authenticated cta="Add work experience" group="Profile"
+  job text "Job title" required
+  company text "Company" required
+  starts date "From" required
+  ends date "Until"
+  years formula(round(days(starts, if(empty(ends), today(), ends)) / 365, 1)) "Years"
+  about html "What you did"
+entity ln_school "Education" "Education" title=course owner submit=authenticated cta="Add education" group="Profile"
+  course text "Course" required
+  school text "School or college" required
+  finished int "Year finished"
+  grade text "Grade"
+entity ln_certificate "Certificate" title=name owner submit=authenticated cta="Add a certificate" group="Profile"
+  name text "Name" required
+  issuer text "Given by" required
+  given_on date "Date"
+  link url "Address to check it"
+  checked bool "Checked" private
+entity ln_follow "Company follower" title=company owner submit=authenticated cta="Follow a company" group="Companies"
+  company ref(ln_company) "Company" required
+entity ln_service "Service" title=name public path=network-services submit=authenticated owner cta="Offer a service" group="Services"
+  name text "What you offer" required
+  price_from money "Price from"
+  city text "City"
+  about html "About" required
+entity ln_request "Service request" title=need submit=authenticated owner cta="Ask for a quote" group="Services"
+  service ref(ln_service) "Service" required
+  need text "What do you need?" required
+  budget money "Budget"
+  answer long "Answer"
+  status status(Sent|Answered|Agreed|Closed)
+entity ln_enrol "Course enrolment" title=course owner submit=authenticated cta="Start a course" group="Learning"
+  course ref(ln_course) "Course" required
+  name text "Your name" required
+  progress percent "Progress" default=0
+  finished_on date "Finished" readonly
+  status status(Started|Finished)
+entity ln_going "Event registration" title=event owner submit=authenticated cta="Attend this event" group="Events"
+  event ref(ln_event) "Event" required
+  name text "Your name" required
+  company text "Company"
+rule "Count applicants" on ln_apply when created() do require job.status = 'Open' "This job is closed." ; add job.applicants 1
+rule "Tell the applicant" on ln_apply when changed('status') and not created() and status != 'Viewed' do mail email "Your application for {job.name}" "Hello {name}, your application is now: {status}."
+rule "New follower" on ln_follow when created() do add company.followers 1
+rule "Follower gone" on ln_follow when deleted() do add company.followers -1
+rule "Tell the person offering" on ln_request when created() do notify service.uid "New request: {need}"
+rule "Request answered" on ln_request when becomes('status','Answered') do require answer != '' "Write your answer." ; notify uid "You have an answer about {service.name}."
+rule "Course finished" on ln_enrol when changed('progress') and progress >= 100 and status != 'Finished' do set status = 'Finished' ; set finished_on = today() ; notify uid "Well done. You finished {course.name}."
+rule "Introduction asked" on ln_message when created() and through > 0 do notify through "Someone asks you to introduce them."
+screen "Service requests" flow of=ln_request states="Sent>Answered>Agreed>Closed" show=service,budget about="Questions and quotes"
+screen "Learning" rank of=ln_enrol value=progress name=name show=course about="How far people are"
+screen "Course certificate" letter of=ln_enrol heading="Certificate of completion" body="This certifies that {name} has completed the course {course} on {finished_on}."
+report "Applications by job" ln_apply by job
+report "Course enrolments" ln_enrol columns course,name,progress,status
+report "Followers by company" ln_company columns name,industry,followers
+kpi "Service requests open" count ln_request where status = 'Sent'
+role "Network editor" view,edit: ln_certificate, ln_service, ln_request; view: ln_experience, ln_school, ln_follow, ln_enrol, ln_going, ln_company, ln_job

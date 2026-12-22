@@ -1,0 +1,216 @@
+name: Finance and Accounting
+package: Finance
+description: Double-entry books like Tally: ledgers, vouchers, trial balance, profit and loss, balance sheet.
+tagline: Vouchers in, balance sheet out.
+features: accounts
+home: books
+
+entity acc_group "Account group"
+  name text "Name" required
+  nature select(Asset|Liability|Income|Expense) "Nature" required
+
+entity acc_ledger "Ledger"
+  name text "Name" required unique
+  acc_group ref(acc_group) "Group" required
+  opening money "Opening balance" default=0
+  opening_side select(Debit|Credit) "Opening side" default=Debit
+  gstin text "GSTIN"
+
+entity acc_voucher "Voucher" date=vdate
+  number auto(V-) "Number"
+  vdate date "Date" required default=today
+  vtype select(Payment|Receipt|Contra|Journal|Sales|Purchase|Credit note|Debit note) "Type" required default=Journal
+  narration text "Narration"
+  total_debit sum(acc_entry.debit) "Total debit" money
+  total_credit sum(acc_entry.credit) "Total credit" money
+  total formula(total_debit) "Amount" money
+  source text "Made by" readonly
+  state status(Posted|Draft|Void)
+
+entity acc_entry "Entry" "Entries" parent=acc_voucher
+  ledger ref(acc_ledger) "Ledger" required
+  debit money "Debit"
+  credit money "Credit"
+
+entity acc_expense "Expense" date=spent
+  what text "What for" required
+  ledger ref(acc_ledger) "Expense ledger"
+  amount money "Amount" required
+  spent date "Date" default=today
+  paid_from select(Cash|Bank) "Paid from" default=Cash
+  receipt file "Receipt"
+  status status(Pending|Approved|Rejected)
+
+rule "Debits must equal credits" on acc_voucher when state = 'Posted' and not deleted() do require round(total_debit,2) = round(total_credit,2) "Debits and credits must be equal. The difference must be zero before you post."
+rule "Post expense" on acc_expense when becomes('status','Approved') do post "Payment" dr ledger.title amount cr paid_from amount
+kpi "Vouchers this month" count acc_voucher where vdate >= monthstart
+kpi "Sales this month" sum acc_voucher.total where vtype = 'Sales' and vdate >= monthstart
+kpi "Expenses to approve" count acc_expense where status = 'Pending'
+chart "Voucher value by day" acc_voucher by vdate sum total
+chart "Vouchers by type" acc_voucher by vtype sum total
+role "Accountant" view,create,edit: acc_ledger, acc_voucher, acc_expense; view: acc_group, acc_entry
+ai "Check this voucher" on acc_voucher "Check whether the ledgers and sides used look right for this kind of voucher under usual Indian accounting practice. Mention anything unusual."
+seed acc_group name=Capital Account|nature=Liability ; name=Loans (Liability)|nature=Liability ; name=Current Liabilities|nature=Liability ; name=Sundry Creditors|nature=Liability ; name=Duties & Taxes|nature=Liability ; name=Fixed Assets|nature=Asset ; name=Current Assets|nature=Asset ; name=Bank Accounts|nature=Asset ; name=Cash-in-Hand|nature=Asset ; name=Sundry Debtors|nature=Asset ; name=Stock-in-Hand|nature=Asset ; name=Sales Accounts|nature=Income ; name=Direct Incomes|nature=Income ; name=Indirect Incomes|nature=Income ; name=Purchase Accounts|nature=Expense ; name=Direct Expenses|nature=Expense ; name=Indirect Expenses|nature=Expense
+seed acc_ledger name=Cash|acc_group=Cash-in-Hand ; name=Bank|acc_group=Bank Accounts ; name=Capital|acc_group=Capital Account ; name=Sales|acc_group=Sales Accounts ; name=Purchases|acc_group=Purchase Accounts ; name=Rent|acc_group=Indirect Expenses ; name=Expenses|acc_group=Indirect Expenses
+seed acc_voucher _demo=1|vtype=Receipt|narration=Capital brought in|state=Posted|acc_entry[0].ledger=Bank|acc_entry[0].debit=500000|acc_entry[1].ledger=Capital|acc_entry[1].credit=500000 ; _demo=1|vtype=Payment|narration=Shop rent|state=Posted|acc_entry[0].ledger=Rent|acc_entry[0].debit=25000|acc_entry[1].ledger=Bank|acc_entry[1].credit=25000
+
+entity acc_centre "Cost centre" title=name group="Masters"
+  name text "Name" required
+  head text "In charge"
+  budget money "Budget" default=0
+
+entity acc_bank "Bank statement line" "Bank statement" title=detail date=day group="Banking"
+  day date "Date" required default=today
+  detail text "Detail" required
+  money_in money "Deposit" default=0
+  money_out money "Withdrawal" default=0
+  voucher ref(acc_voucher) "Matches voucher"
+  status status(Unmatched|Matched|Ignored)
+
+entity acc_cheque "Cheque" title=number date=cheque_date group="Banking"
+  number text "Cheque number" required
+  kind select(Given|Received) "Kind" required
+  party text "Party" required
+  bank text "Bank"
+  amount money "Amount" required
+  cheque_date date "Cheque date" required
+  status status(In hand|Deposited|Cleared|Bounced|Cancelled)
+
+entity acc_asset "Fixed asset" title=name group="Assets and loans"
+  name text "Name" required
+  bought_on date "Bought" required
+  cost money "Cost" required
+  rate percent "Depreciation % a year" default=15
+  years formula(floor(days(bought_on, today()) / 365)) "Years held"
+  value_now formula(round(cost * pow(1 - rate / 100, years), 0)) "Written-down value" money
+
+entity acc_loan "Loan" title=lender group="Assets and loans"
+  lender text "Lender" required
+  amount money "Amount" required
+  rate percent "Interest % a year" required
+  months int "Months" required
+  emi formula(round(amount * (rate / 1200) * pow(1 + rate / 1200, months) / (pow(1 + rate / 1200, months) - 1), 0)) "EMI" money
+  repaid money "Repaid" default=0
+  left_over formula(amount - repaid) "Left" money
+  starts date "Started" default=today
+
+entity acc_tds "TDS entry" "TDS entries" title=party date=paid_on group="Tax"
+  party text "Party" required
+  pan text "PAN"
+  section select(194C Contractor|194H Commission|194I Rent|194J Professional|192 Salary) "Section" required
+  amount money "Amount paid" required
+  rate percent "Rate %" default=10
+  tds formula(round(amount * rate / 100, 0)) "TDS" money
+  paid_on date "Date" default=today
+  deposited bool "Deposited"
+
+entity acc_close "Month closing" title=month_name group="Masters"
+  month_name text "Month" required unique
+  bank_done bool "Bank matched"
+  stock_done bool "Stock checked"
+  tax_done bool "Tax checked"
+  notes long "Notes"
+  status status(Open|Closed)
+
+rule "Close only when checked" on acc_close when becomes('status','Closed') do require bank_done = 1 and stock_done = 1 and tax_done = 1 "Finish the three checks before you close the month."
+kpi "Bank lines to match" count acc_bank where status = 'Unmatched'
+kpi "Cheques to clear" sum acc_cheque.amount where status = 'Deposited'
+report "Day book" acc_voucher columns vdate,number,vtype,narration,total,source sum total where state = 'Posted'
+report "Vouchers by type" acc_voucher by vtype sum total where state = 'Posted'
+report "Ledger totals" acc_entry by ledger sum debit,credit
+report "Expenses by ledger" acc_expense by ledger sum amount where status = 'Approved'
+report "Expense register" acc_expense columns spent,what,ledger,paid_from,amount,status sum amount
+report "Bank statement" acc_bank columns day,detail,money_in,money_out,status sum money_in,money_out
+report "Cheques" acc_cheque columns cheque_date,number,kind,party,amount,status sum amount
+report "Fixed assets" acc_asset columns name,bought_on,cost,rate,years,value_now sum cost,value_now
+report "TDS by section" acc_tds by section sum amount,tds
+report "Loans" acc_loan columns lender,amount,rate,months,emi,repaid,left_over sum amount,repaid,left_over
+
+# ---- working screens
+screen "Today" todo items="Expenses to approve: acc_expense where status = 'Pending'; Drafts to post: acc_voucher where state = 'Draft'; Bank lines to match: acc_bank where status = 'Unmatched'; Cheques to deposit: acc_cheque where status = 'In hand' and cheque_date <= today; Tax not deposited: acc_tds where deposited = 0; Months to close: acc_close where status = 'Open'" about="Approvals, bank lines and tax"
+screen "Bank reconciliation" flow of=acc_bank states="Unmatched>Matched" skip=Ignored show=day,money_in,money_out,voucher about="Tick off each line of the bank statement"
+screen "Cheques" flow of=acc_cheque states="In hand>Deposited>Cleared" skip="Bounced,Cancelled" show=kind,party,amount,cheque_date about="Given and received"
+screen "Ledger account" statement of=acc_ledger plus="acc_entry.ledger.debit.created" minus="acc_entry.ledger.credit.created" up=Debit down=Credit about="One account with a running balance"
+screen "Expense approvals" flow of=acc_expense states="Pending>Approved" skip=Rejected show=ledger,amount,spent,paid_from about="Approve, and the voucher is posted"
+screen "Expenses by month" pivot of=acc_expense rows=ledger cols=spent sum=amount where="status = 'Approved'" about="Where money goes"
+screen "Vouchers by month" pivot of=acc_voucher rows=vtype cols=vdate sum=total where="state = 'Posted'" about="Sales, payments, receipts and more"
+screen "Tax deducted" pivot of=acc_tds rows=section cols=paid_on sum=tds about="TDS by section"
+screen "Loan calculator" tool name=emi about="Instalments and interest, year by year"
+screen "GST calculator" tool name=gst about="With and without tax"
+
+# ---- roles, reminders and samples
+role "Accountant" view,create,edit: acc_centre, acc_bank, acc_cheque, acc_asset, acc_loan, acc_tds, acc_close
+role "Auditor" view: acc_group, acc_ledger, acc_voucher, acc_entry, acc_expense, acc_bank, acc_cheque, acc_asset, acc_loan, acc_tds, acc_close, acc_centre
+seed acc_expense _demo=1|what=Internet bill|ledger=Rent|amount=1180
+seed acc_bank _demo=1|day=today-1|detail=NEFT Vikram Traders|money_in=3780
+seed acc_cheque _demo=1|number=004512|kind=Received|party=Asha Raman|bank=Indian Bank|amount=5000|cheque_date=today
+seed acc_asset _demo=1|name=Office furniture|bought_on=today-400|cost=85000|rate=10
+seed acc_tds _demo=1|party=Selvam Contractors|section=194C Contractor|amount=50000|rate=1
+seed acc_close _demo=1|month_name=November 2026
+
+# ---- complete product
+extend acc_asset
+  charged money "Depreciation charged" readonly default=0
+  place text "Where"
+  sold_on date "Sold on"
+extend acc_loan
+  account text "Loan account" default="Bank Loan"
+entity acc_depreciation "Depreciation" "Depreciation" title=asset+year_name date=day group="Assets and loans"
+  asset ref(acc_asset) "Asset" required
+  year_name text "Year" required
+  amount money "Amount" required
+  day date "Date" default=today
+  status status(Draft|Posted)
+entity acc_emi "Loan payment" title=loan+day date=day group="Assets and loans"
+  loan ref(acc_loan) "Loan" required
+  day date "Date" default=today
+  amount money "Paid" required
+  interest money "Of which interest" default=0
+  principal formula(amount - interest) "Of which loan" money
+entity acc_repeat "Repeating payment" title=what date=next_on group="Banking"
+  what text "What for" required
+  ledger ref(acc_ledger) "Ledger" required
+  amount money "Amount" required
+  every select(Month|Quarter|Year) "Every" default=Month
+  next_on date "Next on" required
+  active bool "On" default=1
+entity acc_petty "Petty cash" "Petty cash" title=what date=day group="Banking"
+  what text "What for" required
+  person text "Given to"
+  kind select(Out|Top up) "Kind" default=Out
+  amount money "Amount" required
+  day date "Date" default=today
+  receipt file "Receipt"
+entity acc_year "Financial year" title=name group="Masters"
+  name text "Year" required unique
+  starts date "From" required
+  ends date "To" required
+  status status(Open|Closed)
+entity acc_note "Auditor's note" title=subject group="Tax"
+  subject text "About" required
+  voucher ref(acc_voucher) "Voucher"
+  question long "Question" required
+  answer long "Answer"
+  status status(Open|Answered|Settled)
+rule "Post depreciation" on acc_depreciation when becomes('status','Posted') do require amount > 0 "Enter the amount." ; add asset.charged amount ; post "Journal" dr "Depreciation" amount cr "Accumulated Depreciation" amount
+rule "Loan payment" on acc_emi when created() do require amount >= interest "The interest can't be more than the payment." ; require loan.left_over >= principal "Only {loan.left_over} of this loan is left." ; add loan.repaid principal ; post "Payment" dr loan.account principal dr "Interest Paid" interest cr "Bank" amount
+rule "Loan received" on acc_loan when created() do post "Receipt" dr "Bank" amount cr account amount
+rule "Asset bought" on acc_asset when created() do require cost > 0 "Enter the cost."
+rule "Petty cash out" on acc_petty when created() and kind = 'Out' do post "Payment" dr "Office Expenses" amount cr "Petty Cash" amount
+rule "Petty cash top up" on acc_petty when created() and kind = 'Top up' do post "Contra" dr "Petty Cash" amount cr "Bank" amount
+rule "TDS deposited" on acc_tds when changed('deposited') and deposited = 1 do post "Payment" dr "TDS Payable" tds cr "Bank" tds
+rule "Bank line matched" on acc_bank when becomes('status','Matched') do require voucher > 0 "Choose the voucher it matches."
+rule "Question answered" on acc_note when becomes('status','Answered') do require answer != '' "Write the answer." ; notify uid "Answered: {subject}"
+action "Charge depreciation" on=acc_asset make=acc_depreciation set="asset = id; year_name = text(today()); amount = round((cost - charged) * rate / 100, 0)" when="cost > charged"
+action "Pay an instalment" on=acc_loan make=acc_emi set="loan = id; amount = emi; interest = round(left_over * rate / 1200, 0)" when="left_over > 0"
+action "Pay this now" on=acc_repeat make=acc_expense set="what = what; ledger = ledger; amount = amount; paid_from = 'Bank'" then="next_on = adddays(next_on, 30)" when="active = 1"
+screen "Repeating payments" gantt of=acc_repeat start=next_on by=every about="Rent, internet and other regular bills"
+screen "Auditor's questions" flow of=acc_note states="Open>Answered>Settled" show=voucher,question about="Ask and answer"
+screen "Loan account" statement of=acc_loan plus="acc_emi.loan.principal.day" up="Paid back" about="How much of a loan is paid back"
+report "Asset register" acc_asset columns name,bought_on,cost,charged,value_now,place sum cost,value_now
+report "Loan payments" acc_emi columns loan,day,amount,interest,principal sum amount,interest,principal
+report "Petty cash book" acc_petty columns day,what,person,kind,amount sum amount
+kpi "Bills due this week" count acc_repeat where active = 1 and next_on <= week
+role "Accountant" view,create,edit: acc_depreciation, acc_emi, acc_repeat, acc_petty, acc_year, acc_note, acc_ledger, acc_voucher, acc_expense
+role "Auditor" view: acc_depreciation, acc_emi, acc_repeat, acc_petty, acc_year; view,create,edit: acc_note
+seed acc_repeat _demo=1|what=Office internet|ledger=Rent|amount=1180|next_on=today+5

@@ -1,0 +1,2 @@
+/* Safety net for uploaded themes: media and tables never push the page wider than the screen. */
+img,video,iframe,svg{max-width:100%}img,video{height:auto}table{max-width:100%}@media(max-width:640px){pre,table{display:block;overflow-x:auto}}

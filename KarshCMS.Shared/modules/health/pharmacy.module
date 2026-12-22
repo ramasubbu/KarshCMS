@@ -1,0 +1,144 @@
+name: Pharmacy
+package: Health
+description: Medicines with batches and expiry, purchases, prescription sales, GST bills and schedule H records.
+tagline: Right medicine, right batch, before it expires.
+depends: party
+
+entity ph_medicine "Medicine" title=name
+  name text "Name and strength" required
+  generic text "Generic name"
+  maker text "Maker"
+  form select(Tablet|Capsule|Syrup|Injection|Ointment|Drops|Inhaler|Other) "Form" default=Tablet
+  schedule select(OTC|H|H1|X) "Schedule" default=OTC
+  price money "Price per unit" required
+  gst percent "GST %" default=5
+  stock decimal "In stock" default=0
+  reorder_level decimal "Reorder at" default=20
+  shelf text "Shelf"
+
+entity ph_batch "Batch" "Batches" title=batch_no+medicine date=expiry
+  medicine ref(ph_medicine) "Medicine" required
+  batch_no text "Batch number" required
+  expiry date "Expiry" required
+  qty decimal "Quantity received" required
+  cost money "Cost per unit"
+  supplier ref(party_supplier) "Supplier"
+  received date "Received" default=today
+
+entity ph_sale "Medicine bill" title=number date=sold_on printtitle="Medicine bill"
+  number auto(RX-) "Number"
+  sold_on datetime "Time" default=now
+  patient text "Patient" required
+  phone phone "Phone"
+  doctor text "Prescribed by"
+  prescription file "Prescription"
+  subtotal sum(ph_sale_item.amount) "Amount" money
+  discount money "Discount" default=0
+  total formula(max(round(subtotal - discount, 2), 0)) "Total" money
+  tax sum(ph_sale_item.tax) "GST included" money
+  method select(Cash|UPI|Card|Hospital account) "Paid by" default=Cash
+  status status(Completed|Cancelled)
+
+entity ph_sale_item "Medicine" "Medicines" parent=ph_sale
+  medicine ref(ph_medicine) "Medicine" required
+  batch ref(ph_batch) "Batch"
+  qty decimal "Qty" required default=1
+  price money "Price" from=medicine.price
+  amount formula(round(qty * price, 2)) "Amount" money
+  tax formula(round(amount - amount * 100 / (100 + medicine.gst), 2)) "GST" money
+
+rule "Receive batch" on ph_batch when created() do require expiry > today() "That batch has already expired." ; add medicine.stock qty
+rule "Check and take stock" on ph_sale when created() each ph_sale_item do require medicine.stock >= qty "Only {medicine.stock} of {medicine.title} in stock." ; require batch = 0 or batch.expiry >= today() "Batch {batch.batch_no} has expired. Choose another." ; require medicine.schedule = 'OTC' or parent.doctor != '' "{medicine.title} needs a prescription. Enter the doctor's name." ; add medicine.stock -qty
+rule "Post sale" on ph_sale when created() and method != 'Hospital account' do post "Sales" dr "Cash" total cr "Output GST" tax cr "Sales" total - tax
+rule "Cancelled: put back" on ph_sale when becomes('status','Cancelled') each ph_sale_item do add medicine.stock qty
+kpi "Sales today" sum ph_sale.total where sold_on >= today and status = 'Completed'
+kpi "Low stock" count ph_medicine where stock <= reorder_level
+kpi "Batches expired" count ph_batch where expiry < today
+chart "Sales by day" ph_sale by sold_on sum total
+chart "Medicines by form" ph_medicine by form
+role "Pharmacist" view,create,edit: ph_medicine, ph_batch, ph_sale; view: ph_sale_item, party_supplier
+ai "Check this bill" on ph_sale "List well-known interactions or duplicate ingredients among these medicines for the pharmacist to verify. If none are known to you, say so and still advise checking."
+seed ph_medicine _demo=1|name=Paracetamol 500 mg|generic=Paracetamol|price=2|reorder_level=100 ; _demo=1|name=Amoxicillin 500 mg|generic=Amoxicillin|form=Capsule|schedule=H|price=8.5 ; _demo=1|name=Cough syrup 100 ml|form=Syrup|price=95
+seed ph_batch _demo=1|medicine=Paracetamol 500 mg|batch_no=PC2207|expiry=today+400|qty=500|cost=1.1 ; _demo=1|medicine=Amoxicillin 500 mg|batch_no=AM1180|expiry=today+200|qty=200|cost=5.2
+
+entity ph_purchase "Purchase bill" title=number date=bought_on
+  number text "Bill number" required
+  supplier ref(party_supplier) "Supplier" required
+  bought_on date "Date" default=today
+  amount money "Amount" required
+  gst money "GST" default=0
+  file file "Bill"
+  status status(Unpaid|Paid)
+
+entity ph_return "Return to supplier" "Returns to suppliers" title=medicine date=returned_on
+  medicine ref(ph_medicine) "Medicine" required
+  batch ref(ph_batch) "Batch"
+  supplier ref(party_supplier) "Supplier" required
+  qty decimal "Quantity" required
+  reason select(Expired|Near expiry|Damaged|Wrong item|Recall) "Reason" required
+  returned_on date "Date" default=today
+  credit money "Credit due" default=0
+  status status(Sent|Credited)
+
+entity ph_substitute "Substitute" title=medicine
+  medicine ref(ph_medicine) "Medicine" required
+  instead ref(ph_medicine) "Can be replaced with" required
+  note text "Note"
+
+entity ph_request "Medicine request" title=name submit=anonymous cta="Order medicines for pickup"
+  name text "Name" required
+  phone phone "Phone" required
+  medicines long "Medicines needed" required
+  prescription file "Prescription"
+  address long "Address, if you want delivery"
+  status status(New|Ready|Collected|Not available)
+
+entity ph_register "Schedule H1 register" "Schedule H1 register" title=patient date=sold_on
+  sold_on date "Date" default=today
+  patient text "Patient" required
+  address long "Address"
+  doctor text "Doctor" required
+  medicine ref(ph_medicine) "Medicine" required
+  qty decimal "Quantity" required
+  bill_no text "Bill number"
+
+entity ph_fridge "Cold storage reading" title=place date=read_at
+  place text "Refrigerator" default="Main fridge" required
+  read_at datetime "Time" default=now
+  temperature decimal "Temperature (°C)" required
+  in_range formula(if(temperature >= 2 and temperature <= 8, 'Yes', 'No')) "In range" text
+  action text "What was done"
+
+rule "Returned stock" on ph_return when created() do require medicine.stock >= qty "Only {medicine.stock} in stock." ; add medicine.stock -qty
+rule "Purchase on credit" on ph_purchase when created() do add supplier.balance amount ; post "Purchase" dr "Purchases" amount - gst dr "Input GST" gst cr "Accounts Payable" amount
+rule "Purchase paid" on ph_purchase when becomes('status','Paid') do add supplier.balance -amount ; post "Payment" dr "Accounts Payable" amount cr "Bank" amount
+kpi "Requests waiting" count ph_request where status = 'New'
+report "Sales register" ph_sale columns number,sold_on,patient,doctor,subtotal,discount,tax,total,method sum subtotal,discount,tax,total where status = 'Completed'
+report "Sales by medicine" ph_sale_item by medicine sum qty,amount
+report "Sales by doctor" ph_sale by doctor sum total
+report "Expiring batches" ph_batch columns expiry,medicine,batch_no,qty,cost,supplier sum qty where expiry >= today
+report "Expired batches" ph_batch columns expiry,medicine,batch_no,qty,supplier sum qty where expiry < today
+report "Stock list" ph_medicine columns name,generic,form,schedule,stock,reorder_level,price,shelf sum stock
+report "Reorder list" ph_medicine columns name,stock,reorder_level where stock <= reorder_level
+report "Purchases by supplier" ph_purchase by supplier sum amount,gst
+report "Schedule H1 register" ph_register columns sold_on,patient,doctor,medicine,qty,bill_no sum qty
+
+# ---- working screens
+screen "Today" todo items="Running low: ph_medicine where stock <= reorder_level; Expiring within 30 days: ph_batch where qty > 0 and expiry < soon; Requests waiting: ph_request where status = 'New'; Supplier bills to pay: ph_purchase where status = 'Unpaid'" about="Stock, expiry and requests"
+screen "Requests" flow of=ph_request states="New>Ready>Collected" skip="Not available" show=phone,medicines,address about="Prescriptions sent online"
+screen "Find a medicine" find of=ph_medicine facets=form,schedule,maker range=price,stock show=generic,maker,price,stock,shelf about="By salt, maker, form or shelf"
+screen "Expiry planner" gantt of=ph_batch start=expiry by=supplier months=6 where="qty > 0" about="What expires in the next months"
+screen "Stock count" register of=ph_medicine into=ph_batch link=medicine cells=batch_no,expiry,qty,cost show=stock,shelf about="Receive several batches at once"
+screen "Sales by payment" pivot of=ph_sale rows=method cols=sold_on sum=total about="Month by month"
+screen "Fridge log" pivot of=ph_fridge rows=place cols=read_at about="Readings taken"
+screen "Shelf labels" labels of=ph_medicine show=generic,price,shelf about="Names, prices and places"
+screen "Supplier account" statement of=party_supplier plus="ph_purchase.supplier.amount.bought_on" minus="ph_purchase.supplier.amount.bought_on where status = 'Paid'; ph_return.supplier.credit.returned_on where status = 'Credited'" about="Bought, paid and still owed"
+action "Return this batch" on=ph_batch make=ph_return set="medicine = medicine; batch = id; supplier = supplier; qty = qty; reason = 'Near expiry'; credit = qty * cost" when="qty > 0"
+
+# ---- roles, reminders and samples
+screen "Change prices" change of=ph_medicine group=form field=price show=maker,price button="Update prices" about="By percent or amount"
+role "Pharmacist" view,create,edit: ph_purchase, ph_return, ph_substitute, ph_request, ph_register, ph_fridge, party_supplier
+seed ph_request _demo=1|name=Latha|phone=9840070001|medicines=Paracetamol 500 mg, 2 strips
+seed ph_purchase _demo=1|number=SB-4471|supplier=Sri Balaji Wholesale|bought_on=today-12|amount=11200|gst=1200
+seed ph_fridge _demo=1|place=Vaccine fridge|read_at=today|temperature=4.5
+seed ph_batch _demo=1|medicine=Cough syrup 100 ml|batch_no=CS0931|expiry=today+21|qty=30|cost=60

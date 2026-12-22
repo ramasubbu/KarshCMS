@@ -1,0 +1,184 @@
+name: CRM
+package: Business
+description: Leads, deals, follow-ups, quotations, campaigns and support tickets.
+tagline: No lead left without a next step.
+depends: party, catalog
+
+entity crm_lead "Lead" title=name submit=anonymous cta="Ask us to call you"
+  name text "Name" required
+  company text "Company"
+  phone phone "Phone" required
+  email email "Email"
+  source select(Website|Referral|Phone|Event|Advert|Social media) "Source" default=Website private
+  interest long "What are you looking for?"
+  score int "Score" default=50 private
+  owner_user user "Handled by"
+  status status(New|Contacted|Qualified|Converted|Lost)
+
+entity crm_deal "Deal" title=name date=close_on
+  name text "Name" required
+  customer ref(party_customer) "Customer" required
+  value money "Value" required
+  chance percent "Chance" default=30
+  weighted formula(round(value * chance / 100, 0)) "Expected value" money
+  close_on date "Expected close"
+  owner_user user "Handled by" default=me
+  lost_reason text "Why lost"
+  status status(Qualified|Proposal|Negotiation|Won|Lost)
+
+entity crm_task "Follow-up" title=name date=due
+  name text "What to do" required
+  kind select(Call|Meeting|Email|Visit|Other) "Kind" default=Call
+  lead ref(crm_lead) "Lead"
+  deal ref(crm_deal) "Deal"
+  due date "Due" required default=today
+  person user "Who" default=me
+  outcome long "Outcome"
+  status status(Open|Done)
+
+entity crm_quote "Quotation" title=number date=quoted_on
+  number auto(Q-) "Number"
+  customer ref(party_customer) "Customer" required
+  deal ref(crm_deal) "Deal"
+  quoted_on date "Date" default=today
+  valid_till date "Valid until"
+  subtotal sum(crm_quote_item.amount) "Subtotal" money
+  gst percent "GST %" default=18
+  total formula(round(subtotal * (1 + gst / 100), 0)) "Total" money
+  terms html "Terms"
+  status status(Draft|Sent|Accepted|Rejected)
+
+entity crm_quote_item "Item" parent=crm_quote
+  product ref(catalog_product) "Product"
+  detail text "Detail"
+  qty decimal "Qty" default=1
+  rate money "Rate" from=product.price
+  amount formula(round(qty * rate, 2)) "Amount" money
+
+entity crm_ticket "Support ticket" title=subject submit=authenticated owner cta="Get support"
+  subject text "Subject" required
+  body long "What's wrong?" required
+  priority select(Normal|High|Low) "Priority" default=Normal
+  customer ref(party_customer) "Customer" private
+  reply html "Our reply"
+  status status(Open|In progress|Resolved)
+
+entity crm_campaign "Campaign" date=starts
+  name text "Name" required
+  channel select(Email|SMS|WhatsApp|Social media|Print) "Channel" required
+  starts date "Starts"
+  budget money "Budget"
+  leads int "Leads gained" default=0
+  message html "Message"
+  status status(Planned|Active|Completed)
+
+rule "First call" on crm_lead when created() do create crm_task name = 'Call ' + name, kind = 'Call', lead = id, due = adddays(today(), 1)
+rule "Lead becomes customer" on crm_lead when becomes('status','Converted') do create party_customer name = name, phone = phone, email = email
+rule "Won means certain" on crm_deal when becomes('status','Won') do set chance = 100
+rule "Say why it was lost" on crm_deal when becomes('status','Lost') do require lost_reason != '' "Write why this deal was lost before you close it."
+kpi "New leads" count crm_lead where status = 'New'
+kpi "Open deals" sum crm_deal.value where status != 'Won' and status != 'Lost'
+kpi "Expected" sum crm_deal.weighted where status != 'Won' and status != 'Lost'
+kpi "Follow-ups due" count crm_task where due <= today and status = 'Open'
+chart "Deals by stage" crm_deal by status sum value
+chart "Leads by source" crm_lead by source
+role "Sales person" view,create,edit: crm_lead, crm_deal, crm_task, crm_quote, party_customer; view: catalog_product, crm_campaign, crm_quote_item
+role "Support agent" view,create,edit: crm_ticket; view: party_customer
+ai "Score this lead" on crm_lead "Rate how likely this lead is to buy, from 0 to 100, with two reasons and the best next step."
+ai "Draft a proposal email" on crm_deal "Draft a short proposal email for this deal. Leave blanks in square brackets for anything not in the record."
+ai "Draft a reply" on crm_ticket "Draft a helpful reply to this support request."
+seed crm_lead _demo=1|name=Meena Suresh|company=Suresh Textiles|phone=9840011111|source=Referral|interest=Billing software for two shops ; _demo=1|name=Arjun Nair|phone=9840022222|source=Website|status=Contacted
+seed crm_deal _demo=1|name=Billing rollout|customer=Vikram Traders|value=180000|chance=60|status=Proposal|close_on=today+20 ; _demo=1|name=Annual support|customer=Asha Raman|value=45000|status=Qualified|close_on=today+35
+
+entity crm_contact "Contact person" title=name group="Customers"
+  name text "Name" required
+  customer ref(party_customer) "Company" required
+  job text "Job title"
+  phone phone "Phone"
+  email email "Email"
+  birthday date "Birthday"
+  decides bool "Makes the decision"
+
+entity crm_activity "Activity" "Activities" title=summary date=happened group="Sales"
+  summary text "Summary" required
+  kind select(Call|Meeting|Email|WhatsApp|Visit|Note) "Kind" default=Call
+  customer ref(party_customer) "Customer"
+  lead ref(crm_lead) "Lead"
+  deal ref(crm_deal) "Deal"
+  happened datetime "When" default=now
+  minutes int "Minutes"
+  notes long "Notes"
+  person user "Who" default=me
+
+entity crm_target "Sales target" title=person+month_name group="Sales"
+  person user "Sales person" required
+  month_name text "Month" required
+  target money "Target" required
+  reached money "Reached" default=0
+  percent formula(if(target > 0, round(reached / target * 100, 1), 0)) "Reached %"
+
+entity crm_contract "Contract" title=name date=ends group="Customers"
+  name text "Name" required
+  customer ref(party_customer) "Customer" required
+  starts date "Starts" required
+  ends date "Ends" required
+  value money "Value"
+  file file "Signed copy"
+  days_left formula(max(0, days(today(), ends))) "Days left"
+  status status(Draft|Active|Renewed|Ended)
+
+entity crm_article "Help article" title=name public path=help-centre group="Support"
+  name text "Title" required
+  topic select(Getting started|Billing|Using it|Problems) "Topic" default="Getting started"
+  body html "Text" required
+
+entity crm_segment "Customer segment" title=name group="Marketing"
+  name text "Name" required
+  rule_text text "Who is in it" required
+  size int "How many" default=0
+
+rule "Resolved: tell the customer" on crm_ticket when becomes('status','Resolved') do require reply != '' "Write a reply before you close the ticket."
+rule "Quote accepted" on crm_quote when becomes('status','Accepted') and deal > 0 do set deal.status = 'Won'
+kpi "Tickets open" count crm_ticket where status != 'Resolved'
+report "Sales pipeline" crm_deal columns name,customer,value,chance,weighted,close_on,owner_user,status sum value,weighted where status != 'Lost'
+report "Pipeline by person" crm_deal by owner_user sum value,weighted
+report "Won and lost" crm_deal by status sum value
+report "Why deals are lost" crm_deal by lost_reason sum value where status = 'Lost'
+report "Leads by source" crm_lead by source
+report "Leads by person" crm_lead by owner_user
+report "Activity by person" crm_activity by person sum minutes
+report "Quotations" crm_quote columns number,quoted_on,customer,total,status sum total
+report "Tickets by priority" crm_ticket by priority
+report "Contracts ending" crm_contract columns name,customer,ends,value,days_left where status = 'Active'
+
+# ---- working screens
+screen "My work" todo items="Calls and tasks due: crm_task where status = 'Open' and due <= today; Leads to contact: crm_lead where status = 'New'; Tickets open: crm_ticket where status = 'Open'; Deals closing this week: crm_deal where close_on <= week and status != 'Won' and status != 'Lost'; Quotes waiting for an answer: crm_quote where status = 'Sent'; Contracts ending: crm_contract where status = 'Active' and ends < soon" about="Calls, follow-ups and closings due"
+screen "Sales pipeline" pipeline of=crm_deal sum=value by=owner_user won=Won lost=Lost show=customer,close_on,chance about="Drag deals along; see the value at each stage"
+screen "Lead board" pipeline of=crm_lead by=owner_user won=Converted lost=Lost show=company,phone,source about="Leads by stage"
+screen "Customer 360" profile of=party_customer show=phone,email,city,gstin,points,balance about="Deals, quotes, tickets and calls together"
+screen "Support desk" flow of=crm_ticket states="Open>In progress>Resolved" show=customer,priority,body about="Tickets by stage, oldest marked"
+screen "Leads by source" pivot of=crm_lead rows=source cols=status about="Which channels bring customers"
+screen "Sales by month" pivot of=crm_deal rows=owner_user cols=close_on sum=value where="status = 'Won'" about="Won deals of each person"
+screen "Targets" rank of=crm_target value=percent name=person show=month_name,target,reached pass=100 about="Who reached the target"
+screen "Campaign calendar" gantt of=crm_campaign start=starts by=channel months=6 about="Marketing through the year"
+screen "Call list" register of=crm_lead into=crm_activity link=lead date=happened cells=summary,kind,minutes where="status = 'New'" show=phone,company about="Log a round of calls quickly"
+screen "Quotation" letter of=crm_quote heading="Quotation" body="Quotation {number} dated {quoted_on}\nTo: {customer}\nTotal including tax: {total}\nValid until {valid_till}\nTerms: {terms}" about="Cover letter for a quote"
+action "Convert to customer" on=crm_lead make=crm_deal set="name = name + ' deal'; close_on = adddays(today(), 30); owner_user = owner_user" then="status = 'Converted'" when="status != 'Converted' and status != 'Lost'"
+action "Make a quote" on=crm_deal make=crm_quote set="customer = customer; deal = id"
+action "Make GST invoice" on=crm_quote make=gst_invoice set="customer = customer" lines="crm_quote_item>gst_invoice_item: product = product; qty = qty; rate = rate; gst_rate = product.gst; hsn = product.hsn" when="status = 'Accepted'"
+action "Follow up" on=crm_quote make=crm_task set="name = 'Follow up quote ' + number; kind = 'Call'; deal = deal; due = adddays(today(), 2)" when="status = 'Sent'"
+
+# ---- roles, reminders and samples
+role "Sales person" view,create,edit: crm_contact, crm_activity, crm_contract; view: crm_target, crm_article
+role "Support agent" view,create,edit: crm_article, crm_activity; view: crm_contact, crm_contract
+role "Marketing" view,create,edit: crm_campaign, crm_segment, crm_lead; view: party_customer, crm_contact
+role "Sales manager" view,create,edit: crm_lead, crm_deal, crm_task, crm_quote, crm_target, crm_contract, crm_campaign, party_customer; view: crm_quote_item, crm_activity, crm_contact, crm_ticket, catalog_product
+remind "Quote about to expire" crm_quote where status = 'Sent' and valid_till <= week mail customer.email "Your quotation" "Our quotation {number} for {total} is valid until {valid_till}. Reply to this email to go ahead."
+seed crm_task _demo=1|name=Send brochure to Meena|kind=Email|due=today|lead=Meena Suresh ; _demo=1|name=Visit Vikram Traders|kind=Visit|due=today+3|deal=Billing rollout
+seed crm_contact _demo=1|name=Rohit Vikram|customer=Vikram Traders|job=Owner|phone=9810045679|decides=1
+seed crm_ticket _demo=1|subject=Invoice shows the old address|body=Please correct our address on bills.|customer=Vikram Traders|priority=High
+seed crm_quote _demo=1|customer=Asha Raman|deal=Annual support|valid_till=today+6|gst=18|status=Sent|crm_quote_item[0].product=LED desk lamp|crm_quote_item[0].qty=4|crm_quote_item[0].rate=950
+seed crm_activity _demo=1|summary=First call, interested|kind=Call|lead=Meena Suresh|minutes=12
+seed crm_campaign _demo=1|name=Pongal offer|channel=WhatsApp|starts=today+10|budget=15000
+seed crm_contract _demo=1|name=Support contract|customer=Vikram Traders|starts=today-340|ends=today+25|value=60000|status=Active
+seed crm_article _demo=1|name=How to add a product|topic=Getting started|body=Open Products, press Add product, and fill in the name and price.

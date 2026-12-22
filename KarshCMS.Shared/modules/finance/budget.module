@@ -1,0 +1,103 @@
+name: Budget Management
+package: Finance
+description: Budgets by department and month, spending against them, approvals and alerts.
+tagline: See where the money goes before it's gone.
+
+entity bud_department "Department"
+  name text "Name" required
+  head text "Head"
+
+entity bud_budget "Budget" title=name
+  name text "Name" required
+  department ref(bud_department) "Department" required
+  starts date "From" required
+  ends date "To" required
+  planned sum(bud_line.planned) "Planned" money
+  spent money "Spent" readonly default=0
+  left_over formula(planned - spent) "Left" money
+  used formula(if(planned > 0, round(spent / planned * 100, 1), 0)) "Used %"
+  status status(Draft|Submitted|Approved|Closed)
+
+entity bud_line "Budget line" parent=bud_budget
+  head text "Head" required
+  planned money "Planned" required
+
+entity bud_spend "Spending" "Spending" title=what date=spent_on
+  what text "What for" required
+  budget ref(bud_budget) "Budget" required
+  amount money "Amount" required
+  spent_on date "Date" default=today
+  bill file "Bill"
+  status status(Requested|Approved|Rejected)
+
+rule "Budget must be approved" on bud_spend when created() do require budget.status = 'Approved' "That budget isn't approved yet."
+rule "Stay within budget" on bud_spend when becomes('status','Approved') do require budget.left_over >= amount "Only {budget.left_over} is left in this budget." ; add budget.spent amount
+kpi "Planned" sum bud_budget.planned where status = 'Approved'
+kpi "Spent" sum bud_budget.spent where status = 'Approved'
+kpi "Requests waiting" count bud_spend where status = 'Requested'
+chart "Spending by budget" bud_spend by budget sum amount
+role "Budget owner" view,create: bud_budget, bud_spend; view: bud_department
+ai "Forecast" on bud_budget "Compare the spending rate with the time left. Say whether this budget will last and which heads need care."
+seed bud_department _demo=1|name=Marketing ; _demo=1|name=Operations
+seed bud_budget _demo=1|name=Marketing this quarter|department=Marketing|starts=today-20|ends=today+70|status=Approved|bud_line[0].head=Advertising|bud_line[0].planned=200000|bud_line[1].head=Events|bud_line[1].planned=80000
+seed bud_spend _demo=1|what=Newspaper advert|budget=Marketing this quarter|amount=45000
+
+entity bud_transfer "Budget transfer" title=reason date=asked_on
+  from_budget ref(bud_budget) "From" required
+  to_budget ref(bud_budget) "To" required
+  amount money "Amount" required
+  asked_on date "Date" default=today
+  reason text "Reason" required
+  status status(Requested|Approved|Rejected)
+
+entity bud_goal "Savings goal" title=name date=by_date
+  name text "Goal" required
+  target money "Target" required
+  saved money "Saved so far" default=0
+  by_date date "By"
+  percent formula(if(target > 0, round(saved / target * 100, 1), 0)) "Reached %"
+  status status(Active|Reached|Dropped)
+
+entity bud_income "Expected income" title=source date=due
+  source text "From" required
+  department ref(bud_department) "Department"
+  amount money "Amount" required
+  due date "Expected on" required
+  received money "Received" default=0
+  short_by formula(amount - received) "Short by" money
+  status status(Expected|Part received|Received)
+
+entity bud_repeat "Recurring expense" title=what
+  what text "What" required
+  budget ref(bud_budget) "Budget"
+  amount money "Amount" required
+  every select(Month|Quarter|Year) "Every" default=Month
+  next_due date "Next due"
+  yearly formula(if(every = 'Month', amount * 12, if(every = 'Quarter', amount * 4, amount))) "Per year" money
+
+rule "Transfer between budgets" on bud_transfer when becomes('status','Approved') do require from_budget.left_over >= amount "That budget has only {from_budget.left_over} left." ; add from_budget.spent amount ; add to_budget.spent -amount
+kpi "Income still expected" sum bud_income.short_by where status != 'Received'
+report "Planned against spent" bud_budget columns name,department,planned,spent,left_over,used,status sum planned,spent,left_over
+report "Spending by budget" bud_spend by budget sum amount where status = 'Approved'
+report "Planned by head" bud_line by head sum planned
+report "Income expected" bud_income columns source,department,due,amount,received,short_by sum amount,received,short_by
+report "Recurring costs" bud_repeat columns what,budget,every,amount,yearly sum yearly
+
+# ---- working screens
+screen "Today" todo items="Budgets to approve: bud_budget where status = 'Submitted'; Spending to approve: bud_spend where status = 'Requested'; Transfers to approve: bud_transfer where status = 'Requested'; Income late: bud_income where status = 'Expected' and due < today; Regular costs due: bud_repeat where next_due <= week" about="Approvals and income expected"
+screen "Budget use" rank of=bud_budget value=used name=name show=department,planned,spent,left_over about="How much of each budget is used"
+screen "Spending by month" pivot of=bud_spend rows=budget cols=spent_on sum=amount where="status = 'Approved'" about="Each budget through the year"
+screen "Approve spending" flow of=bud_spend by=budget states="Requested>Approved" skip=Rejected show=budget,amount,spent_on about="Checks what is left first"
+screen "Budget file" profile of=bud_budget show=department,planned,spent,left_over,status about="Spending, transfers and regular costs"
+screen "Income expected" pivot of=bud_income rows=source cols=due sum=amount about="Month by month"
+screen "Savings goals" rank of=bud_goal value=percent name=name show=target,saved,by_date pass=100 about="How close each goal is"
+screen "Budget periods" gantt of=bud_budget start=starts end=ends by=department months=12 about="On a time line"
+screen "Loan calculator" tool name=emi about="Instalments and interest"
+action "Spend from this" on=bud_budget make=bud_spend set="budget = id; what = 'Describe it'; spent_on = today()" when="status = 'Approved'"
+
+# ---- roles, reminders and samples
+role "Budget owner" view,create: bud_transfer, bud_goal, bud_income, bud_repeat; view: bud_line
+role "Budget approver" view,edit: bud_budget, bud_spend, bud_transfer; view: bud_line, bud_department, bud_income
+seed bud_income _demo=1|source=Service contracts|department=Operations|amount=120000|due=today+15
+seed bud_goal _demo=1|name=New delivery van|target=900000|saved=310000|by_date=today+250
+seed bud_repeat _demo=1|what=Cloud hosting|budget=Marketing this quarter|amount=4500|every=Month|next_due=today+3

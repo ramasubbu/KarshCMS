@@ -1,0 +1,32 @@
+name: Contacts
+package: Building blocks
+hidden: yes
+description: Customers and suppliers shared by every business app.
+
+entity party_customer "Customer"
+  name text "Name" required
+  phone phone "Phone"
+  email email "Email"
+  gstin text "GSTIN"
+  city text "City"
+  state text "State"
+  address long "Address"
+  balance money "Owes us" readonly default=0
+  points int "Loyalty points" default=0
+  birthday date "Birthday"
+  user user "Website account"
+  notes long "Notes"
+
+entity party_supplier "Supplier"
+  name text "Name" required
+  contact text "Contact person"
+  phone phone "Phone"
+  email email "Email"
+  gstin text "GSTIN"
+  city text "City"
+  address long "Address"
+  balance money "We owe" readonly default=0
+
+ai "Suggest a follow-up" on party_customer "Look at this customer's history. Suggest the best next step and draft a short, friendly message to send."
+seed party_customer _demo=1|name=Asha Raman|phone=9840012345|city=Chennai|state=Tamil Nadu ; _demo=1|name=Vikram Traders|phone=9810045678|city=Delhi|state=Delhi|gstin=07AAACV1234F1Z5
+seed party_supplier _demo=1|name=Sri Balaji Wholesale|phone=9443056789|city=Coimbatore

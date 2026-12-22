@@ -1,0 +1,135 @@
+name: Messenger
+package: Communication
+description: Private and group chat with photos, files, video calls and broadcast lists, in the style of WhatsApp.
+tagline: Simple, private messages.
+depends: realtime
+features: chat, meet
+home: chat
+
+entity ms_list "Broadcast list" title=name
+  name text "Name" required
+  people tags "Phone numbers or emails"
+
+entity ms_template "Quick reply" "Quick replies" title=name
+  name text "Name" required
+  body long "Text" required
+
+kpi "Messages" count rt_message
+kpi "Groups" count rt_channel where kind = 'Group'
+role "Chat manager" view,create,edit: ms_list, ms_template
+seed rt_channel _demo=1|name=welcome|kind=Open
+
+entity ms_contact "Contact" title=name owner submit=authenticated cta="Add a contact"
+  name text "Name" required
+  phone phone "Phone" required
+  email email "Email"
+  label select(Friend|Family|Work|Customer) "Label" default=Friend
+  blocked bool "Blocked"
+
+entity ms_campaign "Broadcast" title=name date=send_on
+  name text "Name" required
+  list ref(ms_list) "Send to" required
+  message long "Message" required
+  image image "Picture"
+  send_on datetime "Send on" default=now
+  sent int "Sent" default=0
+  read_count int "Read" default=0
+  status status(Draft|Scheduled|Sent)
+
+entity ms_status "Status update" title=body date=ends owner submit=authenticated cta="Share a status"
+  body text "Text" required
+  image image "Photo"
+  ends date "Shows until" default=today
+
+entity ms_bot "Automatic answer" title=words
+  words text "When a message contains" required
+  answer long "Answer with" required
+  active bool "On" default=1
+
+entity ms_call "Call record" title=person date=started
+  person user "With"
+  kind select(Voice|Video) "Kind" default=Voice
+  started datetime "Started" default=now
+  minutes int "Minutes" default=0
+  missed bool "Missed"
+
+chart "Contacts by label" ms_contact by label
+report "Broadcasts" ms_campaign columns send_on,name,list,sent,read_count,status sum sent,read_count
+report "Calls by kind" ms_call by kind sum minutes
+report "Contacts by label" ms_contact by label
+
+# ---- working screens
+screen "Today" todo items="Campaigns to send: ms_campaign where status = 'Scheduled'; Drafts: ms_campaign where status = 'Draft'; Missed calls: ms_call where missed = 1" about="Campaigns and missed calls"
+screen "Campaigns" flow of=ms_campaign states="Draft>Scheduled>Sent" show=list,send_on,sent,read_count about="Broadcasts by stage"
+screen "Contacts" find of=ms_contact facets=label,blocked show=phone,email,label about="Friends, work and customers"
+screen "Call log" pivot of=ms_call rows=person cols=kind sum=minutes about="Minutes by person"
+screen "Campaign results" rank of=ms_campaign value=read_count name=name show=sent,send_on about="Most read first"
+
+# ---- roles, reminders and samples
+role "Chat manager" view,create,edit: ms_contact, ms_campaign, ms_bot, ms_call, ms_status
+seed ms_template _demo=1|name=Thank you|body=Thank you for writing to us. We'll reply within the hour. ; _demo=1|name=Address|body=We are at 14 Lake Road, open from 10 to 7.
+seed ms_bot _demo=1|words=timing,open,hours|answer=We're open from 10 in the morning to 7 in the evening, Monday to Saturday.
+seed ms_list _demo=1|name=Regular customers|people=asha@example.com
+
+# ---- complete product
+extend ms_contact
+  company text "Company"
+  birthday date "Birthday"
+  last_talked date "Last talked"
+  notes long "Notes"
+  opted_out bool "Doesn't want broadcasts"
+entity ms_case "Conversation" title=subject date=opened group="Customer service"
+  subject text "About" required
+  contact ref(ms_contact) "Contact"
+  agent user "Handled by" default=me
+  opened datetime "Opened" default=now
+  first_reply datetime "First reply"
+  closed_on datetime "Closed" readonly
+  wait_minutes formula(if(empty(first_reply), 0, round(hours(opened, first_reply) * 60, 0))) "Minutes to first reply"
+  priority select(Low|Normal|High) "Priority" default=Normal
+  result select(Solved|Sold|No answer|Passed on) "Result"
+  status status(New|Open|Waiting|Closed)
+entity ms_note "Case note" "Case notes" parent=ms_case
+  body text "Note" required
+  person user "Who" default=me
+entity ms_later "Message for later" "Messages for later" title=contact date=send_at group="Sending"
+  contact ref(ms_contact) "To" required
+  body long "Message" required
+  send_at datetime "Send at" required
+  status status(Waiting|Sent|Cancelled)
+entity ms_order "Chat order" title=number date=day group="Customer service"
+  number auto(CH-) "Number"
+  contact ref(ms_contact) "Customer" required
+  what long "What they want" required
+  amount money "Amount" required
+  address long "Address"
+  day date "Date" default=today
+  payment_status select(Unpaid|Paid) "Payment" default=Unpaid
+  status status(New|Confirmed|Packed|Delivered|Cancelled)
+entity ms_hours "Opening hours" "Opening hours" title=weekday group="Automation"
+  weekday select(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday) "Day" required unique
+  opens time "From" default=09:00
+  closes time "To" default=18:00
+  closed bool "Closed all day"
+  away text "Message when closed" default="We're closed now. We'll reply when we open."
+rule "Case opened" on ms_case when created() do notify agent "New conversation: {subject}" ; set contact.last_talked = today()
+rule "Case taken" on ms_case when becomes('status','Open') and empty(first_reply) do set first_reply = now()
+rule "Case closed" on ms_case when becomes('status','Closed') do require result != '' "Choose how it ended." ; set closed_on = now()
+rule "Case passed on" on ms_case when changed('agent') and not created() do notify agent "A conversation was passed to you: {subject}"
+rule "Chat order paid" on ms_order when becomes('payment_status','Paid') do post "Receipt" dr "Bank" amount cr "Sales" amount
+rule "Blocked people get nothing" on ms_later when created() do require contact.opted_out = 0 and contact.blocked = 0 "{contact.name} doesn't want messages."
+action "Open a conversation" on=ms_contact make=ms_case set="subject = 'Message from ' + name; contact = id"
+action "Take an order" on=ms_case make=ms_order set="contact = contact; what = subject" when="contact > 0" then="result = 'Sold'"
+action "Call back later" on=ms_call make=ms_later set="body = 'You called us. When is a good time to talk?'; send_at = text(tomorrow()) + 'T10:00'" when="missed = 1"
+screen "Service desk" flow of=ms_case states="New>Open>Waiting>Closed" date=opened show=contact,agent,priority about="Every customer conversation"
+screen "Chat orders" pipeline of=ms_order sum=amount won=Delivered lost=Cancelled show=contact,day about="Orders taken in chat"
+screen "Contact file" profile of=ms_contact show=phone,label,last_talked about="All that was said and sold"
+screen "Reply speed" rank of=ms_case value=wait_minutes name=agent show=subject about="Minutes until the first reply"
+report "Conversations by agent" ms_case by agent
+report "Chat orders" ms_order columns number,contact,amount,payment_status,status sum amount
+report "Conversations by result" ms_case by result
+kpi "Conversations open" count ms_case where status != 'Closed'
+kpi "Chat sales" sum ms_order.amount where payment_status = 'Paid'
+role "Chat manager" view,create,edit: ms_case, ms_note, ms_later, ms_order, ms_hours, ms_list, ms_template
+role "Chat agent" view,create,edit: ms_case, ms_note, ms_later, ms_order, ms_contact; view: ms_template, ms_hours
+seed ms_hours _demo=1|weekday=Monday ; _demo=1|weekday=Sunday|closed=1

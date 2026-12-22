@@ -1,15 +1,29 @@
-﻿<?xml version="1.0" encoding="utf-8" ?>
+<?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-             xmlns:local="clr-namespace:KarshCMS"
-             xmlns:shared="clr-namespace:KarshCMS.Shared;assembly=KarshCMS.Shared"
              x:Class="KarshCMS.MainPage"
-             BackgroundColor="{DynamicResource PageBackgroundColor}">
+             BackgroundColor="{AppThemeBinding Light=White, Dark=#111714}">
 
-    <BlazorWebView x:Name="blazorWebView" HostPage="wwwroot/index.html">
-        <BlazorWebView.RootComponents>
-            <RootComponent Selector="#app" ComponentType="{x:Type shared:Routes}" />
-        </BlazorWebView.RootComponents>
-    </BlazorWebView>
+    <Grid>
+        <WebView x:Name="web" IsVisible="False" Navigating="OnNavigating" Navigated="OnNavigated" />
+        <ActivityIndicator x:Name="busy" IsRunning="True" Color="#0b6e4f" HorizontalOptions="Center" VerticalOptions="Center" />
+        <VerticalStackLayout x:Name="failed" IsVisible="False" Padding="28" Spacing="14" MaximumWidthRequest="440" VerticalOptions="Center">
+            <Label x:Name="problem" FontSize="17" />
+            <Button Text="Try again" Clicked="OnRetry" BackgroundColor="#0b6e4f" TextColor="White" />
+        </VerticalStackLayout>
+
+        <!-- The animated opening screen. It carries on from the system splash screen and leaves when the first page is ready. -->
+        <Grid x:Name="splash" BackgroundColor="#0b6e4f" InputTransparent="False">
+            <VerticalStackLayout VerticalOptions="Center" HorizontalOptions="Center" Spacing="22">
+                <Grid x:Name="mark" WidthRequest="192" HeightRequest="192" HorizontalOptions="Center">
+                    <Path x:Name="stem" Data="M54,42 L54,150" Stroke="White" StrokeThickness="21" StrokeLineCap="Round" StrokeDashArray="12,12" StrokeDashOffset="12" />
+                    <Path x:Name="arm" Data="M54,99 L126,42" Stroke="White" StrokeThickness="21" StrokeLineCap="Round" StrokeDashArray="12,12" StrokeDashOffset="12" Opacity="0" />
+                    <Path x:Name="leg" Data="M78,81 L132,150" Stroke="White" StrokeThickness="21" StrokeLineCap="Round" StrokeDashArray="12,12" StrokeDashOffset="12" Opacity="0" />
+                    <Ellipse x:Name="dot" WidthRequest="24" HeightRequest="24" Fill="#f2b632" HorizontalOptions="Start" VerticalOptions="Start" TranslationX="127" TranslationY="84" Scale="0" />
+                </Grid>
+                <Label x:Name="title" Text="KarshCMS" TextColor="White" FontSize="26" FontAttributes="Bold" HorizontalOptions="Center" Opacity="0" />
+            </VerticalStackLayout>
+        </Grid>
+    </Grid>
 
 </ContentPage>

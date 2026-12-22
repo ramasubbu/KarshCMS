@@ -1,0 +1,11 @@
+name = Bazaar
+description = Warm and lively, made for shops, food and events. Builds on Meridian.
+base = meridian
+styles[] = style.css
+settings[accent] = #a8321f
+settings[ink] = #2a1a14
+settings[ground] = #ffffff
+settings[paper] = #ffffff
+settings[hero-bg] = #f6b73c
+settings[width] = 1240px
+settings[radius] = 14px

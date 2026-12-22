@@ -1,0 +1,168 @@
+name: Jewellery ERP
+package: Commerce
+description: Daily metal rates, tagged stock by weight and purity, making and wastage, old gold exchange, schemes and repairs.
+tagline: Weight, purity and rate, worked out for you.
+depends: party
+
+entity jw_rate "Metal rate" title=metal date=day
+  metal select(Gold 24K|Gold 22K|Gold 18K|Silver|Platinum) "Metal" required
+  rate money "Rate per gram" required
+  day date "Date" required default=today
+
+entity jw_item "Jewellery item" title=name
+  tag text "Tag number" required unique
+  name text "Name" required
+  metal ref(jw_rate) "Metal rate" required
+  gross decimal "Gross weight (g)" required
+  stone decimal "Stone weight (g)" default=0
+  net formula(gross - stone) "Net weight (g)"
+  wastage percent "Wastage %" default=8
+  making money "Making per gram" default=450
+  stone_value money "Stone value" default=0
+  huid text "HUID (hallmark)"
+  photo image "Photo"
+  price formula(round(net * (1 + wastage / 100) * metal.rate + net * making + stone_value, 0)) "Price before GST" money
+  status status(Available|Reserved|Sold|Repair)
+
+entity jw_sale "Jewellery sale" title=number date=sold_on pay=due payfield=payment_status onpaid="payment_status:Paid" printtitle="Tax invoice"
+  number auto(JW-) "Bill"
+  sold_on date "Date" default=today
+  customer ref(party_customer) "Customer" required
+  value sum(jw_sale_item.price) "Jewellery value" money
+  gst formula(round(value * 0.03, 2)) "GST 3%" money
+  old_weight decimal "Old gold (g)" default=0
+  old_rate money "Old gold rate" default=0
+  exchange formula(round(old_weight * old_rate, 0)) "Exchange value" money
+  total formula(round(value + gst, 0)) "Total" money
+  due formula(if(payment_status = 'Paid', 0, total - exchange)) "To pay" money
+  payment_status select(Unpaid|Paid) "Payment" default=Unpaid
+  status status(Open|Delivered|Cancelled)
+
+entity jw_sale_item "Item" parent=jw_sale
+  item ref(jw_item) "Item" required
+  weight decimal "Net weight" from=item.net
+  price money "Price" from=item.price
+
+entity jw_scheme "Savings scheme" title=customer
+  customer ref(party_customer) "Customer" required
+  monthly money "Monthly amount" required
+  months int "Months" default=11
+  started date "Started" default=today
+  paid money "Paid so far" default=0 readonly
+  target formula(monthly * months) "Target" money
+  status status(Active|Matured|Closed)
+
+entity jw_scheme_payment "Scheme payment" title=scheme date=paid_on
+  scheme ref(jw_scheme) "Scheme" required
+  amount money "Amount" required
+  paid_on date "Date" default=today
+
+entity jw_repair "Repair" title=what
+  what text "Item" required
+  customer ref(party_customer) "Customer" required
+  weight_in decimal "Weight received (g)" required
+  weight_out decimal "Weight returned (g)"
+  charge money "Charge"
+  promised date "Promised for"
+  status status(Received|In progress|Ready|Delivered)
+
+rule "Item must be available" on jw_sale when created() each jw_sale_item do require item.status = 'Available' "{item.title} isn't available." ; set item.status = 'Sold'
+rule "Cancelled: back to stock" on jw_sale when becomes('status','Cancelled') each jw_sale_item do set item.status = 'Available'
+rule "Post sale" on jw_sale when becomes('payment_status','Paid') do post "Sales" dr "Bank" total - exchange dr "Purchases" exchange cr "Output GST" gst cr "Sales" total - gst
+rule "Add to scheme" on jw_scheme_payment when created() do add scheme.paid amount
+kpi "Items in stock" count jw_item where status = 'Available'
+kpi "Stock value" sum jw_item.price where status = 'Available'
+kpi "Gold in stock (g)" sum jw_item.net where status = 'Available'
+kpi "Sales this month" sum jw_sale.total where sold_on >= monthstart
+chart "Stock by metal" jw_item by metal sum net
+chart "Sales by day" jw_sale by sold_on sum total
+role "Jewellery sales" view,create: jw_sale, jw_repair, jw_scheme, jw_scheme_payment, party_customer; view: jw_item, jw_rate, jw_sale_item
+seed jw_rate _demo=1|metal=Gold 22K|rate=9200 ; _demo=1|metal=Silver|rate=120
+seed jw_item _demo=1|tag=G-1001|name=Temple necklace|metal=Gold 22K|gross=32.4|stone=1.2|stone_value=4500 ; _demo=1|tag=G-1002|name=Plain bangle pair|metal=Gold 22K|gross=24 ; _demo=1|tag=S-2001|name=Silver anklets|metal=Silver|gross=85|making=25|wastage=5
+
+entity jw_karigar "Goldsmith" title=name
+  name text "Name" required
+  phone phone "Phone"
+  skill text "Skill"
+  gold_with decimal "Gold with them (g)" default=0 readonly
+  owed money "Wages owed" default=0 readonly
+
+entity jw_job "Job to goldsmith" "Jobs to goldsmiths" title=what date=due
+  what text "What to make" required
+  karigar ref(jw_karigar) "Goldsmith" required
+  given decimal "Gold given (g)" required
+  given_on date "Given on" default=today
+  due date "Due" required
+  returned decimal "Weight returned (g)" default=0
+  loss formula(if(returned > 0, round(given - returned, 3), 0)) "Loss (g)"
+  wage money "Wage" default=0
+  design image "Design"
+  status status(Given|In progress|Returned|Paid)
+
+entity jw_order "Custom order" title=what date=needed_by submit=authenticated owner cta="Order a custom design"
+  what text "What would you like?" required
+  metal select(Gold 24K|Gold 22K|Gold 18K|Silver|Platinum) "Metal" default="Gold 22K"
+  weight decimal "About how many grams"
+  design image "Picture of the design"
+  needed_by date "Needed by"
+  budget money "Budget"
+  advance money "Advance" default=0 private
+  status status(Asked|Quoted|Confirmed|Ready|Delivered)
+
+entity jw_buyback "Old gold purchase" title=customer date=bought_on
+  customer ref(party_customer) "Customer" required
+  metal select(Gold 24K|Gold 22K|Gold 18K|Silver) "Metal" required
+  weight decimal "Weight (g)" required
+  purity percent "Purity %" default=91.6
+  rate money "Rate per gram" required
+  amount formula(round(weight * purity / 100 * rate, 0)) "Amount" money
+  id_proof file "ID proof" private
+  bought_on date "Date" default=today
+
+entity jw_certificate "Stone certificate" title=number
+  number text "Certificate number" required unique
+  item ref(jw_item) "Item"
+  lab select(GIA|IGI|SGL|HRD|Other) "Lab" required
+  carat decimal "Carat"
+  colour text "Colour"
+  clarity text "Clarity"
+  file file "Certificate"
+
+rule "Gold given out" on jw_job when created() do add karigar.gold_with given
+rule "Gold back" on jw_job when becomes('status','Returned') do require returned > 0 "Enter the weight returned." ; add karigar.gold_with -given ; add karigar.owed wage
+rule "Wage paid" on jw_job when becomes('status','Paid') do add karigar.owed -wage ; post "Payment" dr "Wages" wage cr "Cash" wage
+rule "Old gold bought" on jw_buyback when created() do post "Purchase" dr "Purchases" amount cr "Cash" amount
+kpi "Gold with goldsmiths (g)" sum jw_karigar.gold_with
+report "Sales register" jw_sale columns number,sold_on,customer,value,gst,exchange,total,payment_status sum value,gst,exchange,total
+report "Stock by metal" jw_item by metal sum gross,net,price where status = 'Available'
+report "Stock list" jw_item columns tag,name,metal,gross,stone,net,price,huid sum gross,net,price where status = 'Available'
+report "Goldsmith work" jw_job by karigar sum given,returned,loss,wage
+report "Schemes" jw_scheme columns customer,monthly,months,paid,target,status sum paid,target
+report "Scheme collections" jw_scheme_payment by paid_on sum amount
+report "Old gold bought" jw_buyback columns bought_on,customer,metal,weight,purity,amount sum weight,amount
+report "Daily rates" jw_rate columns day,metal,rate
+
+# ---- working screens
+screen "Today" todo items="Repairs promised: jw_repair where promised <= today and status != 'Delivered'; Goldsmith work due: jw_job where status = 'In progress' and due <= today; Special orders to quote: jw_order where status = 'Asked'; Schemes matured: jw_scheme where status = 'Matured'; Bills unpaid: jw_sale where payment_status = 'Unpaid'" about="Promises due today"
+screen "Price calculator" tool name=gold about="Today's rate, wastage, making, GST and old gold"
+screen "Find an ornament" find of=jw_item facets=metal,status range=gross,price show=tag,metal,gross,net,huid,price about="By metal, weight and price"
+screen "Showcase" map of=jw_item group=metal show=tag,gross,price where="status != 'Sold'" about="What is on the tray, reserved or in repair"
+screen "Repairs" flow of=jw_repair states="Received>In progress>Ready>Delivered" show=customer,weight_in,charge,promised about="From received to delivered"
+screen "Goldsmiths" flow of=jw_job by=karigar states="Given>In progress>Returned>Paid" show=karigar,given,due,returned,loss about="Gold given out, returned and lost"
+screen "Goldsmith account" statement of=jw_karigar plus="jw_job.karigar.given.given_on" minus="jw_job.karigar.returned.given_on where status != 'Given'" up="Gold given (g)" down="Gold back (g)" about="Grams given and returned"
+screen "Special orders" pipeline of=jw_order sum=budget won=Delivered show=metal,weight,needed_by about="From question to delivery"
+screen "Savings scheme counter" register of=jw_scheme into=jw_scheme_payment link=scheme date=paid_on cells=amount where="status = 'Active'" show=monthly,paid,target about="Take this month's instalments"
+screen "Customer file" profile of=party_customer show=phone,city,birthday about="Purchases, schemes and repairs"
+screen "Rate history" pivot of=jw_rate rows=metal cols=day about="Rates entered each month"
+screen "Ornament tags" labels of=jw_item group=metal show=gross,net,huid code=tag where="status = 'Available'" about="Small tags with bar codes"
+action "Take back as old gold" on=jw_sale make=jw_buyback set="customer = customer; metal = 'Gold 22K'; weight = old_weight; rate = old_rate; bought_on = today()" when="old_weight > 0"
+
+# ---- roles, reminders and samples
+role "Jewellery sales" view,create,edit: jw_order, jw_buyback; view: jw_certificate
+role "Workshop manager" view,create,edit: jw_karigar, jw_job, jw_repair, jw_certificate; view: jw_item, jw_rate, jw_order
+role "Jewellery manager" view,create,edit: jw_rate, jw_item, jw_sale, jw_scheme, jw_scheme_payment, jw_repair, jw_karigar, jw_job, jw_order, jw_buyback, jw_certificate, party_customer; view: jw_sale_item
+seed jw_karigar _demo=1|name=Senthil|phone=9840015001|skill=Filigree
+seed jw_job _demo=1|what=Bridal bangles|karigar=Senthil|given=48|due=today+9|wage=6500
+seed jw_repair _demo=1|what=Broken chain hook|customer=Asha Raman|weight_in=8.2|charge=350|promised=today
+seed jw_scheme _demo=1|customer=Asha Raman|monthly=5000|months=11|started=today-60|paid=10000
+seed jw_order _demo=1|what=Lakshmi pendant|metal=Gold 22K|weight=12|needed_by=today+30|budget=140000

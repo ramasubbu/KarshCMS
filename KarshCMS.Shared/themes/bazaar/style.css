@@ -1,0 +1,5 @@
+:root{--line:#eadfd8;--soft:#6f5a50;--tint:#fcebe2}
+h1,h2,.brand b{font-family:Georgia,"Noto Serif","Noto Serif Tamil","Noto Serif Devanagari",serif;font-weight:700}
+.row-header{border:0;border-bottom:3px solid var(--accent)}.row-hero{color:var(--ink)}.region-hero h1{max-width:20ch}
+.tile{border:0;padding:0;background:none}.tile img,.noimg{border-radius:18px;aspect-ratio:1}.tile>b,.product b{font-size:1.05rem}.btn{border-radius:99px}.menu a{border-radius:99px}
+.row-footer{background:var(--ink);color:#f3e6df;border:0}

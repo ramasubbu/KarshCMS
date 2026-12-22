@@ -1,17 +1,30 @@
 <Project Sdk="Microsoft.NET.Sdk.Razor">
 
+  <!-- The whole CMS: engine, pages, modules and themes. The web project and the MAUI app are thin hosts around it. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Built for speed when published. While developing it stays easy to debug. -->
+    <Optimize Condition="'$(Configuration)' == 'Release'">true</Optimize>
+    <ErrorLog>$(MSBuildProjectDirectory)\obj\build.sarif,version=2.1</ErrorLog>
   </PropertyGroup>
 
   <ItemGroup>
-    <SupportedPlatform Include="browser" />
+    <PackageReference Include="AngleSharp" Version="1.11.3" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+    <PackageReference Include="MySqlConnector" Version="2.6.2" />
+    <PackageReference Include="Npgsql" Version="10.0.4" />
   </ItemGroup>
 
+  <!-- Built into the program, so the phone and desktop app carries them too. -->
   <ItemGroup>
-    <PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="10.0.0" />
+    <Content Remove="modules\**;themes\**;docs\**" />
+    <None Remove="modules\**;themes\**;docs\**" />
+    <EmbeddedResource Include="modules\**" LogicalName="cms/modules/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
+    <EmbeddedResource Include="themes\**" LogicalName="cms/themes/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
+    <EmbeddedResource Include="docs\**" LogicalName="cms/docs/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
   </ItemGroup>
 
 </Project>
