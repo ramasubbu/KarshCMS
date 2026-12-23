@@ -1,0 +1,115 @@
+@page "/categories"
+@using KarshRetailer.Shared.Models
+@using KarshRetailer.Shared.Services
+@inject ICategoryService CategoryService
+
+<PageTitle>Categories - Karsh Retailer</PageTitle>
+
+<div class="page-header">
+    <h1><span class="header-icon mdi mdi-tag-multiple"></span> Categories</h1>
+    <button class="btn btn-primary" @onclick="ShowAddModal">
+        <span class="mdi mdi-plus"></span> Add Category
+    </button>
+</div>
+
+<div class="page-content animate-fade-in">
+    <!-- Filters Bar -->
+    <div class="filters-bar">
+        <div class="search-wrapper">
+            <span class="search-icon mdi mdi-magnify"></span>
+            <input type="text" class="form-control" placeholder="Search categories..." @bind="searchTerm" @bind:event="oninput" />
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-body" style="padding:0;">
+            <div class="data-table-wrapper">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Description</th>
+                            <th>Created</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (!displayCategories.Any())
+                        {
+                            <tr><td colspan="4"><div class="empty-state"><div class="empty-state-icon mdi mdi-tag-off"></div><div class="empty-state-text">No categories found matching search.</div></div></td></tr>
+                        }
+                        @foreach (var cat in displayCategories)
+                        {
+                            <tr>
+                                <td style="color:var(--text-primary);font-weight:500;">@cat.Name</td>
+                                <td>@(cat.Description ?? "—")</td>
+                                <td>@cat.CreatedAt.ToString("dd MMM yyyy")</td>
+                                <td>
+                                    <div class="flex gap-2">
+                                        <button class="btn btn-ghost btn-sm" @onclick="() => ShowEditModal(cat)"><span class="mdi mdi-pencil"></span></button>
+                                        <button class="btn btn-ghost btn-sm" @onclick="() => Delete(cat.Id)"><span class="mdi mdi-delete text-danger"></span></button>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (showModal)
+{
+    <div class="modal-overlay" @onclick="() => showModal = false">
+        <div class="modal-container" @onclick:stopPropagation>
+            <div class="modal-header">
+                <h3>@(editCategory.Id == 0 ? "Add Category" : "Edit Category")</h3>
+                <button class="modal-close" @onclick="() => showModal = false"><span class="mdi mdi-close"></span></button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label">Category Name *</label>
+                    <input type="text" class="form-control" @bind="editCategory.Name" placeholder="Enter category name" />
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Description</label>
+                    <textarea class="form-control" @bind="editCategory.Description" placeholder="Optional description..."></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" @onclick="() => showModal = false">Cancel</button>
+                <button class="btn btn-primary" @onclick="Save"><span class="mdi mdi-check"></span> Save</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<Category> categories = new();
+    private Category editCategory = new();
+    private bool showModal;
+    private string searchTerm = "";
+
+    private IEnumerable<Category> displayCategories => string.IsNullOrWhiteSpace(searchTerm)
+        ? categories
+        : categories.Where(c => c.Name.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) || (c.Description?.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ?? false));
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    private async Task Load() => categories = (await CategoryService.GetAllAsync()).ToList();
+
+    private void ShowAddModal() { editCategory = new(); showModal = true; }
+    private void ShowEditModal(Category c) { editCategory = new() { Id = c.Id, Name = c.Name, Description = c.Description }; showModal = true; }
+
+    private async Task Save()
+    {
+        if (string.IsNullOrWhiteSpace(editCategory.Name)) return;
+        if (editCategory.Id == 0) await CategoryService.CreateAsync(editCategory);
+        else await CategoryService.UpdateAsync(editCategory);
+        showModal = false;
+        await Load();
+    }
+
+    private async Task Delete(int id) { await CategoryService.DeleteAsync(id); await Load(); }
+}

@@ -1,0 +1,362 @@
+@page "/testimonials"
+@layout SiteLayout
+@implements IDisposable
+@inject IParlourService ParlourService
+@inject ILogger<Testimonials> Logger
+
+<PageTitle>Guest stories | Lakshmi Parlour</PageTitle>
+<HeadContent>
+    <meta name="description" content="Read guest stories shared with permission and tell Lakshmi Parlour about your own experience." />
+</HeadContent>
+
+<main class="inner-page">
+    @if (_loadingData) { <LoadingNotice /> }
+    <SitePageBanner PageKey="testimonials" CssClass="testimonials-page-hero"
+                    DefaultEyebrow="Guest stories"
+                    DefaultTitle="Kind words,"
+                    DefaultAccent="when they’re yours."
+                    DefaultIntro="Every experience is personal. We share guest stories only with permission, and only after our team has reviewed them."
+                    CtaText="Share your experience" CtaHref="#share-story" Ornament="❋" ShowLoadingIndicator="false" />
+
+    <section class="section review-form-section" id="share-story">
+        <div class="review-form-intro">
+            <p class="eyebrow"><span class="eyebrow-line"></span> Your voice matters</p>
+            <h2>Tell us about<br /><em>your visit.</em></h2>
+            <p>We’ll keep your email private. If you give permission, your name, city, service and story may be published after review.</p>
+            <span class="review-privacy-mark" aria-hidden="true">✳</span>
+        </div>
+        <div class="review-form-card">
+            <h2>Share a guest story</h2>
+            @if (!string.IsNullOrWhiteSpace(_submitStatus))
+            {
+                <div class="@(_submitIsError ? "form-status form-status-error" : "form-status")" role="status">@_submitStatus</div>
+            }
+            <EditForm Model="_form" OnValidSubmit="SubmitAsync" FormName="testimonial">
+                <DataAnnotationsValidator />
+                <div class="form-grid">
+                    <label class="field">
+                        <span>Your name <b>*</b></span>
+                        <InputText @bind-Value="_form.CustomerName" autocomplete="name" placeholder="How should we credit your story?" />
+                        <ValidationMessage For="@(() => _form.CustomerName)" />
+                    </label>
+                    <label class="field">
+                        <span>Email address <b>*</b></span>
+                        <InputText @bind-Value="_form.Email" type="email" autocomplete="email" placeholder="you@example.com" />
+                        <ValidationMessage For="@(() => _form.Email)" />
+                    </label>
+                    <div class="otp-entry field-wide">
+                        <label class="field">
+                            <span>Email verification code <b>*</b></span>
+                            <InputText @bind-Value="_otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit code" />
+                        </label>
+                        <button class="button button-dark button-small" type="button" disabled="@_otpBusy" @onclick="RequestOtpAsync">
+                            @if (_otpBusy) { <span class="loading-spinner" aria-hidden="true"></span><span>Loading...</span> } else { @(_otpRequested ? "Send another code" : "Email me a code") }
+                        </button>
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(_otpStatus))
+                    {
+                        <p class="@(_otpStatusIsError ? "form-status form-status-error" : "form-status") field-wide" role="status">@_otpStatus</p>
+                    }
+                    <label class="field">
+                        <span>City <b>*</b></span>
+                        <InputText @bind-Value="_form.City" placeholder="Your city" />
+                        <ValidationMessage For="@(() => _form.City)" />
+                    </label>
+                    <label class="field">
+                        <span>Service <b>*</b></span>
+                        <InputSelect @bind-Value="_form.Service">
+                            <option value="">Choose a service</option>
+                            @foreach (var service in _services)
+                            {
+                                <option value="@service.Name">@service.Name</option>
+                            }
+                            <option>Something else</option>
+                        </InputSelect>
+                        <ValidationMessage For="@(() => _form.Service)" />
+                    </label>
+                    <label class="field">
+                        <span>Your rating <b>*</b></span>
+                        <InputSelect @bind-Value="_form.Rating">
+                            <option value="5">5 — Loved it</option>
+                            <option value="4">4 — Very good</option>
+                            <option value="3">3 — Good</option>
+                            <option value="2">2 — Could be better</option>
+                            <option value="1">1 — Needs attention</option>
+                        </InputSelect>
+                        <ValidationMessage For="@(() => _form.Rating)" />
+                    </label>
+                    <label class="field field-wide">
+                        <span>Your story <b>*</b></span>
+                        <InputTextArea @bind-Value="_form.Story" rows="5" placeholder="What would you like other guests to know?" />
+                        <ValidationMessage For="@(() => _form.Story)" />
+                    </label>
+                </div>
+                <label class="consent-row">
+                    <InputCheckbox @bind-Value="_form.PublicationConsent" />
+                    <span>I give permission for my name, city, service and story to be published if approved. <b>*</b></span>
+                </label>
+                <ValidationMessage For="@(() => _form.PublicationConsent)" />
+                <button class="button button-dark submit-button" type="submit" disabled="@_busy">
+                    @if (_busy) { <span class="loading-spinner" aria-hidden="true"></span><span>Loading...</span> } else { <span>Submit for review</span> }
+                    @if (!_busy) { <span aria-hidden="true">↗</span> }
+                </button>
+            </EditForm>
+        </div>
+    </section>
+
+    <section class="section testimonials-page-content">
+        <div class="section-heading">
+            <div><p class="eyebrow"><span class="eyebrow-line"></span> Real voices, shared by choice</p><h2>Stories from our guests</h2></div>
+            <p class="section-intro">A review is never published automatically. Your story will stay private until you choose to share it and we approve it.</p>
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(_loadStatus))
+        {
+            <p class="inline-notice" role="status">@_loadStatus</p>
+        }
+        else if (_testimonials.Count == 0)
+        {
+            <div class="gallery-empty testimonial-empty">
+                <span aria-hidden="true">✿</span>
+                <h2>Be the first to share a story.</h2>
+                <p>After your visit, tell us what felt special. We’ll ask before publishing anything here.</p>
+            </div>
+        }
+        else
+        {
+            <div class="testimonials-grid">
+                @foreach (var story in _testimonials)
+                {
+                    <article class="testimonial-card">
+                        @if (story.IsSample)
+                        {
+                            <span class="sample-story-badge">Illustrative sample · not a customer review</span>
+                        }
+                        <div class="review-stars" aria-label="@($"{story.Rating} out of 5 stars")">@(new string('★', story.Rating))</div>
+                        <blockquote>“@story.Story”</blockquote>
+                        <div class="testimonial-author">
+                            <span class="author-monogram" aria-hidden="true">@Initials(story.CustomerName)</span>
+                            <p><strong>@story.CustomerName</strong><br /><span>@story.City · @story.Service</span></p>
+                        </div>
+                    </article>
+                }
+            </div>
+        }
+        @if (_totalPages > 1)
+        {
+            <nav class="pagination-controls" aria-label="Guest story pages">
+                <button class="gallery-filter" type="button" disabled="@(_page <= 1 || _busy)" @onclick="PreviousPageAsync">Previous</button>
+                <span>Page @_page of @_totalPages</span>
+                <button class="gallery-filter" type="button" disabled="@(_page >= _totalPages || _busy)" @onclick="NextPageAsync">Next</button>
+            </nav>
+        }
+    </section>
+</main>
+
+@code {
+    private readonly CancellationTokenSource _lifetime = new();
+    private readonly TestimonialForm _form = new();
+    private IReadOnlyList<ParlourTestimonial> _testimonials = [];
+    private IReadOnlyList<BeautyService> _services = [];
+    private bool _busy;
+    private bool _loadingData = true;
+    private bool _otpBusy;
+    private bool _otpRequested;
+    private bool _submitIsError;
+    private bool _otpStatusIsError;
+    private int _page = 1;
+    private int _totalPages = 1;
+    private int _totalCount;
+    private const int PageSize = 10;
+    private string _otp = "";
+    private string? _verifiedEmail;
+    private string? _loadStatus;
+    private string? _submitStatus;
+    private string? _otpStatus;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadServicesAsync();
+        await LoadPageAsync();
+    }
+
+    private async Task LoadServicesAsync()
+    {
+        try
+        {
+            _services = await ParlourService.GetServicesAsync(_lifetime.Token);
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
+        {
+        }
+        catch (ParlourConfigurationException exception)
+        {
+            Logger.LogError(exception, "The service list could not be loaded for testimonial submission.");
+        }
+        catch (ParlourServiceException exception)
+        {
+            Logger.LogError(exception, "The service list could not be loaded for testimonial submission.");
+        }
+    }
+
+    private async Task LoadPageAsync()
+    {
+        _loadingData = true;
+        await InvokeAsync(StateHasChanged);
+        try
+        {
+            var result = await ParlourService.GetApprovedTestimonialsPageAsync(_page, PageSize, _lifetime.Token);
+            _testimonials = result.Items;
+            _totalCount = result.TotalCount;
+            _totalPages = Math.Max(1, (int)Math.Ceiling(_totalCount / (double)PageSize));
+            _loadStatus = null;
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
+        {
+        }
+        catch (ParlourConfigurationException exception)
+        {
+            Logger.LogError(exception, "Guest stories could not be loaded because the service is not configured.");
+            _loadStatus = "Guest stories are temporarily unavailable.";
+        }
+        catch (ParlourServiceException exception)
+        {
+            Logger.LogError(exception, "Guest stories could not be loaded from the parlour service.");
+            _loadStatus = "Guest stories are temporarily unavailable.";
+        }
+        finally { _loadingData = false; }
+    }
+
+    private async Task PreviousPageAsync()
+    {
+        if (_page <= 1)
+        {
+            return;
+        }
+
+        _page--;
+        await LoadPageAsync();
+    }
+
+    private async Task NextPageAsync()
+    {
+        if (_page >= _totalPages)
+        {
+            return;
+        }
+
+        _page++;
+        await LoadPageAsync();
+    }
+
+    private async Task RequestOtpAsync()
+    {
+        _otpBusy = true;
+        _otpStatus = null;
+        try
+        {
+            await ParlourService.RequestTestimonialOtpAsync(_form.Email, _lifetime.Token);
+            _verifiedEmail = _form.Email.Trim();
+            _otpRequested = true;
+            _otp = "";
+            _otpStatusIsError = false;
+            _otpStatus = "A verification code has been emailed to you. It expires in 10 minutes.";
+        }
+        catch (ArgumentException exception)
+        {
+            Logger.LogInformation(exception, "A testimonial OTP request had an invalid email address.");
+            ShowOtpError(exception.Message);
+        }
+        catch (ParlourRateLimitException exception)
+        {
+            Logger.LogInformation(exception, "A testimonial OTP request was rate limited.");
+            ShowOtpError(exception.Message);
+        }
+        catch (ParlourConfigurationException exception)
+        {
+            Logger.LogError(exception, "Email verification is not configured.");
+            ShowOtpError("Email verification is temporarily unavailable.");
+        }
+        catch (ParlourServiceException exception)
+        {
+            Logger.LogError(exception, "A testimonial verification email could not be sent.");
+            ShowOtpError("We couldn’t send the code. Please try again later.");
+        }
+        finally
+        {
+            _otpBusy = false;
+        }
+    }
+
+    private async Task SubmitAsync()
+    {
+        if (!_otpRequested || !string.Equals(_verifiedEmail, _form.Email.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            _submitIsError = true;
+            _submitStatus = "Verify the email address above before submitting your story.";
+            return;
+        }
+
+        if (_otp.Length != 6 || _otp.Any(character => !char.IsDigit(character)))
+        {
+            _submitIsError = true;
+            _submitStatus = "Enter the 6-digit code sent to your email.";
+            return;
+        }
+
+        _busy = true;
+        _submitStatus = null;
+        try
+        {
+            var result = await ParlourService.SubmitTestimonialAsync(_form, _otp, _lifetime.Token);
+            _submitIsError = !result.TeamNotified;
+            _submitStatus = result.TeamNotified
+                ? result.CustomerAcknowledged
+                    ? "Thank you for sharing your story. It’s been sent for review, and we’ve emailed you a copy."
+                    : "Thank you. Your story is saved and awaiting review, but we couldn’t send the email copy."
+                : "Your story is saved, but our team could not be notified by email.";
+            _otpRequested = false;
+            _otp = "";
+        }
+        catch (ParlourOtpVerificationException exception)
+        {
+            Logger.LogInformation(exception, "A testimonial submission failed email verification.");
+            _submitIsError = true;
+            _submitStatus = exception.Message;
+            _otpRequested = false;
+            _otp = "";
+        }
+        catch (ParlourConfigurationException exception)
+        {
+            Logger.LogError(exception, "A guest story could not be submitted because the service is not configured.");
+            _submitIsError = true;
+            _submitStatus = "Story submissions are temporarily unavailable. Please try again later.";
+        }
+
+        catch (ParlourServiceException exception)
+        {
+            Logger.LogError(exception, "A guest story could not be submitted.");
+            _submitIsError = true;
+            _submitStatus = "We couldn’t submit your story just now. Please try again later.";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void ShowOtpError(string message)
+    {
+        _otpStatusIsError = true;
+        _otpStatus = message;
+    }
+
+    private static string Initials(string name) =>
+        string.Join("", name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(part => char.ToUpperInvariant(part[0])));
+
+    public void Dispose()
+    {
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+    }
+}

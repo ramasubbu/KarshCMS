@@ -1,0 +1,47 @@
+@page "/logout"
+@layout KarshCrm.Shared.Layout.AuthLayout
+@inject CrmWorkspace Workspace
+@inject ICrmAccountFlow AccountFlow
+@inject NavigationManager Navigation
+<PageTitle>Sign out · Karsh CRM</PageTitle>
+<section class="login-screen">
+    <div class="login-card auth-logout-card">
+        <span class="brand-mark" aria-label="CRM">CRM</span>
+        <h1>Sign out of Karsh CRM?</h1>
+        <p class="auth-subtitle">Your changes are saved before you leave.</p>
+        @if (!string.IsNullOrWhiteSpace(Error)) { <div class="auth-alert" role="alert">@Error</div> }
+        @if (AccountFlow.IsNative)
+        {
+            <button class="btn btn-primary auth-submit" type="button" disabled="@Saving" @onclick="SignOutAsync">@if (Saving) { <span class="button-spinner" aria-hidden="true"></span><span>Loading...</span> } else { <span>Sign out</span> }</button>
+        }
+        else
+        {
+            <form method="post" action="account/logout" data-loading-form>
+                <AntiforgeryToken />
+                <button class="btn btn-primary auth-submit" type="submit">Sign out</button>
+            </form>
+        }
+    </div>
+</section>
+
+@code {
+    private bool Saving;
+    private string? Error;
+
+    private async Task SignOutAsync()
+    {
+        if (Saving) return;
+        Saving = true;
+        Error = null;
+        try
+        {
+            await Workspace.SignOutAsync();
+            Navigation.NavigateTo("login", replace: true);
+        }
+        catch (InvalidOperationException exception)
+        {
+            Error = exception.Message;
+        }
+        finally { Saving = false; }
+    }
+}

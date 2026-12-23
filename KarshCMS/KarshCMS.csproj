@@ -81,6 +81,7 @@
   <ItemGroup>
     <ProjectReference Include="..\KarshCMS.Shared\KarshCMS.Shared.csproj" />
   </ItemGroup>
+  <Import Project="..\KarshCMS.Shared\modules\apps\apps.props" />
 
   <!-- Microsoft's SQL Server driver runs on Windows, not on phones. -->
   <ItemGroup Condition="$(TargetFramework.Contains('-windows'))">

@@ -1,0 +1,73 @@
+@page "/reports/stock"
+@using KarshRetailer.Shared.Models
+@using KarshRetailer.Shared.Services
+@inject IProductService ProductService
+@inject IDashboardService DashboardService
+@inject JsInteropService JsInterop
+
+<PageTitle>Stock Report - Karsh Retailer</PageTitle>
+
+<div class="page-header">
+    <h1><span class="header-icon mdi mdi-chart-bar"></span> Stock Report</h1>
+    <button class="btn btn-secondary" @onclick="ExportPdf"><span class="mdi mdi-file-pdf-box"></span> Export PDF</button>
+</div>
+
+<div class="page-content animate-fade-in">
+    <div class="stat-cards">
+        <div class="stat-card"><div class="stat-card-icon blue"><span class="mdi mdi-package-variant-closed"></span></div><div class="stat-card-label">Total Products</div><div class="stat-card-value">@products.Count</div></div>
+        <div class="stat-card"><div class="stat-card-icon green"><span class="mdi mdi-check-circle"></span></div><div class="stat-card-label">In Stock</div><div class="stat-card-value text-success">@products.Count(p => p.CurrentStock > p.LowStockThreshold)</div></div>
+        <div class="stat-card"><div class="stat-card-icon amber"><span class="mdi mdi-alert"></span></div><div class="stat-card-label">Low Stock</div><div class="stat-card-value text-warning">@products.Count(p => p.CurrentStock > 0 && p.CurrentStock <= p.LowStockThreshold)</div></div>
+        <div class="stat-card"><div class="stat-card-icon red"><span class="mdi mdi-close-circle"></span></div><div class="stat-card-label">Out of Stock</div><div class="stat-card-value text-danger">@products.Count(p => p.CurrentStock == 0)</div></div>
+        <div class="stat-card"><div class="stat-card-icon cyan"><span class="mdi mdi-currency-inr"></span></div><div class="stat-card-label">Stock Value (Cost)</div><div class="stat-card-value">₹@products.Sum(p => p.CostPrice * p.CurrentStock).ToString("N0")</div></div>
+        <div class="stat-card"><div class="stat-card-icon purple"><span class="mdi mdi-currency-inr"></span></div><div class="stat-card-label">Stock Value (Sell)</div><div class="stat-card-value">₹@products.Sum(p => p.SellingPrice * p.CurrentStock).ToString("N0")</div></div>
+    </div>
+
+    <div class="card">
+        <div class="card-header"><h3>Complete Stock Overview</h3></div>
+        <div class="card-body" style="padding:0;">
+            <div class="data-table-wrapper">
+                <table class="data-table">
+                    <thead><tr><th>Product</th><th>Category</th><th>Stock</th><th>Threshold</th><th>Cost Value</th><th>Sell Value</th><th>Status</th></tr></thead>
+                    <tbody>
+                        @foreach (var p in products.OrderBy(x => x.CurrentStock))
+                        {
+                            <tr>
+                                <td style="color:var(--text-primary);font-weight:500;">@p.Name</td>
+                                <td>@(p.CategoryName ?? "—")</td>
+                                <td class="font-bold">@p.CurrentStock @p.Unit</td>
+                                <td>@p.LowStockThreshold</td>
+                                <td>₹@((p.CostPrice * p.CurrentStock).ToString("N2"))</td>
+                                <td>₹@((p.SellingPrice * p.CurrentStock).ToString("N2"))</td>
+                                <td>
+                                    @if (p.CurrentStock == 0) { <span class="badge badge-danger">Out of Stock</span> }
+                                    else if (p.CurrentStock <= p.LowStockThreshold) { <span class="badge badge-warning">Low Stock</span> }
+                                    else { <span class="badge badge-success">In Stock</span> }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private List<Product> products = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        products = (await ProductService.GetAllAsync(isActive: true)).ToList();
+    }
+
+    private async Task ExportPdf()
+    {
+        var headers = new[] { "Product", "Category", "Stock", "Threshold", "Cost Value", "Sell Value", "Status" };
+        var rows = products.OrderBy(p => p.CurrentStock).Select(p => new object[] {
+            p.Name, p.CategoryName ?? "—", $"{p.CurrentStock} {p.Unit}", p.LowStockThreshold.ToString(),
+            $"₹{(p.CostPrice * p.CurrentStock):N2}", $"₹{(p.SellingPrice * p.CurrentStock):N2}",
+            p.CurrentStock == 0 ? "Out" : p.CurrentStock <= p.LowStockThreshold ? "Low" : "OK"
+        }).ToArray();
+        await JsInterop.ExportTableToPdfAsync("Stock Report", headers, rows, "stock-report.pdf");
+    }
+}

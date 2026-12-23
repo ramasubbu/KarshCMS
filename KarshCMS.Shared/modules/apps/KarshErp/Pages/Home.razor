@@ -1,0 +1,112 @@
+@page "/"
+@implements IDisposable
+@using KarshErp.Shared.Services
+@inject ErpWorkspace Workspace
+@inject NavigationManager Navigation
+@inject ToastService Toasts
+
+<PageTitle>Dashboard · Karsh ERP</PageTitle>
+@if (!Workspace.IsAuthenticated)
+{
+    <div class="sync-banner"><span><b>Sign in to load workspace data from MySQL.</b></span><a href="login">Sign in ↗</a></div>
+}
+else if (!string.IsNullOrWhiteSpace(TaskActionError) || !string.IsNullOrWhiteSpace(Workspace.LastApiError))
+{
+    <div class="sync-banner sync-error"><span>@(TaskActionError ?? Workspace.LastApiError)</span><a href="login">Reconnect ↗</a></div>
+}
+
+<div class="welcome-row"><div><div class="eyebrow">@DateTime.Now.ToString("dddd, MMMM dd, yyyy").ToUpperInvariant() <span class="eyebrow-dot">•</span> @Workspace.Organization.ToUpperInvariant()</div><h1>@Greeting @GreetingName <span class="wave">✳</span></h1><p class="page-lede">Live operations, finance, inventory and project performance across your organization.</p></div><button class="btn btn-primary" @onclick="OpenQuickAdd" disabled="@(!Workspace.CanEdit)"><span>＋</span> Create new</button></div>
+
+<div class="metric-grid">
+    <MetricCard Label="Sales orders" Value="@SalesOrderValueLabel" Change="@OpenSalesOrderCount.ToString()" Detail="open sales orders" Icon="▧" Tone="violet" />
+    <MetricCard Label="Receivables" Value="@ReceivableValueLabel" Change="@OpenInvoiceCount.ToString()" Detail="open invoices" Icon="₹" Tone="blue" />
+    <MetricCard Label="Active stock items" Value="@ActiveStockCount.ToString()" Change="@StockValueLabel" Detail="stock value" Icon="▥" Tone="green" />
+    <MetricCard Label="Open operations" Value="@OpenOperationsCount.ToString()" Change="@TaskCountLabel" Detail="tasks and work orders" Icon="☑" Tone="orange" />
+</div>
+
+<div class="dashboard-grid">
+    <section class="panel revenue-panel">
+        <div class="panel-heading"><div><h2>Revenue position</h2><p>Open invoices and sales orders by current status</p></div><a class="text-link" href="invoices">Open receivables ↗</a></div>
+        <div class="dynamic-bar-chart">
+            @foreach (var status in new[] { "Draft", "Issued", "Part paid", "Overdue" })
+            {
+                var amount = OpenInvoices.Where(x => x["Status"].Equals(status, StringComparison.OrdinalIgnoreCase)).Sum(x => Workspace.ParseAmount(x["Amount"]));
+                <div class="dynamic-bar-row"><span class="dynamic-bar-label"><i class="stage-dot dot-@(Array.IndexOf(new[] { "Draft", "Issued", "Part paid", "Overdue" }, status) + 1)"></i>@status</span><span class="dynamic-bar-track"><i style="@BarStyle(amount, MaxReceivableStatus)" class="dynamic-bar-fill"></i></span><b>@FormatCurrency(amount)</b></div>
+            }
+        </div>
+    </section>
+    <section class="panel pipeline-panel">
+        <div class="panel-heading"><div><h2>Purchase position</h2><p>Open purchase commitments and payables</p></div><a class="text-link" href="purchase-orders">Purchase orders ↗</a></div>
+        <div class="forecast-total"><b>@FormatCurrency(OpenPurchaseValue)</b><span class="muted">from @OpenPurchaseCount open purchase orders</span></div>
+        <div class="forecast-breakdown"><div><span class="stage-dot dot-1"></span><span>Purchase orders</span><b>@OpenPurchaseCount</b></div><div><span class="stage-dot dot-2"></span><span>Supplier bills due</span><b>@OpenBillsCount</b></div><div><span class="stage-dot dot-3"></span><span>Stock valuation</span><b>@StockValueLabel</b></div></div>
+    </section>
+</div>
+
+<div class="dashboard-grid lower-grid">
+    <section class="panel activity-panel"><div class="panel-heading"><div><h2>Stock health</h2><p>Inventory status across active warehouses</p></div><a class="text-link" href="stock">View inventory ↗</a></div>
+        <div class="source-chart">@foreach (var status in new[] { "Available", "Reserved", "Out of stock" }) { var count = Workspace.Get("stock").Count(x => x["Status"].Equals(status, StringComparison.OrdinalIgnoreCase)); <div class="source-row"><div><span>@status</span><b>@count</b></div><div class="source-track"><i style="@BarStyle(count, MaxStockStatus)"></i></div></div> }</div>
+    </section>
+    <section class="panel activity-panel"><div class="panel-heading"><div><h2>Tasks due today</h2><p>Assigned follow-ups from your workspace</p></div><a class="text-link" href="tasks">All tasks ↗</a></div>
+        <div class="priority-list">@foreach (var task in DueTasks.Take(5)) { <div class="priority-row"><button class="check-circle" title="Mark complete" disabled="@(!Workspace.CanEdit)" @onclick="() => MarkTaskDone(task.Id)">✓</button><div class="priority-main"><b>@task["Name"]</b><span>@task["Project"] · @task["Assignee"]</span></div><span class="priority-tag @(task["Priority"].Equals("High", StringComparison.OrdinalIgnoreCase) ? "tag-high" : "tag-normal")">@task["Priority"]</span></div> } @if (!DueTasks.Any()) { <div class="empty-inline">No tasks are due today.</div> }</div>
+    </section>
+</div>
+
+<section class="panel activity-panel recent-activity-panel"><div class="panel-heading"><div><h2>Recent operational activity</h2><p>Latest projects, production orders and service work</p></div><a class="text-link" href="projects">Project workspace ↗</a></div><div class="feed-list">@foreach (var project in Workspace.Get("projects").OrderByDescending(x => x.UpdatedAtUtc).Take(5)) { <div class="feed-row"><div class="feed-icon feed-deal">◆</div><div><b>@project["Name"]</b><span>@project["Customer"] · @project["Manager"] · @project["Status"]</span></div><small>@project.UpdatedAtUtc.ToLocalTime().ToString("dd MMM, HH:mm")</small></div> } @if (!Workspace.Get("projects").Any()) { <div class="empty-inline">Projects and work orders you create will appear here.</div> }</div></section>
+
+@if (QuickAddOpen)
+{
+    <div class="modal-backdrop" @onclick="CloseQuickAdd"><div class="modal-card" @onclick:stopPropagation><div class="modal-heading"><div><span class="eyebrow">QUICK ACTION</span><h2>Create a new record</h2></div><button class="close-button" @onclick="CloseQuickAdd">×</button></div><p class="form-hint">Choose a workspace to create a database record.</p><div class="quick-grid">@foreach (var module in QuickModules) { <a class="quick-action" href="@($"{module.Key}")" @onclick="CloseQuickAdd"><span class="quick-icon">@module.Icon</span><b>@module.Label</b><span>Create a new record ↗</span></a> }</div></div></div>
+}
+
+@code {
+    private bool QuickAddOpen;
+    private string? TaskActionError;
+    private IEnumerable<ErpRecord> DueTasks => Workspace.Get("tasks").Where(IsDueToday).Where(t => !t["Status"].Equals("Completed", StringComparison.OrdinalIgnoreCase));
+    private int TasksDueToday => DueTasks.Count();
+    private string TaskCountLabel => Workspace.Count("tasks").ToString();
+    private IEnumerable<ErpRecord> OpenInvoices => Workspace.Get("invoices").Where(x => !new[] { "Paid", "Cancelled" }.Contains(x["Status"], StringComparer.OrdinalIgnoreCase));
+    private int OpenInvoiceCount => OpenInvoices.Count();
+    private decimal ReceivableValue => OpenInvoices.Sum(x => Workspace.ParseAmount(x["Amount"]));
+    private string ReceivableValueLabel => FormatCurrency(ReceivableValue);
+    private int ActiveStockCount => Workspace.Get("stock").Count(x => !new[] { "Out of stock", "Discontinued" }.Contains(x["Status"], StringComparer.OrdinalIgnoreCase));
+    private decimal StockValue => Workspace.Get("stock").Sum(x => Workspace.ParseAmount(x["Value"]));
+    private string StockValueLabel => FormatCurrency(StockValue);
+    private int OpenOperationsCount => Workspace.Get("tasks").Count(x => !x["Status"].Equals("Completed", StringComparison.OrdinalIgnoreCase)) +
+        Workspace.Get("manufacturing").Count(x => !new[] { "Completed", "Cancelled" }.Contains(x["Status"], StringComparer.OrdinalIgnoreCase));
+    private IEnumerable<ErpRecord> OpenSalesOrders => Workspace.Get("sales-orders").Where(x => !new[] { "Completed", "Cancelled" }.Contains(x["Status"], StringComparer.OrdinalIgnoreCase));
+    private int OpenSalesOrderCount => OpenSalesOrders.Count();
+    private decimal SalesOrderValue => OpenSalesOrders.Sum(x => Workspace.ParseAmount(x["Amount"]));
+    private string SalesOrderValueLabel => FormatCurrency(SalesOrderValue);
+    private IEnumerable<ErpRecord> OpenPurchaseOrders => Workspace.Get("purchase-orders").Where(x => !new[] { "Received", "Cancelled" }.Contains(x["Status"], StringComparer.OrdinalIgnoreCase));
+    private int OpenPurchaseCount => OpenPurchaseOrders.Count();
+    private decimal OpenPurchaseValue => OpenPurchaseOrders.Sum(x => Workspace.ParseAmount(x["Amount"]));
+    private int OpenBillsCount => Workspace.Get("bills").Count(x => !new[] { "Paid", "Cancelled" }.Contains(x["Status"], StringComparer.OrdinalIgnoreCase));
+    private decimal MaxReceivableStatus => new[] { "Draft", "Issued", "Part paid", "Overdue" }.Select(status => OpenInvoices.Where(x => x["Status"].Equals(status, StringComparison.OrdinalIgnoreCase)).Sum(x => Workspace.ParseAmount(x["Amount"]))).DefaultIfEmpty().Max();
+    private int MaxStockStatus => new[] { "Available", "Reserved", "Out of stock" }.Select(status => Workspace.Get("stock").Count(x => x["Status"].Equals(status, StringComparison.OrdinalIgnoreCase))).DefaultIfEmpty(1).Max();
+    private string Greeting => DateTime.Now.Hour < 12 ? "Good morning," : DateTime.Now.Hour < 17 ? "Good afternoon," : "Good evening,";
+    private string GreetingName => Workspace.CurrentUser.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "there";
+    private IEnumerable<ErpModule> QuickModules => Workspace.Modules.Where(m => new[] { "customers", "suppliers", "invoices", "bills", "items", "purchase-orders", "sales-orders", "tasks", "projects" }.Contains(m.Key));
+    protected override async Task OnInitializedAsync() { Workspace.Changed += Refresh; await Workspace.InitializeAsync(); }
+    private void Refresh() => InvokeAsync(StateHasChanged);
+    private void OpenQuickAdd() { if (Workspace.CanEdit) QuickAddOpen = true; else Navigation.NavigateTo("login"); }
+    private void CloseQuickAdd() => QuickAddOpen = false;
+    private async Task MarkTaskDone(long id)
+    {
+        TaskActionError = null;
+        try
+        {
+            await Workspace.SetAsync("tasks", id, "Status", "Completed");
+            Toasts.Success("Task marked as completed.");
+        }
+        catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException or System.Text.Json.JsonException or NotSupportedException)
+        {
+            TaskActionError = Workspace.LastApiError ?? "The task update could not be saved.";
+            Toasts.Error(TaskActionError);
+        }
+    }
+    private bool IsDueToday(ErpRecord task) => DateOnly.TryParse(task["Due"], out var date) ? date == DateOnly.FromDateTime(DateTime.Today) : task["Due"].Equals("Today", StringComparison.OrdinalIgnoreCase);
+    private string BarStyle(decimal value, decimal maximum) => $"width:{(maximum <= 0 ? 0 : Math.Clamp(value * 100m / maximum, 0, 100)):0.##}%";
+    private static string FormatCurrency(decimal value) => value >= 100000m ? $"₹{value / 100000m:0.0}L" : $"₹{value:N0}";
+    private static string ActivityGlyph(string type) => type.ToLowerInvariant() switch { "meeting" => "◷", "call" => "☎", "email" => "✉", _ => "•" };
+    public void Dispose() => Workspace.Changed -= Refresh;
+}

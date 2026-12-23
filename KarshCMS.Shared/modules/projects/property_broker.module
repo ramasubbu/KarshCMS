@@ -1,0 +1,99 @@
+# Made from the project PropertBroker. Its own sign-in tables are not here: every person is a KarshCMS user.
+name: Karsh Property Broker
+package: Karsh projects
+description: Property listings, documents, access requests and payments from the PropertBroker project.
+tagline: Listed, checked and shown to the right buyer.
+
+entity pbrok_properties "Property" "Properties" title=town+survey_number date=sold_at submit=authenticated cta="List your property" thanks="Thank you. We have received it." owner public path=broker-properties publicwhere="status = 'Available'"
+  registered_broker user "Registered broker"
+  district text "District"
+  district_tamil text "District tamil"
+  taluk text "Taluk"
+  taluk_tamil text "Taluk tamil"
+  town text "Town"
+  town_tamil text "Town tamil"
+  revenue_ward text "Revenue ward" private
+  revenue_ward_tamil text "Revenue ward tamil" private
+  revenue_block text "Revenue block" private
+  survey_number text "Survey number" private
+  sub_division text "Sub division" private
+  ulpin text "Ulpin" private
+  centroid_lat decimal "Centroid lat" private
+  centroid_lng decimal "Centroid lng" private
+  area_in_cents decimal "Area in cents"
+  actual_price_per_cent decimal "Actual price per cent" private
+  selling_price_per_cent decimal "Selling price per cent"
+  broker_commission_percent percent "Broker commission percent" private
+  status status(Waiting|Available|Sold|Reserved) "Status" private
+  sold_by_broker user "Sold by broker" private
+  sold_at datetime "Sold at" private
+  sold_comment long "Sold comment" private
+  selling_broker_name text "Selling broker name" private
+  geo_json_geometry text "Geo json geometry" private
+  total_selling_price formula(selling_price_per_cent * area_in_cents) "Total selling price" money
+  total_actual_price formula(actual_price_per_cent * area_in_cents) "Total actual price" money private
+  broker_commission_amount formula(round(total_selling_price * broker_commission_percent / 100, 2)) "Broker commission amount" money private
+
+entity pbrok_property_documents "Property document" "Property documents" title=file_name parent=pbrok_properties
+  document_type select(Patta|FMB|Vertex|GValue|EC|Boundary|Thematic|Crop|MPlan|NFacility|Other) "Document type"
+  file_name text "File name"
+  content_base64 image "Content base64"
+  uploaded_at datetime "Uploaded at"
+
+entity pbrok_property_access_requests "Property access request" "Property access requests" title=property+requested_at date=requested_at submit=authenticated cta="Ask to see the details" thanks="Thank you. We have received it." owner
+  property ref(pbrok_properties) "Property"
+  requested_by_broker user "Requested by broker"
+  status status(Pending|Approved|Rejected) "Status" private
+  response_message long "Response message" private
+  requested_at datetime "Requested at"
+  responded_at datetime "Responded at"
+
+entity pbrok_payments "Payment" "Payments" title=paying_user_name date=released_at group="Money"
+  property ref(pbrok_properties) "Property"
+  paying_user_name text "Paying user name"
+  paying_user_phone phone "Paying user phone"
+  paying_user_email email "Paying user email"
+  sold_by_broker user "Sold by broker"
+  registered_broker user "Registered broker"
+  total_amount money "Total amount"
+  admin_commission_amount money "Admin commission amount"
+  registered_broker_commission money "Registered broker commission"
+  selling_broker_commission money "Selling broker commission"
+  broker_release_amount money "Broker release amount"
+  upi_transaction_id text "UPI transaction"
+  status status(Pending|Completed|Failed|Released) "Status"
+  is_released_to_broker bool "Released to broker"
+  released_at datetime "Released at"
+
+# ---- rules
+
+# ---- figures and reports
+kpi "Properties: waiting" count pbrok_properties where status = 'Waiting'
+chart "Properties by status" pbrok_properties by status
+kpi "Property access requests: pending" count pbrok_property_access_requests where status = 'Pending'
+chart "Property access requests by status" pbrok_property_access_requests by status
+kpi "Payments this month" sum pbrok_payments.total_amount where released_at >= monthstart
+chart "Payments by status" pbrok_payments by status
+chart "Total amount by date: Payments" pbrok_payments by released_at sum total_amount
+report "Properties" pbrok_properties columns town,survey_number,registered_broker,district,district_tamil,taluk,taluk_tamil,total_selling_price,total_actual_price
+report "Properties by status" pbrok_properties by status
+report "Property access requests" pbrok_property_access_requests columns property,requested_at,requested_by_broker,status,responded_at
+report "Property access requests by status" pbrok_property_access_requests by status
+report "Property access requests by property" pbrok_property_access_requests by property
+report "Payments" pbrok_payments columns paying_user_name,property,paying_user_phone,sold_by_broker,registered_broker,selling_broker_commission,total_amount,admin_commission_amount,registered_broker_commission sum total_amount,admin_commission_amount,registered_broker_commission
+report "Payments by status" pbrok_payments by status sum total_amount
+report "Payments by property" pbrok_payments by property sum total_amount
+
+# ---- working screens
+screen "Today" todo items="Property access requests: pbrok_property_access_requests where status = 'Pending'; Payments: pbrok_payments where status = 'Pending'" about="Everything waiting for you"
+screen "Property board" flow of=pbrok_properties states="Waiting>Available>Sold>Reserved" show=registered_broker,sold_by_broker,sold_at,total_selling_price lines=pbrok_property_documents about="Move each property to its next step"
+screen "Property access request board" flow of=pbrok_property_access_requests states="Pending>Approved" skip="Rejected" show=property,requested_by_broker,requested_at,responded_at about="Move each property access request to its next step"
+screen "Payment board" flow of=pbrok_payments states="Pending>Completed>Released" skip="Failed" show=property,paying_user_phone,sold_by_broker,registered_broker about="Move each payment to its next step"
+screen "Properties month by month" pivot of=pbrok_properties rows=status cols=sold_at about="Totals for each month"
+screen "Property access requests month by month" pivot of=pbrok_property_access_requests rows=property cols=requested_at about="Totals for each month"
+screen "Payments month by month" pivot of=pbrok_payments rows=property cols=released_at sum=total_amount about="Totals for each month"
+
+# ---- people
+role "Karsh Property Broker manager" view,create,edit,delete: pbrok_properties, pbrok_property_documents, pbrok_property_access_requests, pbrok_payments
+role "Karsh Property Broker staff" view,create,edit: pbrok_properties, pbrok_property_documents, pbrok_property_access_requests, pbrok_payments
+ai "Summarise this property" on pbrok_properties "Summarise this record in five short points for the person handling it, then suggest the next step. Use only what the record says."

@@ -19,5 +19,7 @@
   <ItemGroup>
     <ProjectReference Include="..\KarshCMS.Shared\KarshCMS.Shared.csproj" />
   </ItemGroup>
+  <Import Project="..\KarshCMS.Shared\modules\apps\apps.props" />
 
+  <!-- build 1798022967 -->
 </Project>

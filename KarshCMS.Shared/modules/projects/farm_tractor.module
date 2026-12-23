@@ -1,0 +1,10 @@
+# Made from the project FarmTractor. Its own sign-in tables are not here: every person is a KarshCMS user.
+name: Farm Tractor
+package: Karsh projects
+description: Tractor hire, land parcels, crop advice, mandi prices, soil health, schemes, loans and farm expenses from the FarmTractor project.
+home: /apps/farm_tractor
+tagline: Hire a tractor, plan the season.
+
+# The application keeps its own tables, pages and reports: see modules/apps and docs/APPS.md.
+role "Farm Tractor manager" view: *
+role "Farm Tractor staff" view: *

@@ -1,0 +1,8 @@
+@page "/login"
+@inject KarshCMS.Core.Products.ProductAccount Account
+@* One KarshCMS account works in every product, so this opens the KarshCMS page. *@
+<p style="padding:3rem;text-align:center" role="status">Opening KarshCMS…</p>
+
+@code {
+    protected override void OnAfterRender(bool firstRender) { if (firstRender) Account.SignIn(); }
+}

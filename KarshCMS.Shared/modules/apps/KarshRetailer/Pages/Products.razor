@@ -1,0 +1,607 @@
+@page "/products"
+@using KarshRetailer.Shared.Models
+@using KarshRetailer.Shared.Services
+@inject IProductService ProductService
+@inject ICategoryService CategoryService
+@inject IInventoryService InventoryService
+@inject IOcrAiImportService OcrAiService
+@inject JsInteropService JsInterop
+
+<PageTitle>Products - Karsh Retailer</PageTitle>
+
+<div class="page-header">
+    <h1><span class="header-icon mdi mdi-package-variant-closed"></span> Products</h1>
+    <div class="flex gap-2">
+        <button class="btn btn-outline" @onclick="ShowOcrModal">
+            <span class="mdi mdi-text-box-search text-accent"></span> AI OCR Import
+        </button>
+        <button class="btn btn-primary" @onclick="ShowAddModal">
+            <span class="mdi mdi-plus"></span> Add Product
+        </button>
+    </div>
+</div>
+
+<div class="page-content animate-fade-in">
+    <!-- Filters -->
+    <div class="filters-bar">
+        <div class="search-wrapper">
+            <span class="search-icon mdi mdi-magnify"></span>
+            <input type="text" class="form-control" placeholder="Search products..." @bind="searchTerm" @bind:after="LoadProducts" />
+        </div>
+        <select class="form-control" @bind="selectedCategoryId" @bind:after="LoadProducts">
+            <option value="">All Categories</option>
+            @foreach (var cat in categories)
+            {
+                <option value="@cat.Id">@cat.Name</option>
+            }
+        </select>
+        <button class="btn btn-secondary btn-sm" @onclick="ExportToPdf">
+            <span class="mdi mdi-file-pdf-box"></span> Export PDF
+        </button>
+    </div>
+
+    <!-- Products Table -->
+    <div class="card" id="productsTable">
+        <div class="card-body" style="padding:0;">
+            <div class="data-table-wrapper">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th style="width:50px;">Image</th>
+                            <th>Product</th>
+                            <th>SKU</th>
+                            <th>Category</th>
+                            <th>Cost Price</th>
+                            <th>Selling Price</th>
+                            <th>Stock</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (!products.Any())
+                        {
+                            <tr><td colspan="9"><div class="empty-state"><div class="empty-state-icon mdi mdi-package-variant"></div><div class="empty-state-text">No products found. Add your first product or use AI OCR Import.</div></div></td></tr>
+                        }
+                        @foreach (var product in products)
+                        {
+                            <tr>
+                                <td>
+                                    @if (!string.IsNullOrEmpty(product.ImageBase64))
+                                    {
+                                        <img src="@product.ImageBase64" alt="Product" class="product-thumb" />
+                                    }
+                                    else
+                                    {
+                                        <div class="product-thumb-placeholder"><span class="mdi mdi-package-variant"></span></div>
+                                    }
+                                </td>
+                                <td style="color:var(--text-primary);font-weight:500;">
+                                    @product.Name
+                                    @if (!string.IsNullOrEmpty(product.PackageSize))
+                                    {
+                                        <span class="badge badge-outline" style="font-size:10px;margin-left:4px;color:var(--accent-primary);">@product.PackageSize</span>
+                                    }
+                                </td>
+                                <td><span class="font-mono">@(product.SKU ?? "—")</span></td>
+                                <td>@(product.CategoryName ?? "—")</td>
+                                <td>₹@product.CostPrice.ToString("N2")</td>
+                                <td style="color:var(--accent-success);font-weight:600;">₹@product.SellingPrice.ToString("N2")</td>
+                                <td>
+                                    <div class="stock-indicator">
+                                        <span class="stock-dot @GetStockClass(product)"></span>
+                                        @if (!string.IsNullOrEmpty(product.PackageSize))
+                                        {
+                                            <span>@product.PackageSize · @product.CurrentStock @product.Unit</span>
+                                        }
+                                        else
+                                        {
+                                            <span>@product.CurrentStock @product.Unit</span>
+                                        }
+                                    </div>
+                                </td>
+                                <td>
+                                    @if (product.IsActive)
+                                    {
+                                        <span class="badge badge-success">Active</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge badge-danger">Inactive</span>
+                                    }
+                                </td>
+                                <td>
+                                    <div class="flex gap-2">
+                                        <button class="btn btn-ghost btn-sm" title="Edit" @onclick="() => ShowEditModal(product)">
+                                            <span class="mdi mdi-pencil"></span>
+                                        </button>
+                                        <button class="btn btn-ghost btn-sm" title="Add Stock" @onclick="() => ShowStockModal(product)">
+                                            <span class="mdi mdi-plus-circle text-success"></span>
+                                        </button>
+                                        <button class="btn btn-ghost btn-sm" title="Delete" @onclick="() => DeleteProduct(product.Id)">
+                                            <span class="mdi mdi-delete text-danger"></span>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add/Edit Product Modal -->
+@if (showModal)
+{
+    <div class="modal-overlay" @onclick="CloseModal">
+        <div class="modal-container modal-lg" @onclick:stopPropagation>
+            <div class="modal-header">
+                <h3>@(editProduct.Id == 0 ? "Add New Product" : "Edit Product")</h3>
+                <button class="modal-close" @onclick="CloseModal"><span class="mdi mdi-close"></span></button>
+            </div>
+            <div class="modal-body">
+                <!-- Optional Product Image Field (Base64) -->
+                <div class="form-group mb-4">
+                    <label class="form-label">Product Image (Optional)</label>
+                    <div class="image-upload-box">
+                        @if (!string.IsNullOrEmpty(editProduct.ImageBase64))
+                        {
+                            <div class="image-preview-wrapper">
+                                <img src="@editProduct.ImageBase64" alt="Preview" class="image-preview" />
+                                <button type="button" class="btn btn-danger btn-sm btn-remove-img" @onclick="() => editProduct.ImageBase64 = null">
+                                    <span class="mdi mdi-delete"></span> Remove
+                                </button>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="upload-dropzone">
+                                <span class="mdi mdi-cloud-upload upload-icon"></span>
+                                <div>Upload product photo (PNG, JPG, WebP)</div>
+                                <InputFile OnChange="HandleImageUpload" class="file-input-hidden" accept="image/*" />
+                            </div>
+                        }
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Product Name *</label>
+                        <input type="text" class="form-control" @bind="editProduct.Name" placeholder="Enter product name" />
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">SKU</label>
+                        <input type="text" class="form-control" @bind="editProduct.SKU" placeholder="e.g., PRD-001" />
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Category</label>
+                        <select class="form-control" @bind="editProduct.CategoryId">
+                            <option value="">Select Category</option>
+                            @foreach (var cat in categories)
+                            {
+                                <option value="@cat.Id">@cat.Name</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Package Size / Volume</label>
+                        <input type="text" class="form-control" @bind="editProduct.PackageSize" placeholder="e.g., 2 Liters, 500 grams, 1 kg" />
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Stock Unit</label>
+                        <select class="form-control" @bind="editProduct.Unit">
+                            <option value="pcs">Pieces</option>
+                            <option value="bottle">Bottle</option>
+                            <option value="can">Can</option>
+                            <option value="box">Box</option>
+                            <option value="pack">Pack</option>
+                            <option value="kg">Kilograms</option>
+                            <option value="ltr">Liters</option>
+                            <option value="mtr">Meters</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Cost Price (₹) *</label>
+                        <input type="number" step="0.01" class="form-control" @bind="editProduct.CostPrice" />
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Selling Price (₹) *</label>
+                        <input type="number" step="0.01" class="form-control" @bind="editProduct.SellingPrice" />
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Tax %</label>
+                        <input type="number" step="0.01" class="form-control" @bind="editProduct.TaxPercent" />
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Low Stock Threshold</label>
+                        <input type="number" class="form-control" @bind="editProduct.LowStockThreshold" />
+                    </div>
+                </div>
+                @if (editProduct.Id == 0)
+                {
+                    <div class="form-group">
+                        <label class="form-label">Initial Stock</label>
+                        <input type="number" class="form-control" @bind="initialStock" />
+                    </div>
+                }
+                <div class="form-group">
+                    <label class="form-label">Description</label>
+                    <textarea class="form-control" @bind="editProduct.Description" placeholder="Product description..."></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" @onclick="CloseModal">Cancel</button>
+                <button class="btn btn-primary" @onclick="SaveProduct">
+                    <span class="mdi mdi-check"></span> @(editProduct.Id == 0 ? "Add Product" : "Save Changes")
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- AI OCR Smart Import Modal -->
+@if (showOcrModal)
+{
+    <div class="modal-overlay" @onclick="() => showOcrModal = false">
+        <div class="modal-container modal-xl" @onclick:stopPropagation>
+            <div class="modal-header">
+                <h3><span class="mdi mdi-text-box-search text-accent"></span> AI OCR Smart Import - Products & Categories</h3>
+                <button class="modal-close" @onclick="() => showOcrModal = false"><span class="mdi mdi-close"></span></button>
+            </div>
+            <div class="modal-body">
+                <div class="grid-2 mb-4">
+                    <!-- Step 1: Upload Image or PDF -->
+                    <div class="card">
+                        <div class="card-header"><h3>1. Upload Supplier PDF Invoice / Label Photo</h3></div>
+                        <div class="card-body">
+                            <div class="form-group">
+                                <label class="form-label">Select Invoice PDF or Photo (.pdf, .png, .jpg)</label>
+                                <InputFile OnChange="HandleOcrImageUpload" accept="image/*,.pdf,application/pdf" class="form-control" />
+                            </div>
+                            @if (!string.IsNullOrEmpty(ocrImageBase64))
+                            {
+                                <div class="mt-2 text-center">
+                                    @if (isPdfUpload)
+                                    {
+                                        <div class="pdf-upload-badge">
+                                            <span class="mdi mdi-file-pdf-box text-danger" style="font-size:48px;"></span>
+                                            <div><strong>PDF Document Loaded</strong> (@ocrFileName)</div>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <img src="@ocrImageBase64" alt="OCR Target" style="max-height:160px;border-radius:8px;border:1px solid var(--border-default);" />
+                                    }
+                                </div>
+                            }
+                            <button class="btn btn-primary w-full mt-3" @onclick="RunOcrRecognition" disabled="@(isProcessingOcr || string.IsNullOrEmpty(ocrImageBase64))">
+                                @if (isProcessingOcr)
+                                {
+                                    <span class="spinner-border spinner-border-sm"></span>
+                                    <span>Parsing PDF & AI OCR...</span>
+                                }
+                                else
+                                {
+                                    <span class="mdi mdi-scan-helper"></span>
+                                    <span>Run AI OCR / PDF Extraction</span>
+                                }
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Step 2: Raw Text / Fine Tune -->
+                    <div class="card">
+                        <div class="card-header"><h3>2. Extracted Raw OCR Text</h3></div>
+                        <div class="card-body">
+                            <textarea class="form-control" style="min-height:160px;font-family:monospace;font-size:12px;" @bind="rawOcrText" placeholder="Extracted invoice or label text will appear here..."></textarea>
+                            <button class="btn btn-outline w-full mt-3" @onclick="ParseOcrTextWithAi" disabled="@string.IsNullOrWhiteSpace(rawOcrText)">
+                                <span class="mdi mdi-brain text-accent"></span> Parse Items & Classify Categories
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Parsed Preview Table -->
+                <div class="flex justify-between items-center mb-2">
+                    <h4 style="color:var(--text-primary);margin:0;">
+                        <span class="mdi mdi-check-decagram text-success"></span> AI Parsed Products & Categories (@parsedProducts.Count(p => p.Selected) / @parsedProducts.Count selected)
+                    </h4>
+                    <button class="btn btn-outline btn-sm" @onclick="AddManualOcrRow">
+                        <span class="mdi mdi-plus"></span> Add Item Row
+                    </button>
+                </div>
+                @if (parsedProducts.Any())
+                {
+                    <div class="data-table-wrapper mb-4">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th style="width:40px;">Select</th>
+                                    <th>Product Name</th>
+                                    <th>Category (Auto-Detected)</th>
+                                    <th style="width:90px;">Cost (₹)</th>
+                                    <th style="width:90px;">Sell (₹)</th>
+                                    <th style="width:70px;">Qty</th>
+                                    <th style="width:70px;">Unit</th>
+                                    <th>SKU</th>
+                                    <th style="width:40px;"></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var p in parsedProducts)
+                                {
+                                    <tr>
+                                        <td>
+                                            <input type="checkbox" @bind="p.Selected" />
+                                        </td>
+                                        <td>
+                                            <input type="text" class="form-control" style="padding:4px 8px;" @bind="p.Name" placeholder="Product name" />
+                                        </td>
+                                        <td>
+                                            <input type="text" class="form-control" style="padding:4px 8px;color:var(--accent-primary);" @bind="p.CategoryName" placeholder="Category" />
+                                        </td>
+                                        <td>
+                                            <input type="number" step="0.01" class="form-control" style="padding:4px 8px;" @bind="p.CostPrice" />
+                                        </td>
+                                        <td>
+                                            <input type="number" step="0.01" class="form-control" style="padding:4px 8px;color:var(--accent-success);" @bind="p.SellingPrice" />
+                                        </td>
+                                        <td>
+                                            <input type="number" class="form-control" style="padding:4px 8px;" @bind="p.Quantity" />
+                                        </td>
+                                        <td>
+                                            <select class="form-control" style="padding:4px;" @bind="p.Unit">
+                                                <option value="pcs">pcs</option>
+                                                <option value="kg">kg</option>
+                                                <option value="ltr">ltr</option>
+                                                <option value="g">g</option>
+                                                <option value="ml">ml</option>
+                                                <option value="box">box</option>
+                                                <option value="pack">pack</option>
+                                            </select>
+                                        </td>
+                                        <td>
+                                            <input type="text" class="form-control" style="padding:4px 8px;font-family:monospace;" @bind="p.SKU" />
+                                        </td>
+                                        <td>
+                                            <button class="btn btn-ghost btn-sm" title="Remove row" @onclick="() => parsedProducts.Remove(p)">
+                                                <span class="mdi mdi-close text-danger"></span>
+                                            </button>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" @onclick="() => showOcrModal = false">Cancel</button>
+                @if (parsedProducts.Any(p => p.Selected))
+                {
+                    <button class="btn btn-success" @onclick="CommitOcrImport" disabled="@isImporting">
+                        @if (isImporting)
+                        {
+                            <span class="spinner-border spinner-border-sm"></span>
+                            <span>Importing Products...</span>
+                        }
+                        else
+                        {
+                            <span class="mdi mdi-download-network"></span>
+                            <span>Import @parsedProducts.Count(p => p.Selected) Products & Categories</span>
+                        }
+                    </button>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+<!-- Stock Modal -->
+@if (showStockModal)
+{
+    <div class="modal-overlay" @onclick="() => showStockModal = false">
+        <div class="modal-container" @onclick:stopPropagation>
+            <div class="modal-header">
+                <h3>Add Stock - @stockProduct?.Name</h3>
+                <button class="modal-close" @onclick="() => showStockModal = false"><span class="mdi mdi-close"></span></button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label">Current Stock: <strong>@stockProduct?.CurrentStock @stockProduct?.Unit</strong></label>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Quantity to Add *</label>
+                    <input type="number" class="form-control" @bind="stockQuantity" />
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Reference</label>
+                    <input type="text" class="form-control" @bind="stockReference" placeholder="e.g., Purchase invoice #" />
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Notes</label>
+                    <textarea class="form-control" @bind="stockNotes" placeholder="Optional notes..."></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" @onclick="() => showStockModal = false">Cancel</button>
+                <button class="btn btn-success" @onclick="AddStock">
+                    <span class="mdi mdi-plus-circle"></span> Add Stock
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<Product> products = new();
+    private List<Category> categories = new();
+    private Product editProduct = new();
+    private Product? stockProduct;
+    private bool showModal, showStockModal, showOcrModal;
+    private string searchTerm = "";
+    private string selectedCategoryId = "";
+    private int initialStock = 0;
+    private int stockQuantity = 0;
+    private string stockReference = "";
+    private string stockNotes = "";
+
+    // OCR AI Import State
+    private string? ocrImageBase64;
+    private string rawOcrText = "";
+    private List<ParsedProductDto> parsedProducts = new();
+    private bool isProcessingOcr;
+    private bool isImporting;
+    private bool isPdfUpload;
+    private string ocrFileName = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        categories = (await CategoryService.GetAllAsync()).ToList();
+        await LoadProducts();
+    }
+
+    private async Task LoadProducts()
+    {
+        int? catId = int.TryParse(selectedCategoryId, out int cid) ? cid : null;
+        products = (await ProductService.GetAllAsync(catId, null, string.IsNullOrWhiteSpace(searchTerm) ? null : searchTerm)).ToList();
+    }
+
+    private void ShowAddModal() { editProduct = new Product(); initialStock = 0; showModal = true; }
+    private void ShowEditModal(Product p) { editProduct = new Product { Id = p.Id, Name = p.Name, SKU = p.SKU, CategoryId = p.CategoryId, Description = p.Description, CostPrice = p.CostPrice, SellingPrice = p.SellingPrice, Unit = p.Unit, PackageSize = p.PackageSize, TaxPercent = p.TaxPercent, LowStockThreshold = p.LowStockThreshold, ImageBase64 = p.ImageBase64, IsActive = p.IsActive }; showModal = true; }
+    private void CloseModal() { showModal = false; }
+
+    private void ShowStockModal(Product p) { stockProduct = p; stockQuantity = 0; stockReference = ""; stockNotes = ""; showStockModal = true; }
+    private void ShowOcrModal() { ocrImageBase64 = null; rawOcrText = ""; parsedProducts.Clear(); isPdfUpload = false; ocrFileName = ""; showOcrModal = true; }
+
+    private async Task HandleImageUpload(InputFileChangeEventArgs e)
+    {
+        var file = e.File;
+        if (file == null) return;
+        using var stream = file.OpenReadStream(maxAllowedSize: 5 * 1024 * 1024);
+        using var ms = new MemoryStream();
+        await stream.CopyToAsync(ms);
+        var bytes = ms.ToArray();
+        editProduct.ImageBase64 = $"data:{file.ContentType};base64,{Convert.ToBase64String(bytes)}";
+    }
+
+    private async Task HandleOcrImageUpload(InputFileChangeEventArgs e)
+    {
+        var file = e.File;
+        if (file == null) return;
+        ocrFileName = file.Name;
+        isPdfUpload = file.Name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) || file.ContentType.Contains("pdf", StringComparison.OrdinalIgnoreCase);
+
+        using var stream = file.OpenReadStream(maxAllowedSize: 15 * 1024 * 1024);
+        using var ms = new MemoryStream();
+        await stream.CopyToAsync(ms);
+        var bytes = ms.ToArray();
+        var mimeType = isPdfUpload ? "application/pdf" : file.ContentType;
+        ocrImageBase64 = $"data:{mimeType};base64,{Convert.ToBase64String(bytes)}";
+    }
+
+    private async Task RunOcrRecognition()
+    {
+        if (string.IsNullOrEmpty(ocrImageBase64)) return;
+        isProcessingOcr = true;
+        StateHasChanged();
+
+        rawOcrText = await JsInterop.RecognizeTextAsync(ocrImageBase64);
+        isProcessingOcr = false;
+
+        await ParseOcrTextWithAi();
+    }
+
+    private async Task ParseOcrTextWithAi()
+    {
+        parsedProducts = await OcrAiService.ParseInvoiceOrLabelTextAsync(rawOcrText, ocrImageBase64);
+        if (!parsedProducts.Any())
+        {
+            AddManualOcrRow();
+        }
+        StateHasChanged();
+    }
+
+    private void AddManualOcrRow()
+    {
+        parsedProducts.Add(new ParsedProductDto
+        {
+            Name = "New Item",
+            CategoryName = "General",
+            CostPrice = 0,
+            SellingPrice = 0,
+            Quantity = 1,
+            Unit = "pcs",
+            Selected = true,
+            SKU = $"SKU-{Random.Shared.Next(10000, 99999)}"
+        });
+    }
+
+    private async Task CommitOcrImport()
+    {
+        if (!parsedProducts.Any(p => p.Selected)) return;
+        isImporting = true;
+        StateHasChanged();
+
+        int importedCount = await OcrAiService.ImportParsedProductsAsync(parsedProducts);
+        isImporting = false;
+        showOcrModal = false;
+
+        categories = (await CategoryService.GetAllAsync()).ToList();
+        await LoadProducts();
+    }
+
+    private async Task SaveProduct()
+    {
+        if (string.IsNullOrWhiteSpace(editProduct.Name)) return;
+        if (editProduct.Id == 0)
+        {
+            editProduct.CurrentStock = initialStock;
+            var id = await ProductService.CreateAsync(editProduct);
+            if (initialStock > 0)
+                await InventoryService.AddStockAsync(id, initialStock, "Initial Stock");
+        }
+        else
+        {
+            await ProductService.UpdateAsync(editProduct);
+        }
+        showModal = false;
+        await LoadProducts();
+    }
+
+    private async Task DeleteProduct(int id)
+    {
+        await ProductService.DeleteAsync(id);
+        await LoadProducts();
+    }
+
+    private async Task AddStock()
+    {
+        if (stockProduct == null || stockQuantity <= 0) return;
+        await InventoryService.AddStockAsync(stockProduct.Id, stockQuantity, stockReference, stockNotes);
+        showStockModal = false;
+        await LoadProducts();
+    }
+
+    private string GetStockClass(Product p) =>
+        p.CurrentStock == 0 ? "out-stock" : p.CurrentStock <= p.LowStockThreshold ? "low-stock" : "in-stock";
+
+    private async Task ExportToPdf()
+    {
+        var headers = new[] { "Product", "SKU", "Category", "Cost Price", "Selling Price", "Stock", "Status" };
+        var rows = products.Select(p => new object[] {
+            p.Name, p.SKU ?? "—", p.CategoryName ?? "—",
+            $"₹{p.CostPrice:N2}", $"₹{p.SellingPrice:N2}",
+            $"{p.CurrentStock} {p.Unit}", p.IsActive ? "Active" : "Inactive"
+        }).ToArray();
+        await JsInterop.ExportTableToPdfAsync("Products Report", headers, rows, "products-report.pdf");
+    }
+}

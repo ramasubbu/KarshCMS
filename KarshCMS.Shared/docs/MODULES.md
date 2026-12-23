@@ -122,3 +122,7 @@ Router.Get("hello/{name}", "access admin", async c => new Page("Hello", $"<p>{H(
 ```
 
 Call `Map()` from `Core/Host.cs`. It then works on the web and in the phone and desktop app.
+
+## Modules made from your own projects
+
+`modules/projects` holds one module for each project of the Karsh folder. Table names are the site's prefix, then a short name of at most five letters, then the table: `cms_kcrm_leads`. Turning a module on makes the tables that are missing and keeps those that exist. Turning it off hides its pages and keeps its tables. People are KarshCMS accounts: a project's own user, role and sign-in tables are not made, and columns that pointed to them are fields of type `user`.

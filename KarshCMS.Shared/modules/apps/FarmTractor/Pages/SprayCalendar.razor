@@ -1,0 +1,153 @@
+@page "/spray-calendar"
+@inject NavigationManager Nav
+@inject AppStateService AppState
+
+<div class="safe-area-container">
+    <div class="container py-2">
+        
+        <div class="d-flex align-items-center justify-content-between mb-4 pt-2">
+            <div>
+                <h3 class="fw-extrabold text-dark mb-1" style="color: #1e5e3a;">🗓️ @Lang["SprayCalendar"]</h3>
+                <p class="text-secondary mb-0 small">@Lang["SprayCalendarSub"]</p>
+            </div>
+            <span class="badge bg-warning-subtle text-warning-emphasis border px-3 py-2">
+                🌾 Wheat (Rabi)
+            </span>
+        </div>
+
+        <!-- Stage Timeline -->
+        <div class="card border-0 rounded-4 shadow-sm p-4 bg-white mb-4">
+            <h6 class="fw-bold text-dark mb-3">📊 @Lang["CropStageTimeline"]</h6>
+            <div class="d-flex gap-0 w-100">
+                @foreach (var stage in stages)
+                {
+                    <div class="flex-fill text-center" style="cursor: pointer;" @onclick="() => selectedStage = stage.Name">
+                        <div class="position-relative">
+                            <div class="rounded-circle mx-auto mb-2 d-flex align-items-center justify-content-center @(selectedStage == stage.Name ? "bg-success text-white" : "bg-light text-muted border")" 
+                                 style="width: 44px; height: 44px; transition: all 0.2s;">
+                                <span class="fs-5">@stage.Icon</span>
+                            </div>
+                            @if (stage.Name != "Maturity")
+                            {
+                                <div class="position-absolute top-50 start-100" style="width: 100%; height: 3px; transform: translateY(-50%); z-index: 0;">
+                                    <div class="bg-light rounded-pill h-100"></div>
+                                </div>
+                            }
+                        </div>
+                        <div class="small @(selectedStage == stage.Name ? "fw-bold text-success" : "text-muted")" style="font-size: 0.72rem;">@stage.Name</div>
+                        <div style="font-size: 0.6rem;" class="text-muted">@stage.Timing</div>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <!-- Stage Filter Pills -->
+        <div class="d-flex gap-2 flex-wrap mb-4">
+            <button class="@(selectedStage == "All" ? "unit-pill active" : "unit-pill")"
+                    style="padding: 6px 16px; font-size: 0.82rem;"
+                    @onclick='() => selectedStage = "All"'>
+                @Lang["All"]
+            </button>
+            @foreach (var stage in stages)
+            {
+                <button class="@(selectedStage == stage.Name ? "unit-pill active" : "unit-pill")"
+                        style="padding: 6px 16px; font-size: 0.82rem;"
+                        @onclick="() => selectedStage = stage.Name">
+                    @stage.Icon @stage.Name
+                </button>
+            }
+        </div>
+
+        <!-- Spray Schedule Cards -->
+        <div class="d-flex flex-column gap-3 mb-4">
+            @foreach (var spray in FilteredSchedule)
+            {
+                <div class="card border-0 rounded-4 shadow-sm overflow-hidden bg-white">
+                    <div class="card-body p-4">
+                        <div class="d-flex align-items-center justify-content-between mb-3">
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="badge bg-success-subtle text-success border fw-bold px-2 py-1">@spray.CropStage</span>
+                                <span class="fs-5">@spray.Icon</span>
+                            </div>
+                            <span class="badge bg-warning-subtle text-warning-emphasis border small">@spray.BestTimingWindow</span>
+                        </div>
+
+                        <h6 class="fw-bold text-dark mb-1">@spray.PestOrDisease</h6>
+                        
+                        <div class="row g-2 mb-3 mt-2">
+                            <div class="col-6">
+                                <div class="p-2 bg-primary-subtle rounded-3">
+                                    <div style="font-size: 0.65rem;" class="text-muted fw-bold">PESTICIDE</div>
+                                    <div class="small fw-bold text-dark">@spray.PesticideName</div>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="p-2 bg-success-subtle rounded-3">
+                                    <div style="font-size: 0.65rem;" class="text-muted fw-bold">@Lang["Dosage"]</div>
+                                    <div class="small fw-bold text-dark">@spray.DosagePerAcre</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="d-flex gap-2 mb-2">
+                            <div class="p-2 bg-light rounded-3 flex-fill">
+                                <div style="font-size: 0.65rem;" class="text-muted fw-bold">💧 @Lang["Water"]</div>
+                                <div class="small fw-bold">@spray.WaterPerAcre</div>
+                            </div>
+                        </div>
+
+                        <div class="p-2 bg-info-subtle text-info-emphasis rounded-3 small mb-2">
+                            <i class="bi bi-cloud-sun me-1"></i> <strong>@Lang["Weather"]:</strong> @spray.WeatherNote
+                        </div>
+
+                        <div class="p-2 bg-danger-subtle text-danger-emphasis rounded-3 small">
+                            <i class="bi bi-exclamation-triangle me-1"></i> <strong>@Lang["SafetyPrecautions"]:</strong> @spray.SafetyPrecaution
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+
+        <!-- Safety Guidelines -->
+        <div class="card border-0 rounded-4 shadow-sm p-4 mb-5" style="background: linear-gradient(135deg, #dc2626 0%, #f59e0b 100%);">
+            <div class="text-white">
+                <h6 class="fw-bold mb-3">⚠️ @Lang["SafetyPrecautions"]</h6>
+                <div class="d-flex flex-column gap-2">
+                    <div class="d-flex align-items-start gap-2">
+                        <span>🧤</span>
+                        <span class="small">@Lang["SafetyPpe"]</span>
+                    </div>
+                    <div class="d-flex align-items-start gap-2">
+                        <span>🚿</span>
+                        <span class="small">@Lang["SafetyWash"]</span>
+                    </div>
+                    <div class="d-flex align-items-start gap-2">
+                        <span>🌬️</span>
+                        <span class="small">@Lang["SafetyWind"]</span>
+                    </div>
+                    <div class="d-flex align-items-start gap-2">
+                        <span>🍽️</span>
+                        <span class="small">@Lang["SafetyChildren"]</span>
+                    </div>
+                    <div class="d-flex align-items-start gap-2">
+                        <span>🐝</span>
+                        <span class="small">@Lang["SafetyBees"]</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private string selectedStage = "All";
+
+    private List<SprayScheduleItem> FilteredSchedule => AppState.GetSprayByStage(selectedStage);
+
+    private (string Name, string Icon, string Timing)[] stages = {
+        ("Sowing", "🌱", "Oct-Nov"),
+        ("Vegetative", "🌿", "Nov-Jan"),
+        ("Flowering", "🌾", "Jan-Feb"),
+        ("Maturity", "🏭", "Mar-Apr")
+    };
+}

@@ -1,0 +1,81 @@
+@page "/reports/customers"
+@using KarshRetailer.Shared.Models
+@using KarshRetailer.Shared.Services
+@inject IDashboardService DashboardService
+@inject ICustomerService CustomerService
+@inject JsInteropService JsInterop
+
+<PageTitle>Customer Report - Karsh Retailer</PageTitle>
+
+<div class="page-header">
+    <h1><span class="header-icon mdi mdi-chart-arc"></span> Customer Report</h1>
+    <button class="btn btn-secondary" @onclick="ExportPdf"><span class="mdi mdi-file-pdf-box"></span> Export PDF</button>
+</div>
+
+<div class="page-content animate-fade-in">
+    <div class="stat-cards">
+        <div class="stat-card"><div class="stat-card-icon blue"><span class="mdi mdi-account-group"></span></div><div class="stat-card-label">Total Customers</div><div class="stat-card-value">@customers.Count()</div></div>
+        <div class="stat-card"><div class="stat-card-icon red"><span class="mdi mdi-account-alert"></span></div><div class="stat-card-label">With Pending</div><div class="stat-card-value text-danger">@customers.Count(c => c.OutstandingAmount > 0)</div></div>
+        <div class="stat-card"><div class="stat-card-icon amber"><span class="mdi mdi-cash-clock"></span></div><div class="stat-card-label">Total Pending</div><div class="stat-card-value text-warning">₹@customers.Where(c => c.OutstandingAmount > 0).Sum(c => c.OutstandingAmount).ToString("N0")</div></div>
+        <div class="stat-card"><div class="stat-card-icon green"><span class="mdi mdi-cash-check"></span></div><div class="stat-card-label">Total Collected</div><div class="stat-card-value text-success">₹@customers.Sum(c => c.TotalPaid).ToString("N0")</div></div>
+    </div>
+
+    <div class="charts-grid">
+        <div class="card">
+            <div class="card-header"><h3>Top Pending Amounts</h3></div>
+            <div class="card-body"><div class="chart-container"><canvas id="pendingChart"></canvas></div></div>
+        </div>
+        <div class="card">
+            <div class="card-header"><h3>Customer Breakdown</h3></div>
+            <div class="card-body">
+                <div class="data-table-wrapper">
+                    <table class="data-table">
+                        <thead><tr><th>Customer</th><th>Borrowed</th><th>Paid</th><th>Pending</th></tr></thead>
+                        <tbody>
+                            @foreach (var c in customers.Where(x => x.OutstandingAmount > 0).OrderByDescending(x => x.OutstandingAmount).Take(15))
+                            {
+                                <tr>
+                                    <td style="color:var(--text-primary);">@c.Name</td>
+                                    <td>₹@c.TotalBorrowed.ToString("N0")</td>
+                                    <td class="text-success">₹@c.TotalPaid.ToString("N0")</td>
+                                    <td class="text-danger font-bold">₹@c.OutstandingAmount.ToString("N0")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private List<Customer> customers = new();
+    private List<PendingCustomerData> pendingCustomers = new();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            customers = (await CustomerService.GetAllAsync()).ToList();
+            pendingCustomers = (await DashboardService.GetPendingCustomersAsync(10)).ToList();
+            StateHasChanged();
+            await Task.Delay(100);
+            try
+            {
+                var labels = pendingCustomers.Select(p => p.CustomerName).ToArray();
+                var data = new object[] { new { label = "Pending (₹)", data = pendingCustomers.Select(p => p.PendingAmount).ToArray() } };
+                await JsInterop.CreateBarChartAsync("pendingChart", labels, data);
+            }
+            catch { }
+        }
+    }
+
+    private async Task ExportPdf()
+    {
+        var headers = new[] { "Customer", "Phone", "Borrowed", "Paid", "Outstanding" };
+        var rows = customers.Where(c => c.OutstandingAmount > 0).OrderByDescending(c => c.OutstandingAmount)
+            .Select(c => new object[] { c.Name, c.Phone, $"₹{c.TotalBorrowed:N2}", $"₹{c.TotalPaid:N2}", $"₹{c.OutstandingAmount:N2}" }).ToArray();
+        await JsInterop.ExportTableToPdfAsync("Customer Pending Report", headers, rows, "customer-report.pdf");
+    }
+}

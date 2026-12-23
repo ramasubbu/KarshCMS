@@ -1,0 +1,674 @@
+@page "/billing"
+@using KarshRetailer.Shared.Models
+@using KarshRetailer.Shared.Services
+@inject IProductService ProductService
+@inject ICategoryService CategoryService
+@inject ICustomerService CustomerService
+@inject IBillingService BillingService
+@inject IBillTemplateService TemplateService
+@inject IAppSettingService SettingService
+@inject JsInteropService JsInterop
+
+<PageTitle>New Bill - Karsh Retailer</PageTitle>
+
+<div class="page-header">
+    <h1><span class="header-icon mdi mdi-receipt"></span> Fast POS Billing</h1>
+    <div class="flex gap-2">
+        <button class="btn btn-outline" @onclick="NewBill">
+            <span class="mdi mdi-refresh"></span> Reset Bill
+        </button>
+    </div>
+</div>
+
+<div class="page-content animate-fade-in billing-page">
+    <div class="billing-layout">
+        <!-- Left Column: Category Filter & Smart Product Grid -->
+        <div class="billing-items" style="display:flex;flex-direction:column;gap:16px;">
+            <!-- Barcode & Quick Search Header -->
+            <div class="card" style="padding:12px 16px;">
+                <div class="search-wrapper" style="max-width:100%;">
+                    <span class="search-icon mdi mdi-barcode-scan text-accent" style="font-size:20px;"></span>
+                    <input type="text" class="form-control" placeholder="Scan barcode / SKU or search products..."
+                           @bind="productSearch" @bind:event="oninput" @onkeyup="HandleSearchKeyUp" autofocus />
+                </div>
+            </div>
+
+            <!-- Category Pills Filter Bar -->
+            <div class="category-pills-bar">
+                <button class="category-pill @(selectedCatId == null ? "active" : "")" @onclick="() => SelectCategory(null)">
+                    <span class="mdi mdi-apps"></span> All (@allProducts.Count)
+                </button>
+                @foreach (var cat in categories)
+                {
+                    var count = allProducts.Count(p => p.CategoryId == cat.Id);
+                    <button class="category-pill @(selectedCatId == cat.Id ? "active" : "")" @onclick="() => SelectCategory(cat.Id)">
+                        <span>@cat.Name</span>
+                        <span class="pill-badge">@count</span>
+                    </button>
+                }
+            </div>
+
+            <!-- Fast Selection Product Cards Grid -->
+            <div class="pos-products-grid">
+                @if (!displayProducts.Any())
+                {
+                    <div class="empty-state" style="grid-column: 1 / -1; padding: 40px;">
+                        <div class="empty-state-icon mdi mdi-package-variant-remove"></div>
+                        <div class="empty-state-text">No products found matching your filter or search.</div>
+                    </div>
+                }
+                @foreach (var p in displayProducts)
+                {
+                    var itemInCart = billItems.FirstOrDefault(i => i.ProductId == p.Id);
+                    decimal currentQtyInCart = itemInCart?.Quantity ?? 0;
+                    bool isOut = p.CurrentStock <= 0;
+
+                    <div class="pos-product-card @(currentQtyInCart > 0 ? "in-cart" : "") @(isOut ? "out-of-stock" : "")">
+                        <div class="pos-card-header">
+                            @if (!string.IsNullOrEmpty(p.ImageBase64))
+                            {
+                                <img src="@p.ImageBase64" alt="@p.Name" class="pos-card-img" />
+                            }
+                            else
+                            {
+                                <div class="pos-card-icon"><span class="mdi mdi-package-variant"></span></div>
+                            }
+                            <div class="pos-card-info">
+                                <div class="pos-product-name" title="@p.Name">@p.Name</div>
+                                <div class="pos-product-meta">@(p.SKU ?? "No SKU") · Stock: <strong>@p.CurrentStock @p.Unit</strong></div>
+                            </div>
+                        </div>
+
+                        <div class="pos-card-footer">
+                            <div class="pos-product-price">₹@p.SellingPrice.ToString("N2")</div>
+
+                            @if (isOut)
+                            {
+                                <span class="badge badge-danger">Out of Stock</span>
+                            }
+                            else if (currentQtyInCart == 0)
+                            {
+                                <button class="btn btn-primary btn-sm pos-add-btn" @onclick="() => IncrementProduct(p)">
+                                    <span class="mdi mdi-plus"></span> Add
+                                </button>
+                            }
+                            else
+                            {
+                                <div class="pos-qty-stepper">
+                                    <button class="stepper-btn" @onclick="() => DecrementProduct(p)">-</button>
+                                    <span class="stepper-val">@currentQtyInCart</span>
+                                    <button class="stepper-btn" @onclick="() => IncrementProduct(p)">+</button>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <!-- Right Column: Cart & Bill Summary -->
+        <div class="billing-summary" style="display:flex;flex-direction:column;gap:16px;">
+            <!-- Current Cart Items -->
+            <div class="card flex-1">
+                <div class="card-header flex justify-between items-center">
+                    <h3><span class="mdi mdi-cart-outline"></span> Current Bill Items (@billItems.Sum(i => (int)i.Quantity))</h3>
+                    @if (billItems.Any())
+                    {
+                        <button class="btn btn-ghost btn-sm text-danger" @onclick="ClearItems">
+                            <span class="mdi mdi-delete-sweep"></span> Clear
+                        </button>
+                    }
+                </div>
+                <div class="card-body" style="padding:0;max-height:280px;overflow-y:auto;">
+                    @if (!billItems.Any())
+                    {
+                        <div class="empty-state" style="padding:30px 10px;">
+                            <div class="empty-state-icon mdi mdi-cart-off" style="font-size:36px;"></div>
+                            <div class="empty-state-text" style="font-size:13px;">Click products or scan barcode to add items</div>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="data-table-wrapper">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Item</th>
+                                        <th style="width:100px;">Qty</th>
+                                        <th style="text-align:right;">Price</th>
+                                        <th style="text-align:right;">Total</th>
+                                        <th style="width:30px;"></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var item in billItems)
+                                    {
+                                        <tr>
+                                            <td style="color:var(--text-primary);font-weight:500;">
+                                                @item.ProductName
+                                                <div style="font-size:10px;color:var(--text-muted);">₹@item.UnitPrice.ToString("N2") / @item.Unit</div>
+                                            </td>
+                                            <td>
+                                                <div class="pos-qty-stepper compact">
+                                                    <button class="stepper-btn" @onclick="() => DecrementCartItem(item)">-</button>
+                                                    <span class="stepper-val">@item.Quantity</span>
+                                                    <button class="stepper-btn" @onclick="() => IncrementCartItem(item)">+</button>
+                                                </div>
+                                            </td>
+                                            <td style="text-align:right;">₹@item.UnitPrice.ToString("N2")</td>
+                                            <td style="text-align:right;font-weight:600;color:var(--accent-success);">₹@item.TotalAmount.ToString("N2")</td>
+                                            <td>
+                                                <button class="btn btn-ghost btn-sm" style="padding:2px 4px;" @onclick="() => RemoveItem(item)">
+                                                    <span class="mdi mdi-close text-danger"></span>
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <!-- Customer & Checkout Card -->
+            <div class="card">
+                <div class="card-body">
+                    <!-- Customer Selector -->
+                    <div class="form-group mb-3">
+                        <label class="form-label"><span class="mdi mdi-account text-accent"></span> Customer Details</label>
+                        <select class="form-control" @bind="selectedCustomerId">
+                            <option value="0">Walk-in Customer (No credit)</option>
+                            @foreach (var c in customers)
+                            {
+                                <option value="@c.Id">@c.Name - @c.Phone</option>
+                            }
+                        </select>
+                        @if (selectedCustomerId > 0)
+                        {
+                            var cust = customers.FirstOrDefault(c => c.Id == selectedCustomerId);
+                            if (cust != null && cust.OutstandingAmount > 0)
+                            {
+                                <div class="mt-1" style="font-size:12px;color:var(--accent-danger);font-weight:500;">
+                                    <span class="mdi mdi-alert"></span> Existing Borrow Balance: ₹@cust.OutstandingAmount.ToString("N2")
+                                </div>
+                            }
+                        }
+                    </div>
+
+                    <!-- Totals Breakdown -->
+                    <div style="background:var(--bg-secondary);padding:12px;border-radius:var(--radius-md);" class="mb-3">
+                        <div class="flex justify-between mb-1" style="font-size:13px;">
+                            <span class="text-muted">Sub Total</span>
+                            <span>₹@subTotal.ToString("N2")</span>
+                        </div>
+                        <div class="flex justify-between mb-1" style="font-size:13px;">
+                            <span class="text-muted">GST / Tax</span>
+                            <span>₹@taxAmount.ToString("N2")</span>
+                        </div>
+                        <div class="flex justify-between mb-2 items-center" style="font-size:13px;">
+                            <span class="text-muted">Discount (₹)</span>
+                            <input type="number" step="0.01" class="form-control" style="width:80px;padding:2px 6px;text-align:right;"
+                                   @bind="discountAmount" @bind:after="RecalculateTotals" />
+                        </div>
+                        <div style="border-top:1px dashed var(--border-default);margin-top:6px;padding-top:6px;">
+                            <div class="flex justify-between" style="font-size:18px;font-weight:700;">
+                                <span>Total Payable</span>
+                                <span style="color:var(--accent-success);">₹@totalAmount.ToString("N2")</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Payment Mode & Partial Payment / Borrow Options -->
+                    <div class="grid-2 gap-2 mb-3">
+                        <div class="form-group mb-0">
+                            <label class="form-label">Payment Mode</label>
+                            <select class="form-control" @bind="paymentMethod">
+                                <option value="Cash">Cash</option>
+                                <option value="UPI">UPI / QR</option>
+                                <option value="Card">Card</option>
+                                <option value="Partial">Partial (Pay + Borrow Rest)</option>
+                                <option value="Borrow">Full Borrow (Credit)</option>
+                            </select>
+                        </div>
+                        @if (paymentMethod != "Borrow")
+                        {
+                            <div class="form-group mb-0">
+                                <label class="form-label">Amount Paid (₹)</label>
+                                <input type="number" step="0.01" class="form-control" @bind="paidAmount" />
+                            </div>
+                        }
+                    </div>
+
+                    @if ((paymentMethod == "Borrow" || paymentMethod == "Partial" || paidAmount < totalAmount) && selectedCustomerId == 0)
+                    {
+                        <div class="mb-3" style="font-size:12px;color:var(--accent-danger);background:rgba(239,68,68,0.1);padding:6px 10px;border-radius:4px;border:1px solid rgba(239,68,68,0.2);">
+                            <span class="mdi mdi-account-alert"></span> Select a Customer above to record the borrow debt balance.
+                        </div>
+                    }
+                    else if (selectedCustomerId > 0 && (paymentMethod == "Borrow" || paymentMethod == "Partial" || paidAmount < totalAmount))
+                    {
+                        var borrowBalance = paymentMethod == "Borrow" ? totalAmount : Math.Max(0, totalAmount - paidAmount);
+                        if (borrowBalance > 0)
+                        {
+                            <div class="mb-3" style="font-size:13px;background:rgba(239,68,68,0.1);color:var(--accent-danger);padding:8px 12px;border-radius:6px;border:1px solid rgba(239,68,68,0.2);">
+                                <span class="mdi mdi-account-cash"></span>
+                                <span>Remaining <strong>₹@borrowBalance.ToString("N2")</strong> will be added to Customer's Borrow Debt History.</span>
+                            </div>
+                        }
+                    }
+
+                    @if (paymentMethod != "Borrow" && paidAmount > totalAmount)
+                    {
+                        var changeDue = paidAmount - totalAmount;
+                        <div class="card mb-3" style="background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.25);padding:10px 12px;border-radius:6px;">
+                            <div class="flex justify-between text-success font-bold mb-2" style="font-size:14px;">
+                                <span><span class="mdi mdi-cash-refund"></span> Change Due:</span>
+                                <span>₹@changeDue.ToString("N2")</span>
+                            </div>
+                            <div class="form-check flex items-center gap-2">
+                                <input type="checkbox" id="noChangeCheck" class="form-check-input" @bind="keepChangeAsCredit" />
+                                <label for="noChangeCheck" class="form-check-label" style="font-size:12px;cursor:pointer;color:var(--text-primary);">
+                                    <strong>No change available</strong> (Keep ₹@changeDue.ToString("N2") as Customer Credit / Shop Owes Customer)
+                                </label>
+                            </div>
+                            @if (keepChangeAsCredit)
+                            {
+                                @if (selectedCustomerId == 0)
+                                {
+                                    <div class="text-danger mt-2" style="font-size:11px;">
+                                        <span class="mdi mdi-account-alert"></span> Select a Customer above so the ₹@changeDue.ToString("N2") credit balance is credited to their account.
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="text-success mt-2" style="font-size:11px;">
+                                        <span class="mdi mdi-check-circle"></span> ₹@changeDue.ToString("N2") will be added as Shop Credit on Customer's profile (Outstanding: -₹@changeDue.ToString("N2")).
+                                    </div>
+                                }
+                            }
+                        </div>
+                    }
+
+                    <!-- Action Buttons: Generate QR + Complete & Print Bill -->
+                    <div class="flex gap-2">
+                        <button class="btn btn-outline" @onclick="ShowUpiQrModal" disabled="@(!billItems.Any() || totalAmount <= 0)" style="padding:10px 14px;">
+                            <span class="mdi mdi-qrcode-scan text-accent" style="font-size:18px;"></span> UPI QR
+                        </button>
+                        <button class="btn btn-primary btn-lg flex-1" @onclick="CreateBill" disabled="@(!billItems.Any())" style="font-size:16px;padding:12px;">
+                            <span class="mdi mdi-printer-check"></span> Complete & Print Bill
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- UPI QR Code Modal Popup -->
+@if (showUpiQrModal)
+{
+    <div class="modal-overlay" @onclick="() => showUpiQrModal = false">
+        <div class="modal-container" style="max-width:440px;text-align:center;" @onclick:stopPropagation>
+            <div class="modal-header">
+                <h3><span class="mdi mdi-qrcode-scan text-accent"></span> Scan & Pay via UPI</h3>
+                <button class="modal-close" @onclick="() => showUpiQrModal = false"><span class="mdi mdi-close"></span></button>
+            </div>
+            <div class="modal-body" style="display:flex;flex-direction:column;align-items:center;gap:16px;padding:24px 16px;">
+                <div style="font-size:14px;color:var(--text-muted);">Scan with Google Pay, PhonePe, Paytm or BHIM</div>
+                
+                <div class="qr-code-box" style="padding:16px;background:#ffffff;border-radius:16px;box-shadow:0 8px 24px rgba(0,0,0,0.3);border:2px solid var(--accent-primary);">
+                    <img src="https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=@Uri.EscapeDataString(GetUpiUri())" alt="UPI QR Code" style="width:220px;height:220px;display:block;" />
+                </div>
+
+                <div>
+                    <div style="font-size:26px;font-weight:800;color:var(--accent-success);">₹@totalAmount.ToString("N2")</div>
+                    <div style="font-size:13px;color:var(--text-primary);font-weight:600;margin-top:4px;">UPI VPA: <span style="color:var(--accent-primary);">@upiId</span></div>
+                    <div style="font-size:11px;color:var(--text-muted);">@shopName</div>
+                </div>
+            </div>
+            <div class="modal-footer" style="justify-content:center;">
+                <button class="btn btn-secondary w-full" @onclick="() => showUpiQrModal = false">Done / Close</button>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- Increased Size Bill Complete & Print Modal (modal-xl) -->
+@if (showBillPreview && createdBill != null)
+{
+    <div class="modal-overlay">
+        <div class="modal-container modal-xl" style="max-width:960px;width:90vw;">
+            <div class="modal-header">
+                <h3><span class="mdi mdi-check-circle text-success"></span> Bill Created Successfully - @createdBill.BillNumber</h3>
+                <button class="modal-close" @onclick="CloseBillPreview"><span class="mdi mdi-close"></span></button>
+            </div>
+            <div class="modal-body" style="max-height:75vh;overflow-y:auto;">
+                <!-- Summary Header Stats -->
+                <div class="grid-4 mb-4">
+                    <div class="stat-card">
+                        <div class="stat-card-label">Bill Number</div>
+                        <div class="stat-card-value font-mono">@createdBill.BillNumber</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-card-label">Total Amount</div>
+                        <div class="stat-card-value text-success">₹@createdBill.TotalAmount.ToString("N2")</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-card-label">Amount Paid</div>
+                        <div class="stat-card-value text-primary">₹@createdBill.PaidAmount.ToString("N2")</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-card-label">Payment Status</div>
+                        <div class="stat-card-value"><span class="badge @GetStatusBadge(createdBill.PaymentStatus)">@createdBill.PaymentStatus</span></div>
+                    </div>
+                </div>
+
+                <!-- Customer Details & Borrow Breakdown -->
+                <div class="card mb-4" style="background:var(--bg-secondary);padding:16px;">
+                    <div class="grid-2">
+                        <div>
+                            <div style="font-size:12px;color:var(--text-muted);text-transform:uppercase;">Customer Information</div>
+                            <div style="font-size:15px;font-weight:600;color:var(--text-primary);margin-top:2px;">
+                                @(createdBill.CustomerName ?? "Walk-in Customer")
+                            </div>
+                            @if (!string.IsNullOrEmpty(createdBill.CustomerPhone))
+                            {
+                                <div style="font-size:12px;color:var(--text-muted);"><span class="mdi mdi-phone"></span> @createdBill.CustomerPhone</div>
+                            }
+                        </div>
+                        <div>
+                            <div style="font-size:12px;color:var(--text-muted);text-transform:uppercase;">Payment & Borrow History</div>
+                            <div style="font-size:13px;color:var(--text-primary);margin-top:2px;">
+                                Method: <strong>@createdBill.PaymentMethod</strong>
+                            </div>
+                            @if (createdBill.TotalAmount > createdBill.PaidAmount)
+                            {
+                                var debtAdded = createdBill.TotalAmount - createdBill.PaidAmount;
+                                <div style="font-size:13px;color:var(--accent-danger);font-weight:600;margin-top:2px;">
+                                    <span class="mdi mdi-account-cash"></span> Borrow Debt Added: ₹@debtAdded.ToString("N2")
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Bill Items Breakdown Table -->
+                <h4 class="mb-2" style="color:var(--text-primary);"><span class="mdi mdi-format-list-bulleted text-accent"></span> Purchased Line Items</h4>
+                <div class="data-table-wrapper mb-4">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Product Name</th>
+                                <th style="text-align:center;">Qty</th>
+                                <th style="text-align:right;">Unit Price (₹)</th>
+                                <th style="text-align:right;">Tax %</th>
+                                <th style="text-align:right;">Line Total (₹)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in createdBill.Items)
+                            {
+                                <tr>
+                                    <td style="color:var(--text-primary);font-weight:500;">@item.ProductName</td>
+                                    <td style="text-align:center;">@item.Quantity @item.Unit</td>
+                                    <td style="text-align:right;">₹@item.UnitPrice.ToString("N2")</td>
+                                    <td style="text-align:right;">@item.TaxPercent%</td>
+                                    <td style="text-align:right;font-weight:600;color:var(--accent-success);">₹@item.TotalAmount.ToString("N2")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" @onclick="CloseBillPreview">Close Window</button>
+                <button class="btn btn-outline" @onclick="PrintBill" style="padding:10px 20px;font-size:15px;">
+                    <span class="mdi mdi-printer"></span> Print Receipt (Thermal Printer)
+                </button>
+                <button class="btn btn-primary" @onclick="NewBill" style="padding:10px 20px;font-size:15px;">
+                    <span class="mdi mdi-plus-circle"></span> Next New Bill
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<Product> allProducts = new();
+    private List<Category> categories = new();
+    private List<Customer> customers = new();
+    private List<BillItem> billItems = new();
+
+    private string productSearch = "";
+    private int? selectedCatId = null;
+    private int selectedCustomerId;
+    private decimal subTotal, taxAmount, discountAmount, totalAmount, paidAmount;
+    private string paymentMethod = "Cash", billNotes = "";
+    private bool showBillPreview, showUpiQrModal, keepChangeAsCredit;
+    private Bill? createdBill;
+
+    // Configured UPI Settings
+    private string upiId = "karshretailer@upi";
+    private string shopName = "Karsh Retailer";
+
+    private IEnumerable<Product> displayProducts => allProducts.Where(p => p.IsActive &&
+        (selectedCatId == null || p.CategoryId == selectedCatId) &&
+        (string.IsNullOrWhiteSpace(productSearch) ||
+         p.Name.Contains(productSearch, StringComparison.OrdinalIgnoreCase) ||
+         (p.SKU?.Contains(productSearch, StringComparison.OrdinalIgnoreCase) ?? false)));
+
+    protected override async Task OnInitializedAsync()
+    {
+        categories = (await CategoryService.GetAllAsync()).ToList();
+        allProducts = (await ProductService.GetAllAsync(isActive: true)).ToList();
+        customers = (await CustomerService.GetAllAsync()).ToList();
+
+        var settings = await SettingService.GetAllAsync();
+        upiId = settings.GetValueOrDefault("UpiId", "karshretailer@upi");
+        shopName = settings.GetValueOrDefault("ShopName", "Karsh Retailer");
+    }
+
+    private void SelectCategory(int? catId)
+    {
+        selectedCatId = catId;
+    }
+
+    private void HandleSearchKeyUp(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" && !string.IsNullOrWhiteSpace(productSearch))
+        {
+            var match = displayProducts.FirstOrDefault();
+            if (match != null)
+            {
+                IncrementProduct(match);
+                productSearch = "";
+            }
+        }
+    }
+
+    private void IncrementProduct(Product p)
+    {
+        if (p.CurrentStock <= 0) return;
+        var item = billItems.FirstOrDefault(i => i.ProductId == p.Id);
+        if (item == null)
+        {
+            var taxAmt = p.SellingPrice * p.TaxPercent / 100;
+            billItems.Add(new BillItem
+            {
+                ProductId = p.Id,
+                ProductName = p.Name,
+                Quantity = 1,
+                UnitPrice = p.SellingPrice,
+                TaxPercent = p.TaxPercent,
+                TaxAmount = taxAmt,
+                TotalAmount = p.SellingPrice + taxAmt,
+                AvailableStock = p.CurrentStock,
+                Unit = p.Unit,
+                ProductSKU = p.SKU
+            });
+        }
+        else
+        {
+            if (item.Quantity < p.CurrentStock)
+            {
+                item.Quantity++;
+            }
+        }
+        RecalculateTotals();
+    }
+
+    private void DecrementProduct(Product p)
+    {
+        var item = billItems.FirstOrDefault(i => i.ProductId == p.Id);
+        if (item != null)
+        {
+            item.Quantity--;
+            if (item.Quantity <= 0)
+            {
+                billItems.Remove(item);
+            }
+            RecalculateTotals();
+        }
+    }
+
+    private void IncrementCartItem(BillItem item)
+    {
+        if (item.Quantity < item.AvailableStock)
+        {
+            item.Quantity++;
+            RecalculateTotals();
+        }
+    }
+
+    private void DecrementCartItem(BillItem item)
+    {
+        item.Quantity--;
+        if (item.Quantity <= 0)
+        {
+            billItems.Remove(item);
+        }
+        RecalculateTotals();
+    }
+
+    private void RemoveItem(BillItem item) { billItems.Remove(item); RecalculateTotals(); }
+    private void ClearItems() { billItems.Clear(); RecalculateTotals(); }
+
+    private void RecalculateTotals()
+    {
+        foreach (var item in billItems)
+        {
+            var baseAmount = item.UnitPrice * item.Quantity;
+            item.TaxAmount = baseAmount * item.TaxPercent / 100;
+            item.TotalAmount = baseAmount + item.TaxAmount;
+        }
+        subTotal = billItems.Sum(i => i.UnitPrice * i.Quantity);
+        taxAmount = billItems.Sum(i => i.TaxAmount);
+        totalAmount = subTotal + taxAmount - discountAmount;
+        if (totalAmount < 0) totalAmount = 0;
+        
+        if (paymentMethod != "Borrow" && paymentMethod != "Partial")
+        {
+            paidAmount = totalAmount;
+        }
+    }
+
+    private void ShowUpiQrModal()
+    {
+        showUpiQrModal = true;
+    }
+
+    private string GetUpiUri()
+    {
+        return $"upi://pay?pa={upiId}&pn={Uri.EscapeDataString(shopName)}&am={totalAmount:F2}&cu=INR";
+    }
+
+    private async Task CreateBill()
+    {
+        if (!billItems.Any()) return;
+        if ((paymentMethod == "Borrow" || paymentMethod == "Partial") && selectedCustomerId == 0) return;
+        if (keepChangeAsCredit && paidAmount > totalAmount && selectedCustomerId == 0) return;
+
+        decimal actualPaid = paymentMethod switch
+        {
+            "Borrow" => 0,
+            "Partial" => Math.Min(paidAmount, totalAmount),
+            _ => (keepChangeAsCredit && selectedCustomerId > 0 && paidAmount > totalAmount) ? paidAmount : Math.Min(paidAmount, totalAmount)
+        };
+
+        var bill = new Bill
+        {
+            CustomerId = selectedCustomerId > 0 ? selectedCustomerId : null,
+            BillDate = DateTime.Now,
+            SubTotal = subTotal,
+            TaxAmount = taxAmount,
+            DiscountAmount = discountAmount,
+            TotalAmount = totalAmount,
+            PaidAmount = actualPaid,
+            PaymentMethod = paymentMethod,
+            Notes = billNotes,
+            Items = billItems.ToList()
+        };
+
+        createdBill = await BillingService.CreateBillAsync(bill);
+        showBillPreview = true;
+    }
+
+    private async Task PrintBill()
+    {
+        if (createdBill == null) return;
+        var template = await TemplateService.GetDefaultAsync() ?? new BillTemplate();
+        var billData = new
+        {
+            billNumber = createdBill.BillNumber,
+            billDate = createdBill.BillDate,
+            customerName = createdBill.CustomerName ?? "Walk-in",
+            customerPhone = createdBill.CustomerPhone ?? "",
+            items = createdBill.Items.Select(i => new { productName = i.ProductName, quantity = i.Quantity, unitPrice = i.UnitPrice, totalAmount = i.TotalAmount }),
+            subTotal = createdBill.SubTotal,
+            taxAmount = createdBill.TaxAmount,
+            discountAmount = createdBill.DiscountAmount,
+            totalAmount = createdBill.TotalAmount,
+            paidAmount = createdBill.PaidAmount,
+            paymentMethod = createdBill.PaymentMethod
+        };
+        var templateData = new
+        {
+            headerText = template.HeaderText,
+            subHeaderText = template.SubHeaderText,
+            addressText = template.AddressText,
+            phoneText = template.PhoneText,
+            gstNumber = template.GSTNumber,
+            footerText = template.FooterText,
+            termsText = template.TermsText,
+            paperWidth = template.PaperWidth
+        };
+        await JsInterop.PrintBillAsync(billData, templateData);
+    }
+
+    private void CloseBillPreview() { showBillPreview = false; }
+
+    private void NewBill()
+    {
+        billItems.Clear();
+        productSearch = "";
+        selectedCatId = null;
+        selectedCustomerId = 0;
+        discountAmount = 0;
+        paymentMethod = "Cash";
+        billNotes = "";
+        keepChangeAsCredit = false;
+        createdBill = null;
+        showBillPreview = false;
+        showUpiQrModal = false;
+        RecalculateTotals();
+    }
+
+    private string GetStatusBadge(string status) => status switch
+    {
+        "PAID" => "badge-success",
+        "PARTIAL" => "badge-warning",
+        "BORROW" => "badge-danger",
+        _ => "badge-info"
+    };
+}

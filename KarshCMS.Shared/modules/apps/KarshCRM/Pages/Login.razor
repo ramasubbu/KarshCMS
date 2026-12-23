@@ -1,0 +1,10 @@
+@page "/login"
+@layout KarshCrm.Shared.Layout.AuthLayout
+@inject KarshCMS.Core.Products.IProductExit Exit
+@* One KarshCMS account works in every product, so this opens the KarshCMS page. *@
+<PageTitle>Karsh CRM</PageTitle>
+<div class="auth-route-loading" role="status"><span class="button-spinner" aria-hidden="true"></span><span>Opening KarshCMS…</span></div>
+
+@code {
+    protected override void OnAfterRender(bool firstRender) { if (firstRender) Exit.Go("user/login?back=/apps/karsh_crm"); }
+}

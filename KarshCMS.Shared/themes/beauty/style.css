@@ -23,4 +23,5 @@ h1,h2{font-weight:700;letter-spacing:0}
 .row-footer{background:#f7dfe0;color:#43112c;border:0}
 .row-footer a,.row-footer .menu a{color:#43112c}
 .row-footer .menu a[aria-current]{background:none;text-decoration:underline}
+.product>a{width:100%}
 .row-footer::before,body:not(.path-front) .row-header::after{content:"";display:block;height:14px;background:url(pattern.svg) 0 0/40px 14px repeat-x}

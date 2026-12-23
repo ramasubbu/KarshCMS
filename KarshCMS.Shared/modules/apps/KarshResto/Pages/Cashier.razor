@@ -1,0 +1,904 @@
+@page "/cashier"
+@implements IAsyncDisposable
+@inject KarshRestoDataService DataService
+@inject UserSession Session
+@inject NavigationManager Navigation
+@inject IJSRuntime Js
+@inject ToastService Toast
+@using System.Text.Json
+
+<PageTitle>Cashier</PageTitle>
+
+@if (_loading)
+{
+    <div class="loader-overlay"><div class="spinner"></div></div>
+}
+
+@if (Session.HasRole(RestoRoles.Cashier))
+{
+    <section class="page-heading">
+        <div>
+            <span class="eyebrow">Cashier</span>
+            <h4>Billing desk</h4>
+            <p>Verify payment, settle bills, and hand parcel orders to guests before marking them delivered.</p>
+        </div>
+        <button class="btn btn-outline" type="button" @onclick="LoadAsync">Refresh</button>
+    </section>
+
+    <section class="cashier-layout">
+        <div class="panel">
+            <h2>Cashier queue</h2>
+            <div class="list-table compact">
+                    <div class="list-row list-head"><span>Order</span><span>Table</span><span>Total</span><span>Type</span><span></span></div>
+                @foreach (var order in _orders)
+                {
+                    <div @key="order.Id" class="list-row">
+                        <span title="@($"{order.OrderNumber} ({order.ServerName})")">@order.OrderNumber (@order.ServerName)</span>
+                        <span>@(order.FulfillmentStatus == "Delivered" ? "Delivered" : order.TableName)</span>
+                        <span>INR @order.TotalAmount.ToString("0.00")</span>
+                            <span>@(order.TableName == "Parcel Counter" ? "Parcel" : (order.TableName == "Online Delivery" ? "Online Delivery" : "Dine-in"))</span>
+                        <button class="btn btn-small" type="button" @onclick="() => SelectOrder(order)">Open</button>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <div class="panel">
+            @if (_selectedOrder is null)
+            {
+                <div class="empty-state">Select a ready-to-bill order to generate payment.</div>
+            }
+            else
+            {
+                <div class="section-heading">
+                    <div>
+                        <span class="eyebrow">Bill details</span>
+                        <h2>@_selectedOrder.OrderNumber</h2>
+                    </div>
+                    <div class="button-row">
+                        <span class="status-badge">@_selectedOrder.Status</span>
+                        @if (IsParcelOrder)
+                        {
+                            <span class="status-badge">@_selectedOrder.FulfillmentStatus</span>
+                        }
+                        <button class="btn btn-outline" type="button" @onclick="PrintCashierBillAsync">Print bill</button>
+                    </div>
+                </div>
+
+                <section id="cashier-bill-section">
+                    @if (!IsBillSettled && !IsRazorpayPaidOrder)
+                    {
+                    <div class="bill-tools">
+                        <div class="form-grid">
+                            <label>
+                                Split Mode
+                                <select class="form-select" @bind="_splitMode" disabled="@IsRazorpayPaidOrder">
+                                    <option value="equal">Equal Split</option>
+                                    <option value="amount">Amount Split</option>
+                                </select>
+                            </label>
+
+                            @if (_splitMode == "equal")
+                            {
+                                <label>
+                                    Split bill count
+                                    <input class="form-control" type="number" min="2" max="10" @bind="_splitCount" disabled="@IsRazorpayPaidOrder" />
+                                </label>
+                            }
+                            else
+                            {
+                                <label>
+                                    Amount to split (INR)
+                                    <input class="form-control" type="number" step="0.01" min="0.01" max="@((double)_selectedOrder.TotalAmount)" @bind="_splitAmount" disabled="@IsRazorpayPaidOrder" />
+                                </label>
+                            }
+                        </div>
+                        <button class="btn btn-outline" type="button" disabled="@IsRazorpayPaidOrder" @onclick="SplitSelectedBillAsync">Split bill</button>
+
+                        <div class="merge-tools">
+                            <label>
+                                Merge with bills
+                                <select class="form-select" multiple disabled="@IsRazorpayPaidOrder" @onchange="OnMergeSelectionChange">
+                                    @foreach (var bill in _orders.Where(order => _selectedOrder is not null && order.Id != _selectedOrder.Id && order.TableId == _selectedOrder.TableId))
+                                    {
+                                        <option @key="bill.Id" value="@bill.Id">@bill.OrderNumber (INR @bill.TotalAmount.ToString("0.00"))</option>
+                                    }
+                                </select>
+                            </label>
+                            <button class="btn btn-outline" type="button" disabled="@IsRazorpayPaidOrder" @onclick="MergeIntoSelectedBillAsync">Merge bills</button>
+                        </div>
+                    </div>
+                    }
+
+                    @if (CanMarkParcelDelivered)
+                    {
+                        <div class="status-message success">
+                            @if (IsBillSettled)
+                            {
+                                <span>Payment is settled. Hand the parcel to @(!string.IsNullOrWhiteSpace(_selectedOrder.CustomerName) ? _selectedOrder.CustomerName : "the guest"), then confirm delivery.</span>
+                            }
+                            else
+                            {
+                                <span>Razorpay payment is verified. Hand the parcel to the guest to complete the order.</span>
+                            }
+                        </div>
+                        <button class="btn btn-primary w-100" type="button" disabled="@_busy" @onclick="MarkParcelDeliveredAsync">
+                            Mark parcel handed over - Delivered
+                        </button>
+                    }
+                    else if (_selectedOrder.Status == OrderStatuses.PaymentSubmitted)
+                    {
+                        <div class="status-message success">
+                            @if (_selectedOrder.PaymentMethod == "Razorpay")
+                            {
+                                <span>Razorpay payment is verified. Prepare the guest's order for the selected fulfilment type, then mark it completed.</span>
+                            }
+                            else
+                            {
+                                <span>Guest has submitted payment confirmation. Verify and mark as completed.</span>
+                            }
+                        </div>
+                        <button class="btn btn-primary w-100" type="button" @onclick="MarkGuestCompletedAsync">Mark order completed</button>
+                    }
+
+                    <div class="bill-lines">
+                        <div style="border-bottom: 1px dashed rgba(255, 255, 255, 0.1); padding-bottom: 8px; margin-bottom: 8px;">
+                            <span>Order Type:</span>
+                            <strong style="color: #f5cf66;">@(string.Equals(_selectedOrder.TableName, "Parcel Counter", StringComparison.OrdinalIgnoreCase) ? "Parcel" : (string.Equals(_selectedOrder.TableName, "Online Delivery", StringComparison.OrdinalIgnoreCase) ? "Online Delivery" : "Dine-in (Dining)"))</strong>
+                        </div>
+                        @if (!string.IsNullOrWhiteSpace(_selectedOrder.CustomerName)
+                            || !string.IsNullOrWhiteSpace(_selectedOrder.CustomerPhone)
+                            || !string.IsNullOrWhiteSpace(_selectedOrder.CustomerEmail))
+                        {
+                            <div><span>Guest</span><strong>@_selectedOrder.CustomerName</strong></div>
+                            <div><span>Phone</span><strong>@_selectedOrder.CustomerPhone</strong></div>
+                            <div><span>Email</span><strong>@_selectedOrder.CustomerEmail</strong></div>
+                        }
+                        @foreach (var item in _selectedOrder.Items)
+                        {
+                            <div @key="item.Id">
+                                <span>@item.Quantity x @item.ProductName</span>
+                                <strong>INR @item.LineTotal.ToString("0.00")</strong>
+                            </div>
+                            <div class="draft-row">
+                                <span class="muted">Parcel</span>
+                                <select class="form-select" @bind="item.ParcelOptionId" @bind:after="() => ChangeParcelOptionAsync(item)" disabled="@IsRazorpayPaidOrder">
+                                    <option value="">No parcel</option>
+                                    @foreach (var option in _parcelOptions.Where(o => o.IsActive))
+                                    {
+                                        <option @key="option.Id" value="@option.Id">@option.Name (INR @option.Amount.ToString("0.00"))</option>
+                                    }
+                                </select>
+                                <div class="qty-control">
+                                    <button type="button" disabled="@IsRazorpayPaidOrder" @onclick="() => ChangeParcelAsync(item, -1)">-</button>
+                                    <span>@item.ParcelQuantity</span>
+                                    <button type="button" disabled="@IsRazorpayPaidOrder" @onclick="() => ChangeParcelAsync(item, 1)">+</button>
+                                </div>
+                            </div>
+                        }
+                        <div><span>Subtotal</span><strong>INR @_selectedOrder.SubTotal.ToString("0.00")</strong></div>
+                        <div><span>Discount</span><strong>INR @_selectedOrder.DiscountAmount.ToString("0.00")</strong></div>
+                        <div><span>Parcel fee</span><strong>INR @_selectedOrder.ParcelAmount.ToString("0.00")</strong></div>
+                        <div><span>Tax</span><strong>INR @_selectedOrder.TaxAmount.ToString("0.00")</strong></div>
+                        <div><span>Service charge</span><strong>INR @_selectedOrder.ServiceChargeAmount.ToString("0.00")</strong></div>
+                        <div class="grand-total"><span>Total</span><strong>INR @_selectedOrder.TotalAmount.ToString("0.00")</strong></div>
+                    </div>
+                </section>
+
+                @if (!IsBillSettled && !IsRazorpayPaidOrder)
+                {
+                <div class="payment-panel">
+                    <label>
+                        Payment method
+                        <select class="form-select" @bind="_paymentMethod" @bind:after="OnPaymentMethodChangeAsync">
+                            <option value="@PaymentMethods.Upi">UPI</option>
+                            <option value="@PaymentMethods.Cash">Cash</option>
+                            <option value="@PaymentMethods.Card">Card</option>
+                        </select>
+                    </label>
+
+                    @if (_paymentMethod == PaymentMethods.Upi)
+                    {
+                        @if (_upiRequest is not null && !_upiPaymentPollingActive)
+                        {
+                            <div class="barcode-payment-card">
+                                <div class="barcode-payment-head">
+                                    <strong>UPI QR payment</strong>
+                                    <small>Show this code to customer</small>
+                                </div>
+                                <div class="qr-box">
+                                    @((MarkupString)_upiRequest.QrSvg)
+                                </div>
+                                <div class="barcode-payment-meta">
+                                    <div><span>Amount</span><strong>INR @_upiRequest.Amount.ToString("0.00")</strong></div>
+                                    <div><span>UPI ID</span><strong>@_upiRequest.UpiId</strong></div>
+                                </div>
+                                <span class="barcode-payment-hint">Ask customer to scan and complete payment in any UPI app.</span>
+                            </div>
+                            <button class="btn btn-primary w-100" type="button" disabled="@_busy" @onclick="GenerateQrAsync">Generate Payment QR</button>
+                        }
+                        else if (_upiPaymentPollingActive)
+                        {
+                            <div class="status-message info">
+                                <strong>Waiting for payment...</strong>
+                                <p>Customer is scanning the QR code to complete the payment.</p>
+                            </div>
+                            <div class="barcode-payment-card">
+                                <div class="barcode-payment-head">
+                                    <strong>UPI QR payment</strong>
+                                    <small>Live payment tracking enabled</small>
+                                </div>
+                                <div class="qr-box">
+                                    @if (_upiRequest is not null)
+                                    {
+                                        @((MarkupString)_upiRequest.QrSvg)
+                                    }
+                                </div>
+                                @if (_upiRequest is not null)
+                                {
+                                    <div class="barcode-payment-meta">
+                                        <div><span>Amount</span><strong>INR @_upiRequest.Amount.ToString("0.00")</strong></div>
+                                        <div><span>UPI ID</span><strong>@_upiRequest.UpiId</strong></div>
+                                    </div>
+                                }
+                            </div>
+                        }
+                        else
+                        {
+                            <button class="btn btn-primary w-100" type="button" disabled="@_busy" @onclick="GenerateQrAsync">Generate Payment QR</button>
+                        }
+                    }
+
+                    @if (_paymentMethod == PaymentMethods.Cash)
+                    {
+                        <label>Cash received<input class="form-control" type="number" step="0.01" @bind="_cashReceived" /></label>
+                        <div class="return-box">
+                            <span>Amount to return</span>
+                            <strong>INR @CashReturnAmount().ToString("0.00")</strong>
+                        </div>
+                    }
+
+                    <button class="btn btn-primary w-100" type="button" disabled="@_busy" @onclick="SettleBillAsync">Mark bill settled</button>
+                </div>
+                }
+
+                @if (!IsBillSettled && !CanMarkParcelDelivered)
+                {
+                    <div class="cancel-panel">
+                        <h3>Cancellation request</h3>
+                        <label>Reason<textarea class="form-control" rows="2" @bind="_cancelReason"></textarea></label>
+                        <button class="btn btn-danger" type="button" @onclick="RequestCancelAsync">Send to manager</button>
+                    </div>
+                }
+            }
+        </div>
+    </section>
+}
+
+@code {
+    private List<RestaurantOrder> _orders = [];
+    private RestaurantOrder? _selectedOrder;
+    private bool IsParcelOrder => _selectedOrder is not null
+        && string.Equals(_selectedOrder.TableName, "Parcel Counter", StringComparison.OrdinalIgnoreCase);
+    private bool IsBillSettled => _selectedOrder is { Status: OrderStatuses.BillSettled };
+    private bool IsRazorpayPaidOrder => _selectedOrder is { PaymentMethod: "Razorpay" } order
+        && order.PaidAmount >= order.TotalAmount
+        && (order.Status == OrderStatuses.PaymentSubmitted
+            || order.Status == OrderStatuses.ReadyToBill
+            || order.Status == OrderStatuses.BillSettled);
+    private bool CanMarkParcelDelivered => _selectedOrder is not null
+        && IsParcelOrder
+        && _selectedOrder.FulfillmentStatus != "Delivered"
+        && (IsBillSettled || (IsRazorpayPaidOrder
+            && _selectedOrder.Status == OrderStatuses.ReadyToBill));
+    private List<ParcelOption> _parcelOptions = [];
+    private UpiPaymentRequest? _upiRequest;
+    private string _paymentMethod = PaymentMethods.Upi;
+    private decimal _cashReceived;
+    private string _cancelReason = "";
+    private string _message = "";
+    private string _messageClass = "status-message";
+    private OrderNotificationTicker? _ticker;
+    private int _lastReadyToBillCount;
+    private bool _loading;
+    private bool _busy;
+    private bool _upiPaymentPollingActive;
+    private PaymentPollingService? _upiPaymentPollingService;
+    private int _splitCount = 2;
+    private string _splitMode = "equal";
+    private decimal _splitAmount = 0m;
+    private readonly HashSet<int> _mergeSelectionIds = [];
+    private readonly Dictionary<int, string> _lastKnownOrderStatuses = [];
+    private PrintTemplate _printTemplate = new();
+    private AppConfig _config = new();
+    private bool _initializedForSession;
+
+    protected override void OnInitialized()
+    {
+        Session.Changed += OnSessionChanged;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await InitializeForSessionAsync();
+    }
+
+    private void OnSessionChanged()
+    {
+        if (Session.IsRestorationComplete && !_initializedForSession)
+        {
+            _ = InvokeAsync(InitializeForSessionAsync);
+        }
+    }
+
+    private async Task InitializeForSessionAsync()
+    {
+        if (!Session.IsRestorationComplete || _initializedForSession)
+        {
+            return;
+        }
+
+        _initializedForSession = true;
+        if (!Session.HasRole(RestoRoles.Cashier))
+        {
+            Navigation.NavigateTo(Session.IsAuthenticated ? "dashboard" : "login");
+            return;
+        }
+
+        _loading = true;
+        try
+        {
+            await LoadAsync();
+        }
+        finally
+        {
+            _loading = false;
+        }
+
+        _lastReadyToBillCount = _orders.Count;
+        _ticker = new OrderNotificationTicker(TimeSpan.FromSeconds(5));
+        _ticker.Start(PollAsync);
+    }
+
+    private void OnMergeSelectionChange(ChangeEventArgs args)
+    {
+        _mergeSelectionIds.Clear();
+        if (args.Value is null)
+        {
+            return;
+        }
+
+        if (args.Value is System.Collections.IEnumerable enumerable && args.Value is not string)
+        {
+            foreach (var item in enumerable)
+            {
+                if (item is not null)
+                {
+                    var valStr = item.ToString();
+                    if (int.TryParse(valStr, out var parsedId))
+                    {
+                        _mergeSelectionIds.Add(parsedId);
+                    }
+                }
+            }
+        }
+        else
+        {
+            var valStr = args.Value.ToString();
+            if (!string.IsNullOrEmpty(valStr))
+            {
+                var values = valStr.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                foreach (var value in values)
+                {
+                    if (int.TryParse(value, out var parsedId))
+                    {
+                        _mergeSelectionIds.Add(parsedId);
+                    }
+                }
+            }
+        }
+    }
+
+    private async Task SplitSelectedBillAsync()
+    {
+        if (_selectedOrder is null)
+        {
+            return;
+        }
+
+        try
+        {
+            _busy = true;
+            if (_splitMode == "equal")
+            {
+                await DataService.SplitBillAsync(_selectedOrder.Id, Math.Max(2, _splitCount), Session.CurrentUser!.Id);
+                ShowSuccess("Bill split completed.");
+            }
+            else
+            {
+                if (_splitAmount <= 0)
+                {
+                    ShowError("Please specify a valid split amount greater than zero.");
+                    return;
+                }
+                if (_splitAmount >= _selectedOrder.TotalAmount)
+                {
+                    ShowError($"Split amount must be less than the total bill amount (INR {_selectedOrder.TotalAmount:0.00}).");
+                    return;
+                }
+                await DataService.SplitBillByAmountAsync(_selectedOrder.Id, _splitAmount, Session.CurrentUser!.Id);
+                ShowSuccess($"Bill split off INR {_splitAmount:0.00} completed.");
+            }
+            _selectedOrder = null;
+            _mergeSelectionIds.Clear();
+            _splitAmount = 0m;
+            await LoadAsync();
+        }
+        catch (Exception exception)
+        {
+            ShowError(exception.Message);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task MergeIntoSelectedBillAsync()
+    {
+        if (_selectedOrder is null)
+        {
+            return;
+        }
+
+        if (_mergeSelectionIds.Count == 0)
+        {
+            ShowError("Select at least one bill to merge.");
+            return;
+        }
+
+        try
+        {
+            _busy = true;
+            await DataService.MergeBillsAsync(_selectedOrder.Id, _mergeSelectionIds.ToList(), Session.CurrentUser!.Id);
+            _mergeSelectionIds.Clear();
+            await LoadAsync();
+            _selectedOrder = await DataService.GetOrderAsync(_selectedOrder.Id);
+            ShowSuccess("Selected bills merged.");
+        }
+        catch (Exception exception)
+        {
+            ShowError(exception.Message);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task PollAsync()
+    {
+        try
+        {
+            await DataService.CleanupStaleGuestOrdersAsync();
+            var refreshed = await DataService.GetOrdersAsync(
+                [OrderStatuses.ReadyToBill, OrderStatuses.PaymentSubmitted],
+                includeParcelHandoverQueue: true);
+
+            foreach (var order in refreshed)
+            {
+                if (_lastKnownOrderStatuses.TryGetValue(order.Id, out var oldStatus))
+                {
+                    if (!string.Equals(order.Status, oldStatus, StringComparison.OrdinalIgnoreCase))
+                    {
+                        _lastKnownOrderStatuses[order.Id] = order.Status;
+                        ShowInfo($"Order #{order.OrderNumber} status updated: {oldStatus} → {order.Status}");
+                    }
+                }
+                else
+                {
+                    _lastKnownOrderStatuses[order.Id] = order.Status;
+                }
+            }
+
+            _orders = refreshed;
+            if (_selectedOrder is not null)
+            {
+                _selectedOrder = refreshed.FirstOrDefault(order => order.Id == _selectedOrder.Id);
+            }
+
+            if (refreshed.Count > _lastReadyToBillCount)
+            {
+                ShowSuccess($"{refreshed.Count} bill(s) ready for settlement.");
+                await Js.InvokeVoidAsync("restoApp.playNotificationSound");
+            }
+
+            _lastReadyToBillCount = refreshed.Count;
+            await InvokeAsync(StateHasChanged);
+        }
+        catch
+        {
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Session.Changed -= OnSessionChanged;
+        if (_ticker is not null)
+        {
+            await _ticker.DisposeAsync();
+        }
+
+        if (_upiPaymentPollingService is not null)
+        {
+            await _upiPaymentPollingService.DisposeAsync();
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _message = "";
+            _loading = true;
+            await DataService.CleanupStaleGuestOrdersAsync();
+            _orders = await DataService.GetOrdersAsync(
+                [OrderStatuses.ReadyToBill, OrderStatuses.PaymentSubmitted],
+                includeParcelHandoverQueue: true);
+            _parcelOptions = await DataService.GetParcelOptionsAsync(activeOnly: true);
+            _printTemplate = await DataService.GetPrintTemplateAsync();
+            _config = await DataService.GetAppConfigAsync();
+
+            foreach (var order in _orders)
+            {
+                _lastKnownOrderStatuses[order.Id] = order.Status;
+            }
+
+            if (_selectedOrder is not null)
+            {
+                _selectedOrder = _orders.FirstOrDefault(order => order.Id == _selectedOrder.Id);
+            }
+        }
+        catch (Exception exception)
+        {
+            ShowError(exception.Message);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void SelectOrder(RestaurantOrder order)
+    {
+        _selectedOrder = order;
+        _upiRequest = null;
+        _cashReceived = order.TotalAmount;
+        _cancelReason = "";
+        _paymentMethod = PaymentMethods.Upi;
+        _upiPaymentPollingActive = false;
+    }
+
+    private async Task OnPaymentMethodChangeAsync()
+    {
+        _upiRequest = null;
+        
+        // Stop polling if switching away from UPI
+        if (_upiPaymentPollingService is not null)
+        {
+            await _upiPaymentPollingService.DisposeAsync();
+            _upiPaymentPollingService = null;
+        }
+        _upiPaymentPollingActive = false;
+    }
+
+    private async Task GenerateQrAsync()
+    {
+        if (_selectedOrder is null)
+        {
+            return;
+        }
+
+        try
+        {
+            _busy = true;
+            _upiRequest = await DataService.BuildUpiPaymentAsync(_selectedOrder.Id);
+            ShowSuccess("UPI QR code generated. Waiting for customer to scan and pay...");
+
+            // Start payment polling for UPI
+            await StartUpiPaymentPollingAsync();
+        }
+        catch (Exception exception)
+        {
+            ShowError(exception.Message);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task StartUpiPaymentPollingAsync()
+    {
+        if (_selectedOrder is null || _upiPaymentPollingService is not null)
+        {
+            return;
+        }
+
+        _upiPaymentPollingService = new PaymentPollingService();
+        _upiPaymentPollingActive = true;
+
+        _upiPaymentPollingService.StartPolling(
+            checkPaymentCallback: async () =>
+            {
+                if (_selectedOrder is null)
+                    return false;
+                return await DataService.CheckPaymentReceivedAsync(_selectedOrder.Id);
+            },
+            onPaymentConfirmedCallback: async () =>
+            {
+                try
+                {
+                    _upiPaymentPollingActive = false;
+                    // Auto-settle the bill when payment is detected
+                    if (_selectedOrder is not null)
+                    {
+                        var isParcelOrder = IsParcelOrder;
+                        await DataService.SettleBillAsync(_selectedOrder.Id, Session.CurrentUser!.Id, PaymentMethods.Upi, _selectedOrder.TotalAmount);
+                        if (!isParcelOrder)
+                        {
+                            _selectedOrder = null;
+                        }
+
+                        _upiRequest = null;
+                        await LoadAsync();
+                        ShowSuccess(isParcelOrder
+                            ? "Payment received. Hand the parcel to the guest and mark it delivered."
+                            : "Payment received! Bill settled automatically.");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    ShowError(ex.Message);
+                }
+                finally
+                {
+                    await InvokeAsync(StateHasChanged);
+                }
+            },
+            pollIntervalSeconds: 2);
+    }
+
+    private async Task SettleBillAsync()
+    {
+        if (_selectedOrder is null)
+        {
+            return;
+        }
+
+        if (_paymentMethod == PaymentMethods.Cash && _cashReceived < _selectedOrder.TotalAmount)
+        {
+            ShowError("Cash received is less than the bill amount.");
+            return;
+        }
+
+        try
+        {
+            _busy = true;
+            await DataService.SettleBillAsync(_selectedOrder.Id, Session.CurrentUser!.Id, _paymentMethod, _cashReceived);
+            _upiRequest = null;
+            await LoadAsync();
+            ShowSuccess(IsParcelOrder
+                ? "Bill settled. Hand the parcel to the guest and mark it delivered."
+                : "Bill settled.");
+        }
+        catch (Exception exception)
+        {
+            ShowError(exception.Message);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task MarkGuestCompletedAsync()
+    {
+        if (_selectedOrder is null)
+        {
+            return;
+        }
+
+        try
+        {
+            _loading = true;
+            var paymentMethod = string.IsNullOrWhiteSpace(_selectedOrder.PaymentMethod)
+                ? PaymentMethods.Upi
+                : _selectedOrder.PaymentMethod;
+            await DataService.SettleBillAsync(_selectedOrder.Id, Session.CurrentUser!.Id, paymentMethod, _selectedOrder.TotalAmount);
+            await LoadAsync();
+            _selectedOrder = null;
+            ShowSuccess("Guest order marked as completed.");
+        }
+        catch (Exception exception)
+        {
+            ShowError(exception.Message);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task MarkParcelDeliveredAsync()
+    {
+        if (_selectedOrder is null || !CanMarkParcelDelivered)
+        {
+            return;
+        }
+
+        try
+        {
+            _busy = true;
+            await DataService.MarkParcelDeliveredAsync(_selectedOrder.Id, Session.CurrentUser!.Id);
+            _selectedOrder = null;
+            await LoadAsync();
+            ShowSuccess("Parcel handed over. Order status updated to Delivered.");
+        }
+        catch (Exception exception)
+        {
+            ShowError(exception.Message);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task RequestCancelAsync()
+    {
+        if (_selectedOrder is null)
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_cancelReason))
+        {
+            ShowError("Cancellation reason is required.");
+            return;
+        }
+
+        try
+        {
+            await DataService.RequestCancellationAsync(_selectedOrder.Id, Session.CurrentUser!.Id, _cancelReason);
+            _selectedOrder = null;
+            _upiRequest = null;
+            await LoadAsync();
+            ShowSuccess("Cancellation request sent to manager.");
+        }
+        catch (Exception exception)
+        {
+            ShowError(exception.Message);
+        }
+    }
+
+    private decimal CashReturnAmount()
+    {
+        return _selectedOrder is null ? 0 : Math.Max(0, _cashReceived - _selectedOrder.TotalAmount);
+    }
+
+    private void ShowSuccess(string message)
+    {
+        _messageClass = "status-message success";
+        _message = message;
+        Toast.ShowSuccess(message);
+    }
+
+    private void ShowInfo(string message)
+    {
+        _messageClass = "status-message info";
+        _message = message;
+        Toast.ShowInfo(message);
+    }
+
+    private void ShowError(string message)
+    {
+        _messageClass = "status-message danger";
+        _message = message;
+        Toast.ShowError(message);
+    }
+
+    private async Task ChangeParcelAsync(OrderItem item, int delta)
+    {
+        if (_selectedOrder is null)
+        {
+            return;
+        }
+
+        try
+        {
+            if (item.ParcelOptionId is null && item.ParcelQuantity + delta > 0)
+            {
+                ShowError("Select a parcel option first.");
+                return;
+            }
+
+            var newQty = Math.Max(0, item.ParcelQuantity + delta);
+            await DataService.UpdateOrderItemParcelAsync(_selectedOrder.Id, item.Id, item.ParcelOptionId, newQty, Session.CurrentUser!.Id);
+            _selectedOrder = await DataService.GetOrderAsync(_selectedOrder.Id);
+            if (_selectedOrder is not null)
+            {
+                _cashReceived = _selectedOrder.TotalAmount;
+            }
+            await LoadAsync();
+            ShowSuccess("Parcel charges updated.");
+        }
+        catch (Exception exception)
+        {
+            ShowError(exception.Message);
+        }
+    }
+
+    private async Task ChangeParcelOptionAsync(OrderItem item)
+    {
+        if (_selectedOrder is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var qty = Math.Max(0, item.ParcelQuantity);
+            await DataService.UpdateOrderItemParcelAsync(_selectedOrder.Id, item.Id, item.ParcelOptionId, qty, Session.CurrentUser!.Id);
+            _selectedOrder = await DataService.GetOrderAsync(_selectedOrder.Id);
+            if (_selectedOrder is not null)
+            {
+                _cashReceived = _selectedOrder.TotalAmount;
+            }
+            await LoadAsync();
+            ShowSuccess("Parcel option updated.");
+        }
+        catch (Exception exception)
+        {
+            ShowError(exception.Message);
+        }
+    }
+
+    private async Task PrintCashierBillAsync()
+    {
+        if (_selectedOrder is null)
+        {
+            return;
+        }
+
+        try
+        {
+            // Use config values as fallback if template header is empty
+            var tpl = _printTemplate;
+            if (string.IsNullOrWhiteSpace(tpl.HeaderText))
+            {
+                tpl.HeaderText = _config.AppName;
+            }
+            if (string.IsNullOrWhiteSpace(tpl.AddressText))
+            {
+                tpl.AddressText = _config.Address;
+            }
+            if (string.IsNullOrWhiteSpace(tpl.PhoneText))
+            {
+                tpl.PhoneText = _config.ContactPhone;
+            }
+            if (string.IsNullOrWhiteSpace(tpl.LogoDataUrl) && !string.IsNullOrWhiteSpace(_config.LogoUrl))
+            {
+                tpl.LogoDataUrl = _config.LogoUrl;
+            }
+
+            var orderJson = JsonSerializer.Serialize(_selectedOrder, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
+            var templateJson = JsonSerializer.Serialize(tpl, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
+            await Js.InvokeVoidAsync("restoReports.printThermalReceipt", orderJson, templateJson);
+        }
+        catch (Exception ex)
+        {
+            ShowError($"Print failed: {ex.Message}");
+        }
+    }
+}

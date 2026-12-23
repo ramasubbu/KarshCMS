@@ -1,0 +1,343 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@using Microsoft.Extensions.Logging
+@inject UserSession Session
+@inject KarshCMS.Core.Products.ProductAccount Account
+@inject NavigationManager Navigation
+@inject KarshRestoDataService DataService
+@inject IJSRuntime Js
+@inject ToastService Toast
+@inject ILogger<MainLayout> Logger
+
+<SessionPersistor />
+
+<div class="app-shell @((Session.IsAuthenticated && !_isGuestHome && !_isGuestCheckout) ? "shell-auth" : "shell-anon") @(_isGuestHome ? "shell-home" : "") @(_isGuestCheckout ? "shell-checkout" : "") @(_isLoginPage ? "shell-login" : "") @(_sidebarCollapsed ? "sidebar-collapsed" : "") @(_mobileNavOpen ? "mobile-nav-open" : "")">
+    @if (Session.IsAuthenticated && !_isGuestHome && !_isGuestCheckout)
+    {
+        <aside class="app-sidebar">
+            <NavMenu SidebarCollapsed="_sidebarCollapsed"
+                     OnToggleSidebar="ToggleSidebarAsync"
+                     OnToggleTheme="ToggleThemeAsync"
+                     OnSignOut="SignOut"
+                     OnMenuItemClick="CloseSidebar"
+                     IsDarkTheme="_isDarkTheme" />
+        </aside>
+        <button class="app-sidebar-overlay" type="button" aria-label="Close navigation" @onclick="CloseSidebar"></button>
+    }
+
+    <main class="app-main">
+        <header class="app-topbar">
+            <div class="topbar-identity">
+                @if (!string.IsNullOrWhiteSpace(Session.AppLogoUrl))
+                {
+                    <NavLink class="topbar-logo-link" href="@HomeHref()" title="Home">
+                        <img class="topbar-logo" alt="Restaurant billing App logo" src="@Session.AppLogoUrl" />
+                    </NavLink>
+                }
+                else
+                {
+                    <NavLink class="topbar-logo-link" href="@HomeHref()" title="Home">
+                        <img class="topbar-logo" alt="KarshResto restaurant logo" src="_content/KarshResto.Shared/restaurant-mark.svg" />
+                    </NavLink>
+                }
+            </div>
+            <div class="topbar-actions">
+                @if (Session.IsAuthenticated)
+                {
+                    @if (!_isGuestHome)
+                    {
+                        <button class="btn btn-icon" type="button" title="Toggle navigation" @onclick="ToggleSidebarAsync">
+                            <span class="icon-bars" aria-hidden="true"></span>
+                        </button>
+                    }
+                    <button class="btn btn-outline role-pills user-initials-pill" type="button" title="Open my dashboard" @onclick="NavigateToUserDashboard">
+                        @GetUserInitials(Session.CurrentUser?.Name)
+                    </button>
+                }
+            </div>
+        </header>
+
+        <article class="app-content">
+            @if (ShowBackButton())
+            {
+                <div class="content-toolbar">
+                    <button class="btn btn-icon content-back-btn" type="button" title="Back" @onclick="GoBackAsync">
+                        <span class="topbar-action-icon icon-back" aria-hidden="true"></span>
+                    </button>
+                </div>
+            }
+            @Body
+
+            @if (Toast.Current is not null)
+            {
+                <div class="global-toast-wrap">
+                    <div class="global-toast @($"global-toast-{Toast.Current.Type}")" role="status" aria-live="polite">
+                        <span>@Toast.Current.Message</span>
+                        <button class="global-toast-close" type="button" title="Close" aria-label="Close" @onclick="DismissToast">&times;</button>
+                    </div>
+                </div>
+            }
+        </article>
+    </main>
+</div>
+
+<div id="blazor-error-ui" data-nosnippet>
+    An unhandled error has occurred.
+    <a href="." class="reload">Reload</a>
+    <span class="dismiss">x</span>
+</div>
+
+@code {
+    private bool _sidebarCollapsed = true;
+    private bool _isGuestHome;
+    private bool _isGuestCheckout;
+    private bool _isDashboard;
+    private bool _isLoginPage;
+    private bool? _themeForAuthenticatedPage;
+    private bool _isDarkTheme;
+    private bool _mobileNavOpen;
+
+    protected override void OnInitialized()
+    {
+        Session.Changed += OnSessionChanged;
+        Toast.Changed += OnToastChanged;
+        Navigation.LocationChanged += OnLocationChanged;
+        UpdateGuestHome();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _ = LoadAppLogoAsync();
+        }
+
+        var useSavedTheme = Session.IsAuthenticated && !_isGuestHome && !_isLoginPage;
+        if (_themeForAuthenticatedPage != useSavedTheme)
+        {
+            try
+            {
+                _isDarkTheme = await Js.InvokeAsync<bool>("restoApp.initializeTheme", useSavedTheme);
+                _themeForAuthenticatedPage = useSavedTheme;
+                await InvokeAsync(StateHasChanged);
+            }
+            catch
+            {
+            }
+        }
+
+    }
+
+    private async Task LoadAppLogoAsync()
+    {
+        try
+        {
+            var config = await DataService.GetAppConfigAsync();
+            Session.SetAppLogo(config?.LogoUrl ?? "");
+        }
+        catch (Exception exception)
+        {
+            Logger.LogWarning(exception, "Could not load the configured restaurant logo.");
+        }
+    }
+
+    private async Task ToggleSidebarAsync()
+    {
+        bool isSmallScreen = false;
+
+        try
+        {
+            isSmallScreen = await Js.InvokeAsync<bool>("restoApp.isSmallScreen");
+        }
+        catch
+        {
+        }
+
+        if (isSmallScreen)
+        {
+            _mobileNavOpen = !_mobileNavOpen;
+            return;
+        }
+
+        _sidebarCollapsed = !_sidebarCollapsed;
+    }
+
+    private void CloseSidebar()
+    {
+        _sidebarCollapsed = true;
+        _mobileNavOpen = false;
+    }
+
+    private void SignOut()
+    {
+        Account.SignOut();
+    }
+
+    private void OnSessionChanged()
+    {
+        UpdateGuestHome(enforceAutoLogout: false);
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs args)
+    {
+        _mobileNavOpen = false;
+        _sidebarCollapsed = true;
+        UpdateGuestHome(enforceAutoLogout: true);
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void UpdateGuestHome(bool enforceAutoLogout = true)
+    {
+        var relative = Navigation.ToBaseRelativePath(Navigation.Uri);
+        relative = relative.Split('?', '#')[0];
+
+        _isGuestHome = string.IsNullOrWhiteSpace(relative);
+        _isGuestCheckout = relative.StartsWith("razorpay-checkout/", StringComparison.OrdinalIgnoreCase);
+        _isDashboard = string.Equals(relative, "dashboard", StringComparison.OrdinalIgnoreCase);
+        _isLoginPage = string.Equals(relative, "login", StringComparison.OrdinalIgnoreCase);
+
+        if (_isGuestHome)
+        {
+            _sidebarCollapsed = true;
+            _mobileNavOpen = false;
+        }
+    }
+
+    private void DismissToast()
+    {
+        Toast.Dismiss();
+    }
+
+    private void OnToastChanged()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private static string GetUserInitials(string? fullName)
+    {
+        if (string.IsNullOrWhiteSpace(fullName))
+        {
+            return "U";
+        }
+
+        var parts = fullName
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(part => part.Length > 0)
+            .ToArray();
+
+        if (parts.Length == 0)
+        {
+            return "U";
+        }
+
+        return string.Concat(parts.Select(part => char.ToUpperInvariant(part[0])));
+    }
+
+    private bool ShowBackButton()
+    {
+        return Session.IsAuthenticated
+            && !_isGuestHome
+            && !_isDashboard;
+    }
+
+    private async Task GoBackAsync()
+    {
+        await Js.InvokeVoidAsync("history.back");
+    }
+
+    private async Task ToggleThemeAsync()
+    {
+        try
+        {
+            _isDarkTheme = await Js.InvokeAsync<bool>("restoApp.toggleTheme");
+            await InvokeAsync(StateHasChanged);
+        }
+        catch
+        {
+        }
+    }
+
+    private void NavigateToUserDashboard()
+    {
+        if (!Session.IsAuthenticated)
+        {
+            Navigation.NavigateTo("./");
+            return;
+        }
+
+        if (Session.HasRole(RestoRoles.SuperAdmin))
+        {
+            Navigation.NavigateTo("admin");
+            return;
+        }
+
+        if (Session.HasRole(RestoRoles.Manager))
+        {
+            Navigation.NavigateTo("manager");
+            return;
+        }
+
+        if (Session.HasRole(RestoRoles.Server))
+        {
+            Navigation.NavigateTo("server");
+            return;
+        }
+
+        if (Session.HasRole(RestoRoles.KitchenChef))
+        {
+            Navigation.NavigateTo("kitchen");
+            return;
+        }
+
+        if (Session.HasRole(RestoRoles.Cashier))
+        {
+            Navigation.NavigateTo("cashier");
+            return;
+        }
+
+        Navigation.NavigateTo("dashboard");
+    }
+
+    private string HomeHref()
+    {
+        return Session.IsAuthenticated ? ResolveDashboardRoute() : "";
+    }
+
+    private string ResolveDashboardRoute()
+    {
+        if (Session.HasRole(RestoRoles.SuperAdmin))
+        {
+            return "admin";
+        }
+
+        if (Session.HasRole(RestoRoles.Manager))
+        {
+            return "manager";
+        }
+
+        if (Session.HasRole(RestoRoles.Server))
+        {
+            return "server";
+        }
+
+        if (Session.HasRole(RestoRoles.KitchenChef))
+        {
+            return "kitchen";
+        }
+
+        if (Session.HasRole(RestoRoles.Cashier))
+        {
+            return "cashier";
+        }
+
+        return "dashboard";
+    }
+
+    public void Dispose()
+    {
+        Session.Changed -= OnSessionChanged;
+        Toast.Changed -= OnToastChanged;
+        Navigation.LocationChanged -= OnLocationChanged;
+    }
+}

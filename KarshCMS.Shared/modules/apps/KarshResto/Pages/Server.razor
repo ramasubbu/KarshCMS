@@ -1,0 +1,655 @@
+@page "/server"
+@using Microsoft.Extensions.Logging
+@implements IAsyncDisposable
+@inject KarshRestoDataService DataService
+@inject UserSession Session
+@inject NavigationManager Navigation
+@inject IJSRuntime Js
+@inject ToastService Toast
+@inject ILogger<Server> Logger
+
+<PageTitle>Server order</PageTitle>
+
+@if (_loading)
+{
+    <div class="loader-overlay"><div class="spinner"></div></div>
+}
+
+@if (Session.HasRole(RestoRoles.Server))
+{
+    <section class="page-heading">
+        <div>
+            <span class="eyebrow">Server</span>
+            <h4>Table order entry</h4>
+            <p>Select a category and product, confirm the order, then watch for ready-to-serve notifications.</p>
+        </div>
+        <button class="btn btn-outline" type="button" @onclick="LoadAsync">Refresh</button>
+    </section>
+
+    @if (_assignedReservations.Count > 0)
+    {
+        <section class="panel">
+            <div class="section-heading">
+                <div>
+                    <span class="eyebrow">New reservation</span>
+                    <h2>Reservations assigned to you</h2>
+                    <p>Select a reservation to start the guest's table order.</p>
+                </div>
+            </div>
+            <div class="order-grid">
+                @foreach (var reservation in _assignedReservations)
+                {
+                    <article @key="reservation.Id" class="order-card">
+                        <div class="order-card-head">
+                            <div>
+                                <strong>@reservation.GuestName</strong>
+                                <span>@reservation.TableName · @reservation.ReservationAt.ToString("dd MMM yyyy, hh:mm tt")</span>
+                            </div>
+                            <span class="status-badge">@reservation.GuestCount guest(s)</span>
+                        </div>
+                        <p>@reservation.GuestPhone@(string.IsNullOrWhiteSpace(reservation.Notes) ? "" : $" · {reservation.Notes}")</p>
+                        <button class="btn btn-primary" type="button" @onclick="() => StartReservationOrder(reservation)">
+                            Start order for this guest
+                        </button>
+                    </article>
+                }
+            </div>
+        </section>
+    }
+
+    <section class="server-layout">
+        <div class="panel">
+            <div class="section-heading">
+                <h2>New order</h2>
+                <label>
+                    Table
+                    <select class="form-select" disabled="@_selectedReservationId.HasValue" @bind="_selectedTableId" @bind:after="ApplyOrderTypeLogic">
+                        <option value="0">Select table</option>
+                        @foreach (var table in AssignedTables())
+                        {
+                            <option @key="table.Id" value="@table.Id">@table.TableName (@table.Status)</option>
+                        }
+                    </select>
+                </label>
+            </div>
+            @if (_selectedReservationId.HasValue)
+            {
+                <p class="status-message success">Taking the reservation for @_selectedReservationName. The order will be saved against @_selectedReservationTableName.</p>
+            }
+
+            <div class="category-strip">
+                <button class="@CategoryClass("")" type="button" @onclick="() => _selectedCategory = string.Empty">All</button>
+                @foreach (var category in _categories)
+                {
+                    <button @key="category.Id" class="@CategoryClass(category.Name)" type="button" @onclick="() => _selectedCategory = category.Name">@category.Name</button>
+                }
+            </div>
+
+            <div class="product-grid">
+                @foreach (var product in FilteredProducts())
+                {
+                    <button @key="product.Id" class="product-tile" type="button" @onclick="() => AddProduct(product)">
+                        @if (!string.IsNullOrWhiteSpace(product.ImageUrl))
+                        {
+                            <img class="menu-item-image" src="@product.ImageUrl" alt="@product.Name" />
+                        }
+                        <strong>@product.Name</strong>
+                        <span class="menu-item-category">@product.CategoryName</span>
+                        <em>INR @product.Price.ToString("0.00")</em>
+                    </button>
+                }
+            </div>
+        </div>
+
+        <aside class="panel order-summary">
+            <h2>Draft order</h2>
+            @if (_draftItems.Count == 0)
+            {
+                <div class="empty-state">Tap products to build the order.</div>
+            }
+            else
+            {
+                @foreach (var item in _draftItems)
+                {
+                    <div @key="item.ProductId" class="draft-row">
+                        <div>
+                            <strong>@item.ProductName</strong>
+                            <span>INR @item.UnitPrice.ToString("0.00")</span>
+                        </div>
+                        <div class="qty-control">
+                            <button type="button" @onclick="() => ChangeQuantity(item, -1)">-</button>
+                            <span>@item.Quantity</span>
+                            <button type="button" @onclick="() => ChangeQuantity(item, 1)">+</button>
+                        </div>
+                    </div>
+                    <div @key="item.ParcelOptionId" class="draft-row">
+                        <span class="muted">Parcel</span>
+                        <select class="form-select" @bind="item.ParcelOptionId">
+                            <option value="">No parcel</option>
+                            @foreach (var option in _parcelOptions.Where(o => o.IsActive))
+                            {
+                                <option @key="option.Id" value="@option.Id">@option.Name (INR @option.Amount.ToString("0.00"))</option>
+                            }
+                        </select>
+                        <div class="qty-control">
+                            <button type="button" @onclick="() => ChangeParcel(item, -1)">-</button>
+                            <span>@item.ParcelQuantity</span>
+                            <button type="button" @onclick="() => ChangeParcel(item, 1)">+</button>
+                        </div>
+                    </div>
+                }
+                <div class="summary-total">
+                    <span>Subtotal</span>
+                    <strong>INR @_draftItems.Sum(item => item.LineTotal).ToString("0.00")</strong>
+                </div>
+                <button class="btn btn-primary w-100" type="button" disabled="@_busy" @onclick="ConfirmOrderAsync">Confirm order</button>
+                <button class="btn btn-outline w-100" type="button" @onclick="ClearDraft">Clear draft</button>
+            }
+        </aside>
+    </section>
+
+    <section class="panel">
+        <div class="section-heading">
+            <div>
+                <span class="eyebrow">Notifications</span>
+                <h2>My active orders</h2>
+            </div>
+        </div>
+        <div class="order-grid">
+            @foreach (var order in _orders)
+            {
+                <article @key="order.Id" class="order-card">
+                    <div class="order-card-head">
+                        <div>
+                            <strong>@order.OrderNumber</strong>
+                            <span>@order.TableName - @order.CreatedAt.ToString("HH:mm")</span>
+                        </div>
+                        <span class="status-badge">@order.Status</span>
+                    </div>
+                    <ul class="item-list">
+                        @foreach (var item in order.Items)
+                        {
+                            <li @key="item.Id">
+                                <span>@item.Quantity x @item.ProductName</span>
+                                <button class="btn btn-small action-icon-btn action-delete" type="button" title="Delete" aria-label="Delete" @onclick="() => RemoveOrderItemAsync(order.Id, item.Id)"><span class="btn-ic btn-ic-trash" aria-hidden="true"></span></button>
+                            </li>
+                        }
+                    </ul>
+                    <div class="bill-tools">
+                        <div class="form-grid">
+                            <label>
+                                Add item
+                                <select class="form-select" value="@GetOrderEdit(order.Id).ProductId" @onchange="args => ChangeOrderEditProduct(order.Id, args)">
+                                    <option value="0">Select product</option>
+                                    @foreach (var product in _products)
+                                    {
+                                        <option value="@product.Id">@product.Name</option>
+                                    }
+                                </select>
+                            </label>
+                            <label>
+                                Qty
+                                <input class="form-control" type="number" min="1" value="@GetOrderEdit(order.Id).Quantity" @onchange="args => ChangeOrderEditQuantity(order.Id, args)" />
+                            </label>
+                        </div>
+                        <button class="btn btn-outline" type="button" @onclick="() => AddOrderItemAsync(order.Id)">Add item</button>
+                    </div>
+                    <div class="summary-total"><span>Total</span><strong>INR @order.TotalAmount.ToString("0.00")</strong></div>
+                    @if (order.Status == OrderStatuses.ReadyToServe)
+                    {
+                        <button class="btn btn-primary w-100" type="button" @onclick="() => MarkReadyToBillAsync(order.Id)">Served, ready to bill</button>
+                    }
+                </article>
+            }
+        </div>
+    </section>
+}
+
+@code {
+    private List<DiningTable> _tables = [];
+    private List<MenuCategory> _categories = [];
+    private List<Product> _products = [];
+    private List<ParcelOption> _parcelOptions = [];
+    private List<OrderDraftItem> _draftItems = [];
+    private List<RestaurantOrder> _orders = [];
+    private List<TableReservation> _assignedReservations = [];
+    private readonly HashSet<int> _knownAssignedReservationIds = [];
+    private int _selectedTableId;
+    private int? _selectedReservationId;
+    private string _selectedReservationName = "";
+    private string _selectedReservationPhone = "";
+    private string _selectedReservationTableName = "";
+    private string _selectedCategory = "";
+    private bool _busy;
+    private string _message = "";
+    private string _messageClass = "status-message";
+    private OrderNotificationTicker? _ticker;
+    private int _lastReadyToServeCount;
+    private bool _loading;
+    private readonly Dictionary<int, string> _lastKnownOrderStatuses = [];
+    private readonly Dictionary<int, BillItemEditRequest> _orderEdits = [];
+    private bool _initializedForSession;
+
+    protected override void OnInitialized()
+    {
+        Session.Changed += OnSessionChanged;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await InitializeForSessionAsync();
+    }
+
+    private void OnSessionChanged()
+    {
+        if (Session.IsRestorationComplete && !_initializedForSession)
+        {
+            _ = InvokeAsync(InitializeForSessionAsync);
+        }
+    }
+
+    private async Task InitializeForSessionAsync()
+    {
+        if (!Session.IsRestorationComplete || _initializedForSession)
+        {
+            return;
+        }
+
+        _initializedForSession = true;
+        if (!Session.HasRole(RestoRoles.Server))
+        {
+            Navigation.NavigateTo(Session.IsAuthenticated ? "dashboard" : "login");
+            return;
+        }
+
+        _loading = true;
+        try
+        {
+            await LoadAsync();
+        }
+        finally
+        {
+            _loading = false;
+        }
+
+        if (_assignedReservations.Count > 0)
+        {
+            ShowInfo($"{_assignedReservations.Count} table reservation(s) are assigned to you.");
+        }
+
+        _lastReadyToServeCount = _orders.Count(order => order.Status == OrderStatuses.ReadyToServe);
+        _ticker = new OrderNotificationTicker(TimeSpan.FromSeconds(5));
+        _ticker.Start(PollAsync);
+    }
+
+    private BillItemEditRequest GetOrderEdit(int orderId)
+    {
+        if (!_orderEdits.TryGetValue(orderId, out var edit))
+        {
+            edit = new BillItemEditRequest { OrderId = orderId, Quantity = 1 };
+            _orderEdits[orderId] = edit;
+        }
+
+        return edit;
+    }
+
+    private void ChangeOrderEditProduct(int orderId, ChangeEventArgs args)
+    {
+        var edit = GetOrderEdit(orderId);
+        edit.ProductId = int.TryParse(args.Value?.ToString(), out var parsed) ? parsed : 0;
+    }
+
+    private void ChangeOrderEditQuantity(int orderId, ChangeEventArgs args)
+    {
+        var edit = GetOrderEdit(orderId);
+        edit.Quantity = int.TryParse(args.Value?.ToString(), out var parsed) ? Math.Max(1, parsed) : 1;
+    }
+
+    private async Task AddOrderItemAsync(int orderId)
+    {
+        var edit = GetOrderEdit(orderId);
+        if (edit.ProductId <= 0)
+        {
+            ShowError("Select an item to add.");
+            return;
+        }
+
+        try
+        {
+            await DataService.AddItemToBillAsync(orderId, edit.ProductId, Math.Max(1, edit.Quantity), Session.CurrentUser!.Id);
+            await LoadAsync();
+            ShowSuccess("Item added to bill.");
+        }
+        catch (Exception exception)
+        {
+            ShowError(exception.Message);
+        }
+    }
+
+    private async Task RemoveOrderItemAsync(int orderId, int orderItemId)
+    {
+        try
+        {
+            await DataService.RemoveItemFromBillAsync(orderId, orderItemId, int.MaxValue, Session.CurrentUser!.Id);
+            await LoadAsync();
+            ShowSuccess("Item removed from bill.");
+        }
+        catch (Exception exception)
+        {
+            ShowError(exception.Message);
+        }
+    }
+
+    private async Task CheckOrderStatusChanges(List<RestaurantOrder> refreshed)
+    {
+        bool changed = false;
+        foreach (var order in refreshed)
+        {
+            if (_lastKnownOrderStatuses.TryGetValue(order.Id, out var oldStatus))
+            {
+                if (!string.Equals(order.Status, oldStatus, StringComparison.OrdinalIgnoreCase))
+                {
+                    _lastKnownOrderStatuses[order.Id] = order.Status;
+                    ShowInfo($"Order #{order.OrderNumber} status updated: {oldStatus} → {order.Status}");
+                    changed = true;
+                }
+            }
+            else
+            {
+                _lastKnownOrderStatuses[order.Id] = order.Status;
+            }
+        }
+
+        if (changed)
+        {
+            try
+            {
+                await Js.InvokeVoidAsync("restoApp.playNotificationSound");
+            }
+            catch (Exception exception)
+            {
+                Logger.LogDebug(exception, "Could not play the server order notification sound.");
+            }
+        }
+    }
+
+    private async Task PollAsync()
+    {
+        try
+        {
+            var refreshed = await DataService.GetOrdersAsync(OrderStatuses.Active, Session.CurrentUser!.Id);
+            _orders = refreshed;
+            var reservations = await DataService.GetTableReservationsAsync(Session.CurrentUser!.Id);
+            var newReservations = reservations
+                .Where(reservation => _knownAssignedReservationIds.Add(reservation.Id))
+                .ToList();
+            _assignedReservations = reservations;
+            if (newReservations.Count > 0)
+            {
+                ShowInfo($"New reservation assigned: {newReservations[0].GuestName} at {newReservations[0].TableName}.");
+                try
+                {
+                    await Js.InvokeVoidAsync("restoApp.playNotificationSound");
+                }
+                catch (Exception exception)
+                {
+                    Logger.LogDebug(exception, "Could not play the server reservation notification sound.");
+                }
+            }
+
+            await CheckOrderStatusChanges(refreshed);
+            await InvokeAsync(StateHasChanged);
+        }
+        catch (Exception exception)
+        {
+            Logger.LogWarning(exception, "Could not refresh server orders and assigned reservations.");
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Session.Changed -= OnSessionChanged;
+        if (_ticker is not null)
+        {
+            await _ticker.DisposeAsync();
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _message = "";
+            _loading = true;
+
+            var tablesTask = DataService.GetTablesAsync();
+            var categoriesTask = DataService.GetCategoriesAsync(activeOnly: true);
+            var productsTask = DataService.GetProductsAsync(activeOnly: true);
+            var parcelOptionsTask = DataService.GetParcelOptionsAsync(activeOnly: true);
+            var ordersTask = DataService.GetOrdersAsync(OrderStatuses.Active, Session.CurrentUser!.Id);
+            var reservationsTask = DataService.GetTableReservationsAsync(Session.CurrentUser!.Id);
+
+            await Task.WhenAll(tablesTask, categoriesTask, productsTask, parcelOptionsTask, ordersTask, reservationsTask);
+
+            _tables = await tablesTask;
+            _categories = await categoriesTask;
+            _products = await productsTask;
+            _parcelOptions = await parcelOptionsTask;
+            _orders = await ordersTask;
+            _assignedReservations = await reservationsTask;
+            foreach (var reservation in _assignedReservations)
+            {
+                _knownAssignedReservationIds.Add(reservation.Id);
+            }
+
+            foreach (var order in _orders)
+            {
+                _lastKnownOrderStatuses[order.Id] = order.Status;
+            }
+        }
+        catch (Exception exception)
+        {
+            ShowError(exception.Message);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void ApplyOrderTypeLogic()
+    {
+        var table = _tables.FirstOrDefault(t => t.Id == _selectedTableId);
+        var isDelivery = table is not null && string.Equals(table.TableName, "Online Delivery", StringComparison.OrdinalIgnoreCase);
+        var defaultParcelOption = _parcelOptions.FirstOrDefault(o => o.IsActive);
+
+        foreach (var item in _draftItems)
+        {
+            if (isDelivery)
+            {
+                if (defaultParcelOption is not null)
+                {
+                    item.ParcelOptionId = defaultParcelOption.Id;
+                    item.ParcelQuantity = item.Quantity;
+                }
+            }
+            else if (table is not null && !string.Equals(table.TableName, "Parcel Counter", StringComparison.OrdinalIgnoreCase))
+            {
+                item.ParcelOptionId = null;
+                item.ParcelQuantity = 0;
+            }
+        }
+    }
+
+    private IEnumerable<DiningTable> AssignedTables()
+    {
+        var assignedIds = Session.CurrentUser?.AssignedTableIds ?? [];
+        var currentEmployeeId = Session.CurrentUser?.Id;
+        var assigned = _tables.Where(table =>
+            assignedIds.Contains(table.Id)
+            || table.AssignedEmployeeId == currentEmployeeId).ToList();
+        
+        var specialTables = _tables.Where(t => string.Equals(t.TableName, "Online Delivery", StringComparison.OrdinalIgnoreCase) || 
+                                               string.Equals(t.TableName, "Parcel Counter", StringComparison.OrdinalIgnoreCase));
+        
+        var baseList = assigned.Count > 0 ? assigned : _tables;
+        var combined = new List<DiningTable>(baseList);
+        foreach (var st in specialTables)
+        {
+            if (combined.All(t => t.Id != st.Id))
+            {
+                combined.Add(st);
+            }
+        }
+        return combined;
+    }
+
+    private IEnumerable<Product> FilteredProducts()
+    {
+        return string.IsNullOrWhiteSpace(_selectedCategory)
+            ? _products
+            : _products.Where(product => product.CategoryName == _selectedCategory);
+    }
+
+    private void AddProduct(Product product)
+    {
+        var existing = _draftItems.FirstOrDefault(item => item.ProductId == product.Id);
+        if (existing is not null)
+        {
+            existing.Quantity++;
+            ApplyOrderTypeLogic();
+            return;
+        }
+
+        _draftItems.Add(new OrderDraftItem
+        {
+            ProductId = product.Id,
+            ProductName = product.Name,
+            CategoryName = product.CategoryName,
+            UnitPrice = product.Price,
+            Quantity = 1,
+            ParcelOptionId = null,
+            ParcelQuantity = 0
+        });
+        ApplyOrderTypeLogic();
+    }
+
+    private void ChangeQuantity(OrderDraftItem item, int delta)
+    {
+        item.Quantity += delta;
+        if (item.Quantity <= 0)
+        {
+            _draftItems.Remove(item);
+        }
+        else
+        {
+            ApplyOrderTypeLogic();
+        }
+    }
+
+    private void ChangeParcel(OrderDraftItem item, int delta)
+    {
+        if (item.ParcelOptionId is null && item.ParcelQuantity + delta > 0)
+        {
+            ShowError("Select a parcel option first.");
+            return;
+        }
+
+        item.ParcelQuantity = Math.Max(0, item.ParcelQuantity + delta);
+    }
+
+    private void ClearDraft()
+    {
+        _draftItems.Clear();
+    }
+
+    private async Task ConfirmOrderAsync()
+    {
+        if (_selectedTableId == 0)
+        {
+            ShowError("Select a table before confirming the order.");
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            await DataService.CreateOrderAsync(
+                Session.CurrentUser!.Id,
+                _selectedTableId,
+                _draftItems,
+                _selectedReservationName,
+                _selectedReservationPhone,
+                reservationId: _selectedReservationId);
+            _draftItems = [];
+            _selectedTableId = 0;
+            _selectedReservationId = null;
+            _selectedReservationName = "";
+            _selectedReservationPhone = "";
+            _selectedReservationTableName = "";
+            await LoadAsync();
+            ShowSuccess("Order confirmed and sent to kitchen.");
+        }
+        catch (Exception exception)
+        {
+            ShowError(exception.Message);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void StartReservationOrder(TableReservation reservation)
+    {
+        if (!reservation.TableId.HasValue)
+        {
+            ShowError("This reservation does not have a table assigned yet. Ask the manager to assign one.");
+            return;
+        }
+
+        _selectedReservationId = reservation.Id;
+        _selectedReservationName = reservation.GuestName;
+        _selectedReservationPhone = reservation.GuestPhone;
+        _selectedReservationTableName = reservation.TableName;
+        _selectedTableId = reservation.TableId.Value;
+        ApplyOrderTypeLogic();
+    }
+
+    private async Task MarkReadyToBillAsync(int orderId)
+    {
+        try
+        {
+            await DataService.UpdateOrderStatusAsync(orderId, OrderStatuses.ReadyToBill, Session.CurrentUser!.Id, "Food served to customer.");
+            await LoadAsync();
+            ShowSuccess("Order moved to ready to bill.");
+        }
+        catch (Exception exception)
+        {
+            ShowError(exception.Message);
+        }
+    }
+
+    private string CategoryClass(string category) => category == _selectedCategory ? "active" : "";
+
+    private void ShowSuccess(string message)
+    {
+        _messageClass = "status-message success";
+        _message = message;
+        Toast.ShowSuccess(message);
+    }
+
+    private void ShowInfo(string message)
+    {
+        _messageClass = "status-message info";
+        _message = message;
+        Toast.ShowInfo(message);
+    }
+
+    private void ShowError(string message)
+    {
+        _messageClass = "status-message danger";
+        _message = message;
+        Toast.ShowError(message);
+    }
+}

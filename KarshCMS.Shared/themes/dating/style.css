@@ -16,4 +16,6 @@ h1,h2,h3,.brand b{font-family:var(--head)}
 .row-footer{background:#3d0f20;color:#ffdbe4;border:0}
 .row-footer a,.row-footer .menu a{color:#ffdbe4}
 .row-footer .menu a[aria-current]{background:none;text-decoration:underline}
+.product>a>b,.product>.price,.product>form{padding:0 .5rem}
+.tile .price strong{padding:0}
 .row-footer::before,body:not(.path-front) .row-header::after{content:"";display:block;height:14px;background:url(pattern.svg) 0 0/44px 14px repeat-x}

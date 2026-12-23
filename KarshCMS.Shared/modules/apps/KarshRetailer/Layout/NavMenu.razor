@@ -1,0 +1,99 @@
+@using Microsoft.AspNetCore.Components.Routing
+
+<aside class="sidebar @(IsOpen ? "open" : string.Empty)">
+    <div class="sidebar-header">
+        <div class="sidebar-logo-wrap">
+            <img src="_content/KarshRetailer.Shared/images/app-logo.png" alt="Logo" class="sidebar-logo-img" />
+        </div>
+        <div>
+            <div class="sidebar-title">Karsh Retailer</div>
+            <div class="sidebar-subtitle">Pro Retail Business Suite</div>
+        </div>
+    </div>
+
+    <nav class="sidebar-nav">
+        <div class="nav-section">
+            <div class="nav-section-label">Main</div>
+            <NavLink class="nav-item" href="" Match="NavLinkMatch.All">
+                <span class="nav-icon mdi mdi-view-dashboard"></span>
+                <span>Dashboard</span>
+            </NavLink>
+        </div>
+
+        <div class="nav-section">
+            <div class="nav-section-label">Inventory</div>
+            <NavLink class="nav-item" href="products">
+                <span class="nav-icon mdi mdi-package-variant-closed"></span>
+                <span>Products</span>
+            </NavLink>
+            <NavLink class="nav-item" href="categories">
+                <span class="nav-icon mdi mdi-tag-multiple"></span>
+                <span>Categories</span>
+            </NavLink>
+            <NavLink class="nav-item" href="inventory">
+                <span class="nav-icon mdi mdi-warehouse"></span>
+                <span>Stock Management</span>
+            </NavLink>
+        </div>
+
+        <div class="nav-section">
+            <div class="nav-section-label">Sales</div>
+            <NavLink class="nav-item" href="billing">
+                <span class="nav-icon mdi mdi-receipt"></span>
+                <span>New Bill</span>
+            </NavLink>
+            <NavLink class="nav-item" href="bills">
+                <span class="nav-icon mdi mdi-file-document-multiple"></span>
+                <span>Bill History</span>
+            </NavLink>
+        </div>
+
+        <div class="nav-section">
+            <div class="nav-section-label">Customers</div>
+            <NavLink class="nav-item" href="customers">
+                <span class="nav-icon mdi mdi-account-group"></span>
+                <span>Customers</span>
+            </NavLink>
+            <NavLink class="nav-item" href="payments">
+                <span class="nav-icon mdi mdi-cash-multiple"></span>
+                <span>Payments</span>
+            </NavLink>
+        </div>
+
+        <div class="nav-section">
+            <div class="nav-section-label">Reports</div>
+            <NavLink class="nav-item" href="reports/sales">
+                <span class="nav-icon mdi mdi-chart-line"></span>
+                <span>Sales Report</span>
+            </NavLink>
+            <NavLink class="nav-item" href="reports/stock">
+                <span class="nav-icon mdi mdi-chart-bar"></span>
+                <span>Stock Report</span>
+            </NavLink>
+            <NavLink class="nav-item" href="reports/customers">
+                <span class="nav-icon mdi mdi-chart-arc"></span>
+                <span>Customer Report</span>
+            </NavLink>
+            <NavLink class="nav-item" href="reports/profit">
+                <span class="nav-icon mdi mdi-chart-areaspline"></span>
+                <span>Profit Report</span>
+            </NavLink>
+        </div>
+
+        <div class="nav-section">
+            <div class="nav-section-label">System</div>
+            <NavLink class="nav-item" href="settings">
+                <span class="nav-icon mdi mdi-cog"></span>
+                <span>Settings</span>
+            </NavLink>
+            <NavLink class="nav-item" href="settings/templates">
+                <span class="nav-icon mdi mdi-file-cog"></span>
+                <span>Bill Templates</span>
+            </NavLink>
+        </div>
+    </nav>
+</aside>
+
+@code {
+    [Parameter] public bool IsOpen { get; set; }
+}

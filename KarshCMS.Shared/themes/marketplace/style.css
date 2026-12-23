@@ -17,4 +17,5 @@ h1,h2,.brand b{font-weight:400;letter-spacing:-.02em}
 .row-footer{background:#33201a;color:#f4d9c8;border:0}
 .row-footer a,.row-footer .menu a{color:#f4d9c8}
 .row-footer .menu a[aria-current]{background:none;text-decoration:underline}
+.product .price strong{font-size:1.1rem}
 .row-footer::before,body:not(.path-front) .row-header::after{content:"";display:block;height:22px;background:url(pattern.svg) 0 0/120px 22px repeat-x}

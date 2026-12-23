@@ -1,0 +1,10 @@
+# Made from the project LakshmiBeautyParlour. Its own sign-in tables are not here: every person is a KarshCMS user.
+name: Lakshmi Beauty Parlour
+package: Karsh projects
+description: Services, bookings, gallery, testimonials and enquiries from the LakshmiBeautyParlour project.
+home: /apps/lakshmi_parlour
+tagline: Look your best, on your day.
+
+# The application keeps its own tables, pages and reports: see modules/apps and docs/APPS.md.
+role "Lakshmi Beauty Parlour manager" view: *
+role "Lakshmi Beauty Parlour staff" view: *

@@ -1,0 +1,1081 @@
+# Made from the project KarshVFX. Its own sign-in tables are not here: every person is a KarshCMS user.
+name: Karsh VFX
+package: Karsh projects
+description: Video projects, media, timelines, effects, transitions, albums, templates, render jobs and AI tasks from the KarshVFX project.
+tagline: From raw clips to finished cut.
+
+entity kvfx_user_preferences "User preference" "User preferences" title=user owner=user
+  user user "User"
+  theme text "Theme"
+  language text "Language"
+  time_zone text "Time zone"
+  reduced_motion bool "Reduced motion"
+  ui_scale decimal "Ui scale" default=1.0
+  default_export_quality select(SD480|HD720|HD1080|QHD1440|UHD4K|UHD8K) "Default export quality"
+  default_video_codec select(H264|H265|VP8|VP9|AV1|Pro res|DNx HD|MJPEG) "Default video codec"
+  default_audio_codec select(AAC|MP3|FLAC|WAV|OGG|AC3|PCM) "Default audio codec"
+  default_volume decimal "Default volume" default=1.0
+  auto_save bool "Auto save" default=1
+  auto_save_interval_minutes int "Auto save interval minutes" default=5
+  timeline_zoom_level decimal "Timeline zoom level" default=1.0
+  show_waveforms bool "Show waveforms" default=1
+  snap_to_grid bool "Snap to grid" default=1
+  default_track_height int "Default track height" default=60
+  preferred_ai_provider select(Open AI|Azure|Local|Stability|Runway|Midjourney|Custom) "Preferred AI provider"
+  enable_ai_assistant bool "Enable AI assistant" default=1
+  auto_apply_ai_suggestions bool "Auto apply AI suggestions"
+  auto_sync bool "Auto sync" default=1
+  sync_on_wi_fi_only bool "Sync on wi fi only" default=1
+  preferred_cloud_storage select(Azure|AWS|Google cloud|Dropbox|One drive) "Preferred cloud storage"
+  email_notifications bool "Email notifications" default=1
+  push_notifications bool "Push notifications" default=1
+  render_complete_notifications bool "Render complete notifications" default=1
+  collaboration_notifications bool "Collaboration notifications" default=1
+  share_usage_data bool "Share usage data"
+  show_in_public_gallery bool "Show in public gallery"
+  require_password_for_export bool "Require password for export"
+
+entity kvfx_user_templates "User template" "User templates" title=user+purchased_at date=purchased_at owner=user group="Templates"
+  user user "User"
+  template ref(kvfx_templates) "Template"
+  purchased_at datetime "Purchased at"
+  price money "Price"
+  purchase_transaction_id text "Purchase transaction"
+  is_active bool "Active" default=1
+  usage_count int "Usage count"
+  last_used_at datetime "Last used at"
+
+entity kvfx_projects "Project" "Projects" title=title date=completed_at owner=user
+  title text "Title"
+  description long "Description"
+  thumbnail_url image "Thumbnail URL"
+  user user "User"
+  type select(Video|Photo album|Slideshow|Presentation|Animation|Podcast|Documentary) "Type"
+  status status(Draft|In progress|Completed|Archived|Published|Rendering|Failed|Cancelled) "Status"
+  completed_at datetime "Completed at"
+  is_public bool "Public"
+  share_link url "Share link"
+  cloud_project_id text "Cloud project"
+  local_file_size int "Local file size"
+  cloud_file_size int "Cloud file size"
+  ai_generated_description long "AI generated description"
+  ai_generated_tags tags "AI generated tags"
+  version int "Version" default=1
+
+entity kvfx_project_settings "Project setting" "Project settings" title=project group="Setup"
+  project ref(kvfx_projects) "Project"
+  width int "Width" default=1920
+  height int "Height" default=1080
+  frame_rate decimal "Frame rate" default=30.0
+  sample_rate select(22050 hz|44100 hz|48000 hz|96000 hz|192000 hz) "Sample rate"
+  audio_channels int "Audio channels" default=2
+  video_codec select(H264|H265|VP8|VP9|AV1|Pro res|DNx HD|MJPEG) "Video codec"
+  audio_codec select(AAC|MP3|FLAC|WAV|OGG|AC3|PCM) "Audio codec"
+  video_bitrate int "Video bitrate" default=8000
+  audio_bitrate int "Audio bitrate" default=192
+  color_profile select(S RGB|Rec709|Rec2020|DCI_P3|Adobe RGB) "Color profile"
+
+entity kvfx_project_collaborators "Project collaborator" "Project collaborators" title=project+invited_at date=invited_at owner=user
+  project ref(kvfx_projects) "Project"
+  user user "User"
+  role select(Owner|Editor|Viewer|Commenter) "Role"
+  invited_at datetime "Invited at"
+  accepted_at datetime "Accepted at"
+  status status(Pending|Active|Inactive|Rejected) "Status"
+  invite_token secret "Invite token" private
+
+entity kvfx_project_templates "Project template" "Project templates" title=name group="Templates"
+  name text "Name"
+  display_name text "Display name"
+  description long "Description"
+  type select(Video|Photo album|Slideshow|Presentation|Animation|Podcast|Documentary) "Type"
+  preview_url url "Preview URL"
+  thumbnail_url image "Thumbnail URL"
+  is_built_in bool "Built in" default=1
+  is_premium bool "Premium"
+  template_data text "Template data"
+  tags tags "Tags"
+  usage_count int "Usage count"
+  average_rating decimal "Average rating"
+  version int "Version" default=1
+
+entity kvfx_export_settings "Export setting" "Export settings" title=project group="Rendering"
+  project ref(kvfx_projects) "Project"
+  format select(MP4|MOV|AVI|MKV|Web M|GIF|JPG|PNG|PDF|MP3|WAV|AAC|FLAC) "Format"
+  quality select(SD480|HD720|HD1080|QHD1440|UHD4K|UHD8K) "Quality"
+  video_codec select(H264|H265|VP8|VP9|AV1|Pro res|DNx HD|MJPEG) "Video codec"
+  audio_codec select(AAC|MP3|FLAC|WAV|OGG|AC3|PCM) "Audio codec"
+  video_bitrate int "Video bitrate"
+  audio_bitrate int "Audio bitrate"
+  frame_rate decimal "Frame rate"
+  audio_sample_rate int "Audio sample rate"
+  include_audio bool "Include audio" default=1
+  output_path text "Output path"
+
+entity kvfx_ai_analysis_results "AI analysis result" "AI analysis results" title=media_asset+analyzed_at date=analyzed_at group="AI"
+  media_asset ref(kvfx_media_assets) "Media asset"
+  analysis_type select(Object detection|Face recognition|Scene classification|Text recognition|Audio transcription|Sentiment analysis|Quality assessment|Auto tagging) "Analysis type"
+  result text "Result"
+  confidence decimal "Confidence"
+  analyzed_at datetime "Analyzed at"
+  model_version text "Model version"
+
+entity kvfx_media_assets "Media asset" "Media assets" title=file_name date=date_taken owner=user group="Media"
+  file_name text "File name"
+  original_file_name text "Original file name"
+  file_path file "File path"
+  thumbnail_path image "Thumbnail path"
+  preview_path text "Preview path"
+  file_size int "File size"
+  user user "User"
+  type select(Video|Audio|Image|Document|Archive|Font|Subtitle|LUT|Template|Effect|Transition) "Type"
+  format text "Format"
+  width int "Width"
+  height int "Height"
+  duration decimal "Duration"
+  frame_rate decimal "Frame rate"
+  bitrate int "Bitrate"
+  sample_rate select(22050 hz|44100 hz|48000 hz|96000 hz|192000 hz) "Sample rate"
+  audio_channels int "Audio channels"
+  video_codec text "Video codec"
+  audio_codec text "Audio codec"
+  color_profile select(S RGB|Rec709|Rec2020|DCI_P3|Adobe RGB) "Color profile"
+  aspect_ratio decimal "Aspect ratio"
+  has_audio bool "Has audio"
+  tags tags "Tags"
+  date_taken date "Date taken"
+  location text "Location"
+  camera_model text "Camera model"
+  camera_settings text "Camera settings"
+  description long "Description"
+  copyright text "Copyright"
+  artist text "Artist"
+  processing_status status(Pending|Processing|Completed|Failed|Cancelled) "Processing status"
+  processing_error text "Processing error"
+  processing_progress decimal "Processing progress"
+  processed_at datetime "Processed at"
+  processing_job ref(kvfx_render_jobs) "Processing job"
+  cloud_url url "Cloud URL"
+  cloud_id text "Cloud"
+  cloud_provider select(Azure|AWS|Google cloud|Dropbox|One drive) "Cloud provider"
+  last_cloud_sync date "Last cloud sync"
+  cloud_e_tag text "Cloud e tag"
+  cloud_file_size int "Cloud file size"
+  has_ai_analysis bool "Has AI analysis"
+  last_ai_analysis date "Last AI analysis"
+  ai_content_score decimal "AI content score"
+  ai_generated_tags tags "AI generated tags"
+  ai_description long "AI description"
+  usage_count int "Usage count"
+  last_used_at datetime "Last used at"
+  is_favorite bool "Favorite"
+  user_rating decimal "User rating"
+  original_asset ref(kvfx_media_assets) "Original asset"
+  variation_type text "Variation type"
+  is_public bool "Public"
+  license_type text "License type"
+  license_expires_at datetime "License expires at"
+  is_original_content bool "Original content" default=1
+  source_url url "Source URL"
+  is_cached bool "Cached"
+  cache_expires_at datetime "Cache expires at"
+  optimized_path text "Optimized path"
+  version int "Version" default=1
+
+entity kvfx_media_asset_tags "Media asset tag" "Media asset tags" title=tag_name group="Media"
+  media_asset ref(kvfx_media_assets) "Media asset"
+  tag_name text "Tag name"
+  tag_category text "Tag category"
+  is_user_generated bool "User generated" default=1
+  is_ai_generated bool "AI generated"
+  confidence decimal "Confidence"
+
+entity kvfx_media_asset_versions "Media asset version" "Media asset versions" title=media_asset+generated_at date=generated_at group="Media"
+  media_asset ref(kvfx_media_assets) "Media asset"
+  version text "Version"
+  file_path file "File path"
+  file_size int "File size"
+  width int "Width"
+  height int "Height"
+  quality select(SD480|HD720|HD1080|QHD1440|UHD4K|UHD8K) "Quality"
+  bitrate int "Bitrate"
+  is_active bool "Active" default=1
+  generated_at datetime "Generated at"
+  status status(Pending|Processing|Completed|Failed|Cancelled) "Status"
+
+entity kvfx_media_collections "Media collection" "Media collections" title=name date=last_updated owner=user group="Media"
+  name text "Name"
+  description long "Description"
+  user user "User"
+  is_public bool "Public"
+  thumbnail_url image "Thumbnail URL"
+  item_count int "Item count"
+  last_updated date "Last updated"
+  tags tags "Tags"
+  ai_generated_description long "AI generated description"
+  ai_generated_tags tags "AI generated tags"
+  version int "Version" default=1
+
+entity kvfx_timelines "Timeline" "Timelines" title=project group="Editing"
+  project ref(kvfx_projects) "Project"
+  duration decimal "Duration"
+  playhead_position decimal "Playhead position"
+  zoom_level decimal "Zoom level" default=1.0
+  snap_mode int "Snap mode"
+  version int "Version" default=1
+
+entity kvfx_timeline_tracks "Timeline track" "Timeline tracks" title=name group="Editing"
+  timeline ref(kvfx_timelines) "Timeline"
+  name text "Name"
+  type select(Video|Audio|Title|Subtitle|Effect|Adjustment|Color|Image) "Type"
+  order int "Order"
+  is_locked bool "Locked"
+  is_visible bool "Visible" default=1
+  is_muted bool "Muted"
+  volume decimal "Volume" default=1.0
+  color color "Color"
+  height int "Height" default=60
+  version int "Version" default=1
+
+entity kvfx_timeline_clips "Timeline clip" "Timeline clips" title=name group="Editing"
+  track ref(kvfx_timeline_tracks) "Track"
+  media_asset ref(kvfx_media_assets) "Media asset"
+  name text "Name"
+  type select(Video|Audio|Image|Text|Color|Effect|Transition|Generated|AI) "Type"
+  start_time decimal "Start time"
+  duration decimal "Duration"
+  media_start_time decimal "Media start time"
+  media_end_time decimal "Media end time"
+  speed decimal "Speed" default=1.0
+  is_reversed bool "Reversed"
+  volume decimal "Volume" default=1.0
+  opacity decimal "Opacity" default=1.0
+  blend_mode select(Normal|Multiply|Screen|Overlay|Soft light|Hard light|Color dodge|Color burn|Darken|Lighten|Difference|Exclusion) "Blend mode"
+  color color "Color"
+  text long "Text"
+  generated_content html "Generated content"
+  version int "Version" default=1
+
+entity kvfx_timeline_markers "Timeline marker" "Timeline markers" title=name group="Editing"
+  timeline ref(kvfx_timelines) "Timeline"
+  name text "Name"
+  description long "Description"
+  position decimal "Position"
+  type select(Generic|Chapter|Cue|Comment|Beat|Segment) "Type"
+  color color "Color"
+  version int "Version" default=1
+
+entity kvfx_effects "Effect" "Effects" title=name group="Editing"
+  name text "Name"
+  display_name text "Display name"
+  description long "Description"
+  type select(Blur|Sharpen|Brightness|Contrast|Saturation|Hue|Gamma|Exposure|Highlights|Shadows|Color balance|Color wheel|Curves|Levels|White balance|LUT|Chroma key|Vintage|Cinematic|Black and white|Sepia|Cross process|Bleach|Vignette|Film grain|Motion blur|Directional blur|Radial blur|Zoom blur|Stabilization|Slow motion|Time remap|Fisheye|Barrel|Pinch|Twirl|Ripple|Wave|Lens|Perspective|Rain|Snow|Fire|Smoke|Sparks|Lightning|Bubbles|Leaves|Stars|Data mosh|Digital noise|RGB split|Pixelate|Scanlines|VHS|Bad TV|Static|Motion tracking|Face tracking|Object removal|Green screen|AI enhancement|Super resolution|Noise reduction|Stabilization AI|Reverb|Echo|Delay|Chorus|Flanger|Phaser|Distortion audio|EQ|Compressor|Noise gate|De esser|Auto tune) "Type"
+  category select(Color|Style|Motion|Distortion|Particle|Glitch|Audio|AI|Composite) "Category"
+  icon_url url "Icon URL"
+  preview_url url "Preview URL"
+  is_built_in bool "Built in" default=1
+  is_enabled bool "Enabled" default=1
+  intensity decimal "Intensity" default=1.0
+  order int "Order"
+  clip ref(kvfx_timeline_clips) "Clip"
+  track ref(kvfx_timeline_tracks) "Track"
+  shader_code text "Shader code"
+  plugin_path text "Plugin path"
+  requires_gpu bool "Requires gpu"
+  version text "Version"
+  author text "Author"
+  license text "License"
+  cpu_usage decimal "Cpu usage"
+  gpu_usage decimal "Gpu usage"
+  memory_usage int "Memory usage"
+  supports_real_time_preview bool "Supports real time preview" default=1
+  requires_pre_render bool "Requires pre render"
+  cache_strategy text "Cache strategy"
+
+entity kvfx_effect_parameters "Effect parameter" "Effect parameters" title=name parent=kvfx_effects
+  name text "Name"
+  display_name text "Display name"
+  type select(Float|Int|Bool|String|Color|Vector2|Vector3|Vector4|Texture|File|Dropdown|Range|Curve|Gradient|Point|Rectangle|Custom) "Type"
+  value text "Value"
+  default_value text "Default value"
+  min_value text "Min value"
+  max_value text "Max value"
+  step_value text "Step value"
+  is_animatable bool "Animatable" default=1
+  description long "Description"
+  group_name text "Group name"
+  unit text "Unit"
+  options tags "Options"
+  expression text "Expression"
+
+entity kvfx_effect_dependencies "Effect dependency" "Effect dependencies" title=name group="Editing"
+  effect ref(kvfx_effects) "Effect"
+  name text "Name"
+  type select(Success|Info|Error|Float) "Type"
+  version text "Version"
+  url url "URL"
+  is_required bool "Required" default=1
+  is_installed bool "Installed"
+  install_path text "Install path"
+
+entity kvfx_keyframes "Keyframe" "Keyframes" title=property_name group="Editing"
+  effect ref(kvfx_effects) "Effect"
+  parameter ref(kvfx_effect_parameters) "Parameter"
+  clip ref(kvfx_timeline_clips) "Clip"
+  property_name text "Property name"
+  time_position decimal "Time position"
+  value text "Value"
+  interpolation select(Linear|Bezier|Hold|Smooth|Spline) "Interpolation"
+  easing select(Linear|Ease in|Ease out|Ease in out|Ease in cubic|Ease out cubic|Ease in out cubic|Ease in quart|Ease out quart|Ease in out quart|Bounce|Elastic|Back) "Easing"
+  in_tangent_x decimal "In tangent x"
+  in_tangent_y decimal "In tangent y"
+  out_tangent_x decimal "Out tangent x"
+  out_tangent_y decimal "Out tangent y"
+  is_selected bool "Selected"
+  is_locked bool "Locked"
+  version int "Version" default=1
+
+entity kvfx_transitions "Transition" "Transitions" title=name group="Editing"
+  in_clip ref(kvfx_timeline_clips) "In clip"
+  out_clip ref(kvfx_timeline_clips) "Out clip"
+  type select(Cut|Fade|Dissolve|Wipe|Slide|Push|Iris|Clock|Radial|Zoom|Flip|Cube|Blinds|Checkerboard|Pixelate|Morph|Luma|Chroma|Custom) "Type"
+  name text "Name"
+  duration decimal "Duration"
+  start_time decimal "Start time"
+  preview_url url "Preview URL"
+  shader_code text "Shader code"
+  version int "Version" default=1
+
+entity kvfx_vsx_processors "Vsx processor" "Vsx processors" title=name date=last_used group="Render engine"
+  name text "Name"
+  display_name text "Display name"
+  description long "Description"
+  version text "Version"
+  is_built_in bool "Built in" default=1
+  is_active bool "Active" default=1
+  author text "Author"
+  license text "License"
+  supported_formats tags "Supported formats"
+  requires_gpu bool "Requires gpu"
+  minimum_gpu text "Minimum gpu"
+  minimum_memory_mb int "Minimum memory mb"
+  minimum_cpu text "Minimum cpu"
+  average_processing_speed decimal "Average processing speed"
+  memory_usage_mb decimal "Memory usage mb"
+  cpu_usage_percentage percent "Cpu usage percentage"
+  gpu_usage_percentage percent "Gpu usage percentage"
+  supports_parallel_processing bool "Supports parallel processing"
+  supports_real_time_preview bool "Supports real time preview"
+  executable_path text "Executable path"
+  configuration_file text "Configuration file"
+  quality_score decimal "Quality score"
+  processed_frames int "Processed frames"
+  total_processing_time time "Total processing time"
+  crash_count int "Crash count"
+  last_used date "Last used"
+
+entity kvfx_vsx_render_engines "Vsx render engine" "Vsx render engines" title=name date=last_used group="Render engine"
+  name text "Name"
+  version text "Version"
+  is_active bool "Active" default=1
+  priority int "Priority"
+  supports_hardware_acceleration bool "Supports hardware acceleration"
+  supported_gp_us tags "Supported gp us"
+  supports_nvenc bool "Supports nvenc"
+  supports_quick_sync bool "Supports quick sync"
+  supports_amf bool "Supports amf"
+  max_concurrent_jobs int "Max concurrent jobs" default=1
+  max_memory_usage_mb int "Max memory usage mb"
+  thread_count int "Thread count"
+  total_jobs_processed int "Total jobs processed"
+  total_frames_rendered int "Total frames rendered"
+  total_render_time time "Total render time"
+  average_render_speed decimal "Average render speed"
+  failed_jobs int "Failed jobs"
+  last_used date "Last used"
+
+entity kvfx_vsx_caches "Vsx cache" "Vsx caches" title=key date=last_accessed_at group="Render engine"
+  key text "Key"
+  file_path file "File path"
+  file_size_bytes int "File size bytes"
+  expires_at datetime "Expires at"
+  last_accessed_at datetime "Last accessed at"
+  access_count int "Access count"
+  is_compressed bool "Compressed"
+  original_source text "Original source"
+  tags tags "Tags"
+  generation_time time "Generation time"
+  compression_ratio decimal "Compression ratio"
+  original_size_bytes int "Original size bytes"
+  version int "Version" default=1
+
+entity kvfx_vsx_shaders "Vsx shader" "Vsx shaders" title=name date=compiled_at group="Render engine"
+  name text "Name"
+  display_name text "Display name"
+  description long "Description"
+  effect_type select(Blur|Sharpen|Brightness|Contrast|Saturation|Hue|Gamma|Exposure|Highlights|Shadows|Color balance|Color wheel|Curves|Levels|White balance|LUT|Chroma key|Vintage|Cinematic|Black and white|Sepia|Cross process|Bleach|Vignette|Film grain|Motion blur|Directional blur|Radial blur|Zoom blur|Stabilization|Slow motion|Time remap|Fisheye|Barrel|Pinch|Twirl|Ripple|Wave|Lens|Perspective|Rain|Snow|Fire|Smoke|Sparks|Lightning|Bubbles|Leaves|Stars|Data mosh|Digital noise|RGB split|Pixelate|Scanlines|VHS|Bad TV|Static|Motion tracking|Face tracking|Object removal|Green screen|AI enhancement|Super resolution|Noise reduction|Stabilization AI|Reverb|Echo|Delay|Chorus|Flanger|Phaser|Distortion audio|EQ|Compressor|Noise gate|De esser|Auto tune) "Effect type"
+  category select(Color|Style|Motion|Distortion|Particle|Glitch|Audio|AI|Composite) "Category"
+  shader_code auto(VS-) "Shader code"
+  shader_language text "Shader language"
+  version text "Version"
+  author text "Author"
+  license text "License"
+  is_compiled bool "Compiled"
+  compiled_at datetime "Compiled at"
+  compilation_errors text "Compilation errors"
+  compiler_version text "Compiler version"
+  is_optimized bool "Optimized"
+  average_execution_time_ms decimal "Average execution time ms"
+  memory_usage_bytes int "Memory usage bytes"
+  complexity_score int "Complexity score"
+  usage_count int "Usage count"
+  average_rating decimal "Average rating"
+  rating_count int "Rating count"
+  last_used date "Last used"
+
+entity kvfx_shader_parameters "Shader parameter" "Shader parameters" title=name parent=kvfx_vsx_shaders
+  name text "Name"
+  display_name text "Display name"
+  shader_variable_name text "Shader variable name"
+  type select(Float|Int|Bool|String|Color|Vector2|Vector3|Vector4|Texture|File|Dropdown|Range|Curve|Gradient|Point|Rectangle|Custom) "Type"
+  default_value text "Default value"
+  min_value text "Min value"
+  max_value text "Max value"
+  description long "Description"
+  is_required bool "Required" default=1
+  is_animatable bool "Animatable" default=1
+  ui_hint text "Ui hint"
+
+entity kvfx_shader_textures "Shader texture" "Shader textures" title=name group="Render engine"
+  shader ref(kvfx_vsx_shaders) "Shader"
+  name text "Name"
+  shader_slot text "Shader slot"
+  description long "Description"
+  is_required bool "Required" default=1
+  supported_formats tags "Supported formats"
+  default_texture_path text "Default texture path"
+
+entity kvfx_shader_buffers "Shader buffer" "Shader buffers" title=name group="Render engine"
+  shader ref(kvfx_vsx_shaders) "Shader"
+  name text "Name"
+  shader_slot text "Shader slot"
+  description long "Description"
+  data_type text "Data type"
+  size_bytes int "Size bytes"
+  is_constant bool "Constant"
+  is_structured bool "Structured"
+
+entity kvfx_vsx_plugins "Vsx plugin" "Vsx plugins" title=name date=installed_at group="Render engine"
+  name text "Name"
+  display_name text "Display name"
+  description long "Description"
+  version text "Version"
+  author text "Author"
+  website url "Website"
+  license text "License"
+  is_active bool "Active" default=1
+  is_verified bool "Verified"
+  plugin_path text "Plugin path"
+  dependencies tags "Dependencies"
+  configuration_file text "Configuration file"
+  documentation_path text "Documentation path"
+  supported_platforms tags "Supported platforms"
+  installed_at datetime "Installed at"
+  last_updated date "Last updated"
+  update_url url "Update URL"
+  auto_update bool "Auto update"
+  latest_version text "Latest version"
+  is_signed_by_trusted_source bool "Signed by trusted source"
+  permissions tags "Permissions"
+  load_time_ms int "Load time ms"
+  memory_usage_mb int "Memory usage mb"
+  usage_count int "Usage count"
+  crash_count int "Crash count"
+  average_rating decimal "Average rating"
+  rating_count int "Rating count"
+  last_used date "Last used"
+
+entity kvfx_albums "Album" "Albums" title=title date=published_at owner=user group="Albums and music"
+  title text "Title"
+  description long "Description"
+  thumbnail_url image "Thumbnail URL"
+  user user "User"
+  type select(Photo|Video|Mixed|Slideshow|Collage|Portfolio|Wedding|Travel|Family|Corporate|Photo slideshow|Video montage|Birthday|Baby|Graduation|Anniversary|Holiday|Memorial|Custom) "Type"
+  status status(Draft|In progress|Completed|Published|Archived) "Status"
+  is_public bool "Public"
+  share_link url "Share link"
+  published_at datetime "Published at"
+  template ref(kvfx_templates) "Template"
+  theme_name text "Theme name"
+  total_duration decimal "Total duration"
+  output_quality select(SD480|HD720|HD1080|QHD1440|UHD4K|UHD8K) "Output quality"
+  frame_rate decimal "Frame rate" default=30.0
+  include_audio bool "Include audio" default=1
+  master_volume decimal "Master volume" default=1.0
+  auto_arrange_photos bool "Auto arrange photos" default=1
+  auto_select_music bool "Auto select music" default=1
+  auto_generate_transitions bool "Auto generate transitions" default=1
+  ai_generated_narration long "AI generated narration"
+  ai_generated_tags tags "AI generated tags"
+  ai_analysis_summary long "AI analysis summary"
+  view_count int "View count"
+  share_count int "Share count"
+  download_count int "Download count"
+  average_rating decimal "Average rating"
+  rating_count int "Rating count"
+  last_viewed_at datetime "Last viewed at"
+  version int "Version" default=1
+
+entity kvfx_album_slides "Album slide" "Album slides" title=title parent=kvfx_albums
+  order int "Order"
+  duration decimal "Duration" default=3.0
+  type select(Photo|Video|Text|Title|Credits|Transition|Blank) "Type"
+  media_asset ref(kvfx_media_assets) "Media asset"
+  title text "Title"
+  subtitle text "Subtitle"
+  text long "Text"
+  in_transition select(None|Fade|Slide|Push|Wipe|Zoom|Rotate|Flip|Dissolve|Iris|Custom) "In transition"
+  out_transition select(None|Fade|Slide|Push|Wipe|Zoom|Rotate|Flip|Dissolve|Iris|Custom) "Out transition"
+  transition_duration decimal "Transition duration" default=0.5
+  background_color color "Background color"
+  background_image_url image "Background image URL"
+  has_ken_burns_effect bool "Has ken burns effect"
+  ken_burns_start_scale decimal "Ken burns start scale" default=1.0
+  ken_burns_end_scale decimal "Ken burns end scale" default=1.2
+  ken_burns_direction text "Ken burns direction"
+  font_family text "Font family"
+  font_size decimal "Font size"
+  font_color color "Font color"
+  font_weight select(Thin|Extra light|Light|Normal|Medium|Semi bold|Bold|Extra bold|Black) "Font weight"
+  text_alignment select(Left|Center|Right|Justify) "Text alignment"
+  vertical_alignment select(Top|Middle|Bottom) "Vertical alignment"
+  x decimal "X" default=0.5
+  y decimal "Y" default=0.5
+  width decimal "Width" default=1.0
+  height decimal "Height" default=1.0
+  rotation decimal "Rotation"
+  opacity decimal "Opacity" default=1.0
+  auto_enhanced bool "Auto enhanced"
+  ai_generated_caption text "AI generated caption"
+  version int "Version" default=1
+
+entity kvfx_music_tracks "Music track" "Music tracks" title=title group="Albums and music"
+  title text "Title"
+  artist text "Artist"
+  album text "Album"
+  genre text "Genre"
+  duration decimal "Duration"
+  file_path file "File path"
+  thumbnail_url image "Thumbnail URL"
+  quality select(Low|Medium|High|Very high) "Quality"
+  sample_rate select(22050 hz|44100 hz|48000 hz|96000 hz|192000 hz) "Sample rate"
+  channels int "Channels" default=2
+  bitrate int "Bitrate" default=320
+  license_type text "License type"
+  is_royalty_free bool "Royalty free" default=1
+  is_built_in bool "Built in"
+  source_url url "Source URL"
+  license_cost money "License cost"
+  mood text "Mood"
+  tempo text "Tempo"
+  ai_tags tags "AI tags"
+  energy_level decimal "Energy level"
+  version int "Version" default=1
+
+entity kvfx_album_music_tracks "Album music track" "Album music tracks" title=album+music_track group="Albums and music"
+  album ref(kvfx_albums) "Album"
+  music_track ref(kvfx_music_tracks) "Music track"
+  order int "Order"
+  start_time decimal "Start time"
+  duration decimal "Duration"
+  volume decimal "Volume" default=1.0
+  fade_in_duration decimal "Fade in duration"
+  fade_out_duration decimal "Fade out duration"
+  loop bool "Loop"
+  is_active bool "Active" default=1
+
+entity kvfx_album_export_settings "Album export setting" "Album export settings" title=title group="Albums and music"
+  album ref(kvfx_albums) "Album"
+  quality select(SD480|HD720|HD1080|QHD1440|UHD4K|UHD8K) "Quality"
+  video_codec select(H264|H265|VP8|VP9|AV1|Pro res|DNx HD|MJPEG) "Video codec"
+  audio_codec select(AAC|MP3|FLAC|WAV|OGG|AC3|PCM) "Audio codec"
+  format select(MP4|MOV|AVI|MKV|Web M|GIF|JPG|PNG|PDF|MP3|WAV|AAC|FLAC) "Format"
+  frame_rate decimal "Frame rate" default=30.0
+  video_bitrate int "Video bitrate" default=8000
+  audio_bitrate int "Audio bitrate" default=192
+  include_watermark bool "Include watermark"
+  watermark_image_path image "Watermark image path"
+  watermark_position select(Top left|Top center|Top right|Middle left|Middle center|Middle right|Bottom left|Bottom center|Bottom right) "Watermark position"
+  watermark_opacity decimal "Watermark opacity" default=0.7
+  watermark_size decimal "Watermark size" default=0.1
+  title text "Title"
+  description long "Description"
+  author text "Author"
+  copyright text "Copyright"
+  tags tags "Tags"
+
+entity kvfx_album_shares "Album share" "Album shares" title=album+shared_at date=shared_at group="Albums and music"
+  album ref(kvfx_albums) "Album"
+  platform select(You tube|Vimeo|Facebook|Instagram|Tik tok|Twitter|Linked in|Dropbox|Google drive|One drive|Email|Link) "Platform"
+  share_url url "Share URL"
+  share_id text "Share"
+  shared_at datetime "Shared at"
+  expires_at datetime "Expires at"
+  is_active bool "Active" default=1
+  allow_download bool "Allow download" default=1
+  allow_comments bool "Allow comments" default=1
+  max_views int "Max views"
+  view_count int "View count"
+  download_count int "Download count"
+  last_accessed_at datetime "Last accessed at"
+  version int "Version" default=1
+
+entity kvfx_templates "Template" "Templates" title=name date=last_updated public path=video-templates publicwhere="is_active = 1" group="Templates"
+  name text "Name"
+  display_name text "Display name"
+  description long "Description"
+  category select(Personal|Business|Educational|Entertainment|Marketing|Social|Events) "Category"
+  album_type select(Wedding|Birthday|Travel|Baby|Graduation|Anniversary|Holiday|Corporate|Custom) "Album type"
+  thumbnail_url image "Thumbnail URL"
+  preview_video_url file "Preview video URL"
+  is_built_in bool "Built in" default=1
+  is_active bool "Active" default=1 private
+  is_premium bool "Premium"
+  tags tags "Tags"
+  usage_count int "Usage count"
+  rating decimal "Rating"
+  rating_count int "Rating count"
+  allows_customization bool "Allows customization" default=1
+  author text "Author"
+  version text "Version"
+  last_updated date "Last updated"
+  license text "License"
+
+entity kvfx_template_slides "Template slide" "Template slides" title=title parent=kvfx_templates
+  order int "Order"
+  type select(Photo|Video|Text|Title|Credits|Transition|Blank) "Type"
+  title text "Title"
+  duration decimal "Duration"
+  in_transition select(None|Fade|Slide|Push|Wipe|Zoom|Rotate|Flip|Dissolve|Iris|Custom) "In transition"
+  out_transition select(None|Fade|Slide|Push|Wipe|Zoom|Rotate|Flip|Dissolve|Iris|Custom) "Out transition"
+  transition_duration decimal "Transition duration"
+  layout_template text "Layout template"
+
+entity kvfx_content_placeholders "Content placeholder" "Content placeholders" title=name group="Website"
+  slide ref(kvfx_template_slides) "Slide"
+  name text "Name"
+  x decimal "X"
+  y decimal "Y"
+  width decimal "Width"
+  height decimal "Height"
+  is_required bool "Required" default=1
+  default_content html "Default content"
+
+entity kvfx_template_effects "Template effect" "Template effects" title=name group="Templates"
+  template ref(kvfx_templates) "Template"
+  type select(Blur|Sharpen|Brightness|Contrast|Saturation|Hue|Gamma|Exposure|Highlights|Shadows|Color balance|Color wheel|Curves|Levels|White balance|LUT|Chroma key|Vintage|Cinematic|Black and white|Sepia|Cross process|Bleach|Vignette|Film grain|Motion blur|Directional blur|Radial blur|Zoom blur|Stabilization|Slow motion|Time remap|Fisheye|Barrel|Pinch|Twirl|Ripple|Wave|Lens|Perspective|Rain|Snow|Fire|Smoke|Sparks|Lightning|Bubbles|Leaves|Stars|Data mosh|Digital noise|RGB split|Pixelate|Scanlines|VHS|Bad TV|Static|Motion tracking|Face tracking|Object removal|Green screen|AI enhancement|Super resolution|Noise reduction|Stabilization AI|Reverb|Echo|Delay|Chorus|Flanger|Phaser|Distortion audio|EQ|Compressor|Noise gate|De esser|Auto tune) "Type"
+  name text "Name"
+  start_time decimal "Start time"
+  duration decimal "Duration"
+  applies_to text "Applies to"
+
+entity kvfx_template_transitions "Template transition" "Template transitions" title=name group="Templates"
+  template ref(kvfx_templates) "Template"
+  type select(Cut|Fade|Dissolve|Wipe|Slide|Push|Iris|Clock|Radial|Zoom|Flip|Cube|Blinds|Checkerboard|Pixelate|Morph|Luma|Chroma|Custom) "Type"
+  name text "Name"
+  duration decimal "Duration"
+
+entity kvfx_template_music "Template music" "Template music" title=template group="Albums and music"
+  template ref(kvfx_templates) "Template"
+  music_url url "Music URL"
+  music_title text "Music title"
+  artist text "Artist"
+  duration decimal "Duration"
+  loop_enabled bool "Loop enabled"
+  volume decimal "Volume" default=1.0
+  fade_in_duration decimal "Fade in duration"
+  fade_out_duration decimal "Fade out duration"
+
+entity kvfx_template_customization_options "Template customization option" "Template customization options" title=name parent=kvfx_templates
+  name text "Name"
+  display_name text "Display name"
+  category text "Category"
+  type select(Float|Int|Bool|String|Color|Vector2|Vector3|Vector4|Texture|File|Dropdown|Range|Curve|Gradient|Point|Rectangle|Custom) "Type"
+  default_value text "Default value"
+  options tags "Options"
+
+entity kvfx_render_jobs "Render job" "Render jobs" title=name date=queued_at owner=user group="Rendering"
+  name text "Name"
+  user user "User"
+  project ref(kvfx_projects) "Project"
+  album ref(kvfx_albums) "Album"
+  timeline ref(kvfx_timelines) "Timeline"
+  type select(Video export|Album export|Preview generation|Thumbnail generation|Audio export|Frame export) "Type"
+  status status(Pending|Queued|Starting|Processing|Completed|Failed|Cancelled|Paused) "Status"
+  priority select(Low|Normal|High|Critical) "Priority"
+  progress decimal "Progress"
+  status_message long "Status message"
+  error_message long "Error message"
+  error_stack_trace text "Error stack trace"
+  queued_at datetime "Queued at"
+  started_at datetime "Started at"
+  completed_at datetime "Completed at"
+  failed_at datetime "Failed at"
+  estimated_time_remaining time "Estimated time remaining"
+  actual_render_time time "Actual render time"
+  output_path text "Output path"
+  output_url url "Output URL"
+  thumbnail_url image "Thumbnail URL"
+  output_file_size int "Output file size"
+  output_checksum text "Output checksum"
+  cpu_usage decimal "Cpu usage"
+  gpu_usage decimal "Gpu usage"
+  memory_usage_mb decimal "Memory usage mb"
+  disk_usage_mb decimal "Disk usage mb"
+  renderer_node_id text "Renderer node"
+  renderer_version text "Renderer version"
+  use_hardware_acceleration bool "Use hardware acceleration" default=1
+  render_speed decimal "Render speed"
+  total_frames int "Total frames"
+  rendered_frames int "Rendered frames"
+  average_frame_time decimal "Average frame time"
+  retry_count int "Retry count"
+  max_retries int "Max retries" default=3
+  retry_delay time "Retry delay"
+  next_retry_at datetime "Next retry at"
+  cancel_reason long "Cancel reason"
+  depends_on_jobs tags "Depends on jobs"
+  can_run_in_parallel bool "Can run in parallel" default=1
+  enable_detailed_logging bool "Enable detailed logging"
+  notify_on_complete bool "Notify on complete" default=1
+  notify_on_error bool "Notify on error" default=1
+  webhook_url url "Webhook URL"
+  estimated_cost money "Estimated cost"
+  actual_cost money "Actual cost"
+  compute_units_used int "Compute units used"
+  billing_transaction_id text "Billing transaction"
+  version int "Version" default=1
+
+entity kvfx_render_job_logs "Render job log" "Render job logs" title=message date=timestamp group="Rendering"
+  render_job ref(kvfx_render_jobs) "Render job"
+  timestamp datetime "Timestamp"
+  level select(Trace|Debug|Information|Warning|Error|Critical) "Level"
+  message long "Message"
+  details long "Details"
+  source text "Source"
+  category text "Category"
+  frame_number int "Frame number"
+  time_position decimal "Time position"
+
+entity kvfx_render_job_steps "Render job step" "Render job steps" title=name parent=kvfx_render_jobs
+  order int "Order"
+  name text "Name"
+  description long "Description"
+  status status(Pending|Queued|Starting|Processing|Completed|Failed|Cancelled|Paused) "Status"
+  progress decimal "Progress"
+  started_at datetime "Started at"
+  completed_at datetime "Completed at"
+  duration time "Duration"
+  error_message long "Error message"
+  is_optional bool "Optional"
+  can_retry bool "Can retry" default=1
+  retry_count int "Retry count"
+  version int "Version" default=1
+
+entity kvfx_render_settings "Render setting" "Render settings" title=title group="Rendering"
+  render_job ref(kvfx_render_jobs) "Render job"
+  quality select(SD480|HD720|HD1080|QHD1440|UHD4K|UHD8K) "Quality"
+  video_codec select(H264|H265|VP8|VP9|AV1|Pro res|DNx HD|MJPEG) "Video codec"
+  width int "Width" default=1920
+  height int "Height" default=1080
+  frame_rate decimal "Frame rate" default=30.0
+  video_bitrate int "Video bitrate" default=8000
+  video_profile text "Video profile"
+  video_level text "Video level"
+  key_frame_interval int "Key frame interval" default=30
+  audio_codec select(AAC|MP3|FLAC|WAV|OGG|AC3|PCM) "Audio codec"
+  sample_rate select(22050 hz|44100 hz|48000 hz|96000 hz|192000 hz) "Sample rate"
+  audio_channels int "Audio channels" default=2
+  audio_bitrate int "Audio bitrate" default=192
+  include_audio bool "Include audio" default=1
+  format select(MP4|MOV|AVI|MKV|Web M|GIF|JPG|PNG|PDF|MP3|WAV|AAC|FLAC) "Format"
+  output_filename text "Output filename"
+  output_directory text "Output directory"
+  export_quality select(Preview|Low|Medium|High|Ultra|Lossless) "Export quality"
+  compression_level decimal "Compression level" default=0.7
+  use2_pass bool "Use2 pass"
+  optimize_for_web bool "Optimize for web" default=1
+  enable_hardware_acceleration bool "Enable hardware acceleration" default=1
+  hardware_acceleration_type text "Hardware acceleration type"
+  enable_gpu_decode bool "Enable gpu decode" default=1
+  enable_gpu_encode bool "Enable gpu encode" default=1
+  denoise_video bool "Denoise video"
+  stabilize_video bool "Stabilize video"
+  auto_color_correction bool "Auto color correction"
+  sharpening decimal "Sharpening"
+  noise_reduction decimal "Noise reduction"
+  title text "Title"
+  description long "Description"
+  author text "Author"
+  copyright text "Copyright"
+  tags tags "Tags"
+  include_watermark bool "Include watermark"
+  watermark_image_path image "Watermark image path"
+  watermark_position select(Top left|Top center|Top right|Middle left|Middle center|Middle right|Bottom left|Bottom center|Bottom right) "Watermark position"
+  watermark_opacity decimal "Watermark opacity" default=0.8
+  watermark_scale decimal "Watermark scale" default=0.1
+  custom_f_fmpeg_args tags "Custom f fmpeg args"
+  preserve_source_metadata bool "Preserve source metadata" default=1
+  upload_to_cloud bool "Upload to cloud"
+  cloud_provider select(Azure|AWS|Google cloud|Dropbox|One drive) "Cloud provider"
+  cloud_path text "Cloud path"
+  generate_share_link bool "Generate share link"
+  start_time decimal "Start time"
+  end_time decimal "End time"
+  render_full_timeline bool "Render full timeline" default=1
+  generate_thumbnail bool "Generate thumbnail" default=1
+  thumbnail_time decimal "Thumbnail time" default=1.0
+  generate_preview bool "Generate preview"
+  preview_duration int "Preview duration" default=30
+
+entity kvfx_render_queues "Render queue" "Render queues" title=name date=last_job_completed_at group="Rendering"
+  name text "Name"
+  is_active bool "Active" default=1
+  max_concurrent_jobs int "Max concurrent jobs" default=2
+  current_active_jobs int "Current active jobs"
+  min_priority select(Low|Normal|High|Critical) "Min priority"
+  supported_job_types tags "Supported job types"
+  max_cpu_usage decimal "Max cpu usage" default=80.0
+  max_memory_usage_mb decimal "Max memory usage mb" default=8192.0
+  max_disk_usage_mb decimal "Max disk usage mb" default=10240.0
+  total_jobs_processed int "Total jobs processed"
+  successful_jobs int "Successful jobs"
+  failed_jobs int "Failed jobs"
+  total_render_time time "Total render time"
+  last_job_completed_at datetime "Last job completed at"
+  version int "Version" default=1
+
+entity kvfx_ai_tasks "AI task" "AI tasks" title=name date=started_at owner=user group="AI"
+  name text "Name"
+  description long "Description"
+  type select(Text to video|Image to video|Video enhancement|Scene detection|Object tracking|Face detection|Speech to text|Text to speech|Music generation|Auto edit|Color grading|Audio cleanup|Upscaling|Style transfer) "Type"
+  provider select(Open AI|Azure|Local|Stability|Runway|Midjourney|Custom) "Provider"
+  project ref(kvfx_projects) "Project"
+  user user "User"
+  prompt text "Prompt"
+  input_files tags "Input files"
+  output_files tags "Output files"
+  status status(Pending|Processing|Completed|Failed|Cancelled) "Status"
+  progress decimal "Progress"
+  status_message long "Status message"
+  started_at datetime "Started at"
+  completed_at datetime "Completed at"
+  estimated_time_remaining time "Estimated time remaining"
+  confidence decimal "Confidence"
+  error_message long "Error message"
+  cost money "Cost"
+  tokens_used int "Tokens used"
+  compute_units_used int "Compute units used"
+  billing_id text "Billing"
+  version int "Version" default=1
+
+entity kvfx_ai_task_logs "AI task log" "AI task logs" title=message date=timestamp group="AI"
+  task ref(kvfx_ai_tasks) "Task"
+  timestamp datetime "Timestamp"
+  level select(Trace|Debug|Information|Warning|Error|Critical) "Level"
+  message long "Message"
+
+entity kvfx_ai_models "AI model" "AI models" title=name group="AI"
+  name text "Name"
+  display_name text "Display name"
+  description long "Description"
+  provider select(Open AI|Azure|Local|Stability|Runway|Midjourney|Custom) "Provider"
+  task_type select(Text to video|Image to video|Video enhancement|Scene detection|Object tracking|Face detection|Speech to text|Text to speech|Music generation|Auto edit|Color grading|Audio cleanup|Upscaling|Style transfer) "Task type"
+  version text "Version"
+  model_id text "Model"
+  api_endpoint text "API endpoint"
+  supported_input_formats tags "Supported input formats"
+  supported_output_formats tags "Supported output formats"
+  is_active bool "Active" default=1
+  requires_api_key bool "Requires API key"
+  is_local bool "Local"
+  local_model_path text "Local model path"
+  average_processing_time decimal "Average processing time"
+  cost_per_operation decimal "Cost per operation"
+  quality_score decimal "Quality score"
+  usage_count int "Usage count"
+  model_size_bytes int "Model size bytes"
+  license text "License"
+  author text "Author"
+
+entity kvfx_ai_prompt_templates "AI prompt template" "AI prompt templates" title=name group="Templates"
+  name text "Name"
+  display_name text "Display name"
+  description long "Description"
+  task_type select(Text to video|Image to video|Video enhancement|Scene detection|Object tracking|Face detection|Speech to text|Text to speech|Music generation|Auto edit|Color grading|Audio cleanup|Upscaling|Style transfer) "Task type"
+  template text "Template"
+  usage_count int "Usage count"
+  success_rate decimal "Success rate"
+  average_rating decimal "Average rating"
+  rating_count int "Rating count"
+  tags tags "Tags"
+  category select(Personal|Business|Educational|Entertainment|Marketing|Social|Events) "Category"
+  is_built_in bool "Built in" default=1
+  is_active bool "Active" default=1
+  version int "Version" default=1
+
+entity kvfx_prompt_parameters "Prompt parameter" "Prompt parameters" title=name
+  template ref(kvfx_ai_prompt_templates) "Template"
+  name text "Name"
+  display_name text "Display name"
+  description long "Description"
+  type select(Float|Int|Bool|String|Color|Vector2|Vector3|Vector4|Texture|File|Dropdown|Range|Curve|Gradient|Point|Rectangle|Custom) "Type"
+  is_required bool "Required" default=1
+  default_value text "Default value"
+  placeholder_text long "Placeholder text"
+  options tags "Options"
+
+entity kvfx_prompt_examples "Prompt example" "Prompt examples" title=name
+  template ref(kvfx_ai_prompt_templates) "Template"
+  name text "Name"
+  generated_prompt text "Generated prompt"
+  expected_result text "Expected result"
+  sample_output_url url "Sample output URL"
+
+entity kvfx_ai_workflows "AI workflow" "AI workflows" title=name date=started_at owner=user group="AI"
+  name text "Name"
+  display_name text "Display name"
+  description long "Description"
+  project ref(kvfx_projects) "Project"
+  user user "User"
+  status status(Pending|Processing|Completed|Failed|Cancelled) "Status"
+  progress decimal "Progress"
+  current_step_index int "Current step index"
+  started_at datetime "Started at"
+  completed_at datetime "Completed at"
+  total_cost money "Total cost"
+  error_message long "Error message"
+  version int "Version" default=1
+
+entity kvfx_ai_workflow_steps "AI workflow step" "AI workflow steps" title=name parent=kvfx_ai_workflows
+  order int "Order"
+  name text "Name"
+  task_type select(Text to video|Image to video|Video enhancement|Scene detection|Object tracking|Face detection|Speech to text|Text to speech|Music generation|Auto edit|Color grading|Audio cleanup|Upscaling|Style transfer) "Task type"
+  preferred_provider select(Open AI|Azure|Local|Stability|Runway|Midjourney|Custom) "Preferred provider"
+  depends_on_steps tags "Depends on steps"
+  condition text "Condition"
+  is_optional bool "Optional"
+  continue_on_error bool "Continue on error"
+  max_retries int "Max retries" default=3
+  retry_delay time "Retry delay"
+  fallback_provider text "Fallback provider"
+  status status(Pending|Processing|Completed|Failed|Cancelled) "Status"
+  started_at datetime "Started at"
+  completed_at datetime "Completed at"
+  attempt_count int "Attempt count"
+  error_message long "Error message"
+
+entity kvfx_album_templates "Album template" "Album templates" title=name group="Albums and music"
+  name text "Name"
+  display_name text "Display name"
+  description long "Description"
+  type select(Photo|Video|Mixed|Slideshow|Collage|Portfolio|Wedding|Travel|Family|Corporate|Photo slideshow|Video montage|Birthday|Baby|Graduation|Anniversary|Holiday|Memorial|Custom) "Type"
+  preview_url url "Preview URL"
+  thumbnail_url image "Thumbnail URL"
+  is_built_in bool "Built in" default=1
+  is_premium bool "Premium"
+  tags tags "Tags"
+  usage_count int "Usage count"
+  average_rating decimal "Average rating"
+  version int "Version" default=1
+
+entity kvfx_album_slide_templates "Album slide template" "Album slide templates" title=template group="Albums and music"
+  template select(Wedding|Birthday|Travel|Baby|Graduation|Anniversary|Holiday|Corporate|Custom) "Template"
+  order int "Order"
+  type select(Photo|Video|Text|Title|Credits|Transition|Blank) "Type"
+  layout text "Layout"
+
+entity kvfx_vsx_effect_templates "Vsx effect template" "Vsx effect templates" title=name group="Render engine"
+  name text "Name"
+  display_name text "Display name"
+  description long "Description"
+  category select(Color|Style|Motion|Distortion|Particle|Glitch|Audio|AI|Composite) "Category"
+  preview_url url "Preview URL"
+  thumbnail_url image "Thumbnail URL"
+  is_premium bool "Premium"
+  parameters_json long "Parameters json"
+  shader_code text "Shader code"
+  tags tags "Tags"
+  usage_count int "Usage count"
+  average_rating decimal "Average rating"
+
+entity kvfx_detected_objects "Detected object" "Detected objects" title=label group="AI"
+  media_asset ref(kvfx_media_assets) "Media asset"
+  object_type text "Object type"
+  label text "Label"
+  confidence decimal "Confidence"
+  start_time decimal "Start time"
+  end_time decimal "End time"
+
+entity kvfx_detected_faces "Detected face" "Detected faces" title=person_name group="AI"
+  media_asset ref(kvfx_media_assets) "Media asset"
+  person_name text "Person name"
+  confidence decimal "Confidence"
+  start_time decimal "Start time"
+  end_time decimal "End time"
+
+# ---- rules
+
+# ---- figures and reports
+kpi "Projects: draft" count kvfx_projects where status = 'Draft'
+chart "Projects by status" kvfx_projects by status
+kpi "Render jobs: pending" count kvfx_render_jobs where status = 'Pending'
+chart "Render jobs by status" kvfx_render_jobs by status
+kpi "Media assets: pending" count kvfx_media_assets where processing_status = 'Pending'
+chart "Media assets by processing status" kvfx_media_assets by processing_status
+kpi "Albums: draft" count kvfx_albums where status = 'Draft'
+chart "Albums by status" kvfx_albums by status
+kpi "AI tasks: pending" count kvfx_ai_tasks where status = 'Pending'
+chart "AI tasks by status" kvfx_ai_tasks by status
+report "User preferences" kvfx_user_preferences columns user,theme,language,time_zone,ui_scale,default_export_quality
+report "User templates" kvfx_user_templates columns user,purchased_at,template,purchase_transaction_id,usage_count,last_used_at,price
+report "Projects" kvfx_projects columns title,user,type,status,completed_at,cloud_project_id
+report "Projects by status" kvfx_projects by status
+report "Project collaborators" kvfx_project_collaborators columns project,invited_at,user,role,accepted_at,status
+report "Project templates" kvfx_project_templates columns name,display_name,type,template_data,usage_count,average_rating
+report "Export settings" kvfx_export_settings columns project,format,quality,video_codec,audio_codec,video_bitrate
+report "AI analysis results" kvfx_ai_analysis_results columns media_asset,analyzed_at,analysis_type,result,confidence,model_version
+report "Media assets" kvfx_media_assets columns file_name,original_file_name,preview_path,file_size,user,type,processing_status
+report "Media assets by processing status" kvfx_media_assets by processing_status
+report "Media assets by processing job" kvfx_media_assets by processing_job
+report "Media asset tags" kvfx_media_asset_tags columns tag_name,media_asset,tag_category,confidence
+report "Media asset versions" kvfx_media_asset_versions columns media_asset,generated_at,version,file_size,width,height,quality,status
+report "Media collections" kvfx_media_collections columns name,user,item_count,last_updated,version
+report "Timelines" kvfx_timelines columns project,duration,playhead_position,zoom_level,snap_mode,version
+report "Timeline tracks" kvfx_timeline_tracks columns name,timeline,type,order,volume,height
+report "Timeline clips" kvfx_timeline_clips columns name,track,media_asset,type,start_time,duration
+report "Timeline markers" kvfx_timeline_markers columns name,timeline,position,type,version
+report "Effects" kvfx_effects columns name,display_name,type,category,intensity,order
+report "Effect dependencies" kvfx_effect_dependencies columns name,effect,type,version,install_path
+report "Keyframes" kvfx_keyframes columns property_name,effect,parameter,clip,time_position,value
+report "Transitions" kvfx_transitions columns name,in_clip,out_clip,type,duration,start_time
+report "Vsx processors" kvfx_vsx_processors columns name,display_name,version,author,license,minimum_gpu
+report "Vsx render engines" kvfx_vsx_render_engines columns name,version,priority,max_concurrent_jobs,max_memory_usage_mb,thread_count
+report "Vsx caches" kvfx_vsx_caches columns key,file_size_bytes,expires_at,last_accessed_at,access_count,original_source
+report "Vsx shaders" kvfx_vsx_shaders columns shader_code,name,display_name,effect_type,category,shader_language,version
+report "Shader textures" kvfx_shader_textures columns name,shader,shader_slot,default_texture_path
+report "Shader buffers" kvfx_shader_buffers columns name,shader,shader_slot,data_type,size_bytes
+
+# ---- working screens
+screen "Today" todo items="Projects: kvfx_projects where status = 'Draft'; Render jobs: kvfx_render_jobs where status = 'Pending'; Media assets: kvfx_media_assets where processing_status = 'Pending'; Albums: kvfx_albums where status = 'Draft'; AI tasks: kvfx_ai_tasks where status = 'Pending'; Project collaborators: kvfx_project_collaborators where status = 'Pending'; Media asset versions: kvfx_media_asset_versions where status = 'Pending'; AI workflows: kvfx_ai_workflows where status = 'Pending'" about="Everything waiting for you"
+screen "Project board" flow of=kvfx_projects states="Draft>In progress>Completed>Published>Rendering" skip="Archived,Failed,Cancelled" show=user,completed_at about="Move each project to its next step"
+screen "Render job board" flow of=kvfx_render_jobs states="Pending>Queued>Starting>Processing>Completed>Paused" skip="Failed,Cancelled" show=user,project,album,timeline lines=kvfx_render_job_steps about="Move each render job to its next step"
+screen "Media asset board" flow of=kvfx_media_assets states="Pending>Processing>Completed" skip="Failed,Cancelled" show=user,date_taken,processed_at,processing_job about="Move each media asset to its next step"
+screen "Projects month by month" pivot of=kvfx_projects rows=status cols=completed_at about="Totals for each month"
+screen "Render jobs month by month" pivot of=kvfx_render_jobs rows=project cols=queued_at about="Totals for each month"
+screen "Media assets month by month" pivot of=kvfx_media_assets rows=processing_job cols=date_taken about="Totals for each month"
+
+# ---- people
+role "Karsh VFX manager" view,create,edit,delete: kvfx_user_preferences, kvfx_user_templates, kvfx_projects, kvfx_project_settings, kvfx_project_collaborators, kvfx_project_templates, kvfx_export_settings, kvfx_ai_analysis_results, kvfx_media_assets, kvfx_media_asset_tags, kvfx_media_asset_versions, kvfx_media_collections, kvfx_timelines, kvfx_timeline_tracks, kvfx_timeline_clips, kvfx_timeline_markers, kvfx_effects, kvfx_effect_parameters, kvfx_effect_dependencies, kvfx_keyframes, kvfx_transitions, kvfx_vsx_processors, kvfx_vsx_render_engines, kvfx_vsx_caches, kvfx_vsx_shaders, kvfx_shader_parameters, kvfx_shader_textures, kvfx_shader_buffers, kvfx_vsx_plugins, kvfx_albums, kvfx_album_slides, kvfx_music_tracks, kvfx_album_music_tracks, kvfx_album_export_settings, kvfx_album_shares, kvfx_templates, kvfx_template_slides, kvfx_content_placeholders, kvfx_template_effects, kvfx_template_transitions, kvfx_template_music, kvfx_template_customization_options, kvfx_render_jobs, kvfx_render_job_logs, kvfx_render_job_steps, kvfx_render_settings, kvfx_render_queues, kvfx_ai_tasks, kvfx_ai_task_logs, kvfx_ai_models, kvfx_ai_prompt_templates, kvfx_prompt_parameters, kvfx_prompt_examples, kvfx_ai_workflows, kvfx_ai_workflow_steps, kvfx_album_templates, kvfx_album_slide_templates, kvfx_vsx_effect_templates, kvfx_detected_objects, kvfx_detected_faces
+role "Karsh VFX staff" view,create,edit: kvfx_user_preferences, kvfx_user_templates, kvfx_projects, kvfx_project_collaborators, kvfx_project_templates, kvfx_export_settings, kvfx_ai_analysis_results, kvfx_media_assets, kvfx_media_asset_tags, kvfx_media_asset_versions, kvfx_media_collections, kvfx_timelines, kvfx_timeline_tracks, kvfx_timeline_clips, kvfx_timeline_markers, kvfx_effects, kvfx_effect_parameters, kvfx_effect_dependencies, kvfx_keyframes, kvfx_transitions, kvfx_vsx_processors, kvfx_vsx_render_engines, kvfx_vsx_caches, kvfx_vsx_shaders, kvfx_shader_parameters, kvfx_shader_textures, kvfx_shader_buffers, kvfx_vsx_plugins, kvfx_albums, kvfx_album_slides, kvfx_music_tracks, kvfx_album_music_tracks, kvfx_album_export_settings, kvfx_album_shares, kvfx_templates, kvfx_template_slides, kvfx_content_placeholders, kvfx_template_effects, kvfx_template_transitions, kvfx_template_music, kvfx_template_customization_options, kvfx_render_jobs, kvfx_render_job_logs, kvfx_render_job_steps, kvfx_render_settings, kvfx_render_queues, kvfx_ai_tasks, kvfx_ai_task_logs, kvfx_ai_models, kvfx_ai_prompt_templates, kvfx_prompt_parameters, kvfx_prompt_examples, kvfx_ai_workflows, kvfx_ai_workflow_steps, kvfx_album_templates, kvfx_album_slide_templates, kvfx_vsx_effect_templates, kvfx_detected_objects, kvfx_detected_faces; view: kvfx_project_settings
+ai "Summarise this project" on kvfx_projects "Summarise this record in five short points for the person handling it, then suggest the next step. Use only what the record says."

@@ -1,0 +1,90 @@
+@implements IDisposable
+@inject IParlourService ParlourService
+@inject ILogger<SitePageBanner> Logger
+
+@if (_loadingData && ShowLoadingIndicator) { <LoadingNotice /> }
+<section class="page-hero @CssClass has-banner">
+    <img class="page-hero-media" src="@(BannerImage is not null ? $"data:{BannerImage.ContentType};base64,{BannerImage.Base64Content}" : DefaultBannerImage)" alt="" />
+    <div class="page-hero-copy">
+        <p class="eyebrow eyebrow-light"><span class="eyebrow-line"></span>@(_content?.Eyebrow ?? DefaultEyebrow)</p>
+        <h1>@(_content?.Title ?? DefaultTitle)<br /><em>@(_content?.Accent ?? DefaultAccent)</em></h1>
+        <p>@(_content?.Intro ?? DefaultIntro)</p>
+        @if (!string.IsNullOrWhiteSpace(_content?.Body))
+        {
+            <p class="page-hero-body">@_content.Body</p>
+        }
+        @if (!string.IsNullOrWhiteSpace(CtaText) && !string.IsNullOrWhiteSpace(CtaHref))
+        {
+            <a class="button button-light" href="@CtaHref">@CtaText <span aria-hidden="true">↗</span></a>
+        }
+    </div>
+    <span class="page-hero-ornament" aria-hidden="true">@Ornament</span>
+</section>
+@if (!string.IsNullOrWhiteSpace(_content?.HtmlContent))
+{
+    <section class="page-html-content" aria-label="@($"{_content.Title} content")">
+        <iframe class="page-html-frame" title="@($"{_content.Title} details")" sandbox="" srcdoc="@PageHtml"></iframe>
+    </section>
+}
+
+@code {
+    private readonly CancellationTokenSource _lifetime = new();
+    private ParlourPageContent? _content;
+    private bool _loadingData = true;
+    private ParlourImage? BannerImage { get; set; }
+    private string PageHtml { get; set; } = "";
+    private string DefaultBannerImage => $"_content/LakshmiBeautyParlour.Shared/images/{PageKey switch { "contact" => "makeup-artist", "booking" => "engagement-makeup", "about" => "bridal-hair", "gallery" => "saree-draping", "testimonials" => "party-makeup", _ => "bridal-beauty" }}.jpg";
+
+    [Parameter, EditorRequired] public string PageKey { get; set; } = "";
+    [Parameter] public string CssClass { get; set; } = "";
+    [Parameter] public string DefaultEyebrow { get; set; } = "";
+    [Parameter] public string DefaultTitle { get; set; } = "";
+    [Parameter] public string DefaultAccent { get; set; } = "";
+    [Parameter] public string DefaultIntro { get; set; } = "";
+    [Parameter] public string CtaText { get; set; } = "";
+    [Parameter] public string CtaHref { get; set; } = "";
+    [Parameter] public string Ornament { get; set; } = "✳";
+    [Parameter] public bool ShowLoadingIndicator { get; set; } = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var profile = await ParlourService.GetBusinessProfileAsync(_lifetime.Token);
+            _content = profile.PageContents.FirstOrDefault(page => page.PageKey == PageKey);
+            if (!string.IsNullOrWhiteSpace(_content?.HtmlContent))
+            {
+                var images = await ParlourService.GetImagesAsync(24, _lifetime.Token);
+                var html = System.Text.RegularExpressions.Regex.Replace(_content.HtmlContent, "\\{\\{image:([a-zA-Z0-9_-]+)\\}\\}", match =>
+                {
+                    var image = images.FirstOrDefault(item => item.Key == match.Groups[1].Value);
+                    return image is null ? "" : $"data:{image.ContentType};base64,{image.Base64Content}";
+                });
+                PageHtml = "<!doctype html><html><head><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src data:; style-src 'unsafe-inline'\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>body{font:16px/1.7 system-ui,sans-serif;color:#332d2b;margin:0;padding:28px max(20px,calc((100% - 1100px)/2))}img{max-width:100%;height:auto}a{color:#76564f}</style></head><body>" + html + "</body></html>";
+            }
+            if (!string.IsNullOrWhiteSpace(_content?.BannerImageKey))
+            {
+                var images = await ParlourService.GetImagesAsync(24, _lifetime.Token);
+                BannerImage = images.FirstOrDefault(image => image.Key == _content.BannerImageKey);
+            }
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
+        {
+        }
+        catch (ParlourConfigurationException exception)
+        {
+            Logger.LogWarning(exception, "Page content for {PageKey} is unavailable because the parlour service is not configured.", PageKey);
+        }
+        catch (ParlourServiceException exception)
+        {
+            Logger.LogWarning(exception, "Page content for {PageKey} could not be loaded.", PageKey);
+        }
+        finally { _loadingData = false; }
+    }
+
+    public void Dispose()
+    {
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+    }
+}

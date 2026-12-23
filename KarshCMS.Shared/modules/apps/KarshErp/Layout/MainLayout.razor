@@ -1,0 +1,145 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject NavigationManager Navigation
+@inject ErpWorkspace Workspace
+
+@if (!Workspace.IsAuthenticated)
+{
+    <div class="auth-route-loading" role="status"><span class="button-spinner" aria-hidden="true"></span><span>Loading...</span></div>
+}
+else
+{
+<div class="app-shell">
+    <NavMenu />
+    <main class="main-shell">
+        <header class="topbar">
+            <div class="breadcrumbs"><span>Workspace</span><span class="crumb-divider">/</span><b>@CurrentSection</b></div>
+            <div class="topbar-actions">
+                <div class="global-search-wrap">
+                    <div class="search-box"><span>⌕</span><input placeholder="Search anything..." aria-label="Search all records" @bind="SearchText" @bind:event="oninput" @onfocus="() => SearchOpen = true" @onkeydown="HandleSearchKey" /><button class="search-shortcut" @onclick="() => SearchOpen = !SearchOpen">⌘ K</button></div>
+                    @if (SearchOpen && !string.IsNullOrWhiteSpace(SearchText))
+                    {
+                        <div class="global-search-results">
+                            @foreach (var result in SearchResults)
+                            {
+                                <a href="@($"{result.Module.Key}")" @onclick="CloseSearch"><span class="search-result-icon">@result.Module.Icon</span><span><b>@result.Record[result.Module.Fields[0].Name]</b><small>@result.Module.Label · @string.Join(" · ", result.Module.Fields.Skip(1).Take(2).Select(f => result.Record[f.Name]).Where(v => !string.IsNullOrWhiteSpace(v)))</small></span><span class="search-arrow">↗</span></a>
+                            }
+                            @if (!SearchResults.Any()) { <div class="global-search-empty">No matching records</div> }
+                        </div>
+                    }
+                </div>
+                <a class="icon-button" title="Service management" href="service">⌁</a>
+                <a class="top-notification" href="notifications" title="Notifications">♧<i></i></a>
+                <div class="account-menu-wrap" @onkeydown="OnDocumentKeyDown">
+                    <button class="account-trigger" type="button" aria-label="Account menu for @Workspace.CurrentUser" aria-haspopup="menu" aria-expanded="@AccountMenuOpen" @onclick="ToggleAccountMenu"><span class="top-avatar">@Initials</span><span class="account-trigger-name">@Workspace.CurrentUser</span><span class="account-caret">⌄</span></button>
+                    @if (AccountMenuOpen)
+                    {
+                        <div class="account-dropdown" role="menu"><div class="account-dropdown-user"><b>@Workspace.CurrentUser</b><span>@Workspace.CurrentRole</span><small>@Workspace.Organization</small></div><a role="menuitem" href="profile" @onclick="CloseAccountMenu">My profile</a><a role="menuitem" href="users" @onclick="CloseAccountMenu">Users & access</a><a role="menuitem" href="settings" @onclick="CloseAccountMenu">Workspace settings</a><a role="menuitem" href="logout" @onclick="CloseAccountMenu">Sign out</a></div>
+                    }
+                </div>
+            </div>
+        </header>
+        <section class="page-content">@Body</section>
+        <footer class="app-footer"><span>© 2026 Karsh Technology. All rights reserved.</span><span>Karsh ERP</span></footer>
+    </main>
+</div>
+}
+@if (IsNavigating)
+{
+    <div class="route-loading" role="status" aria-live="polite"><span class="button-spinner" aria-hidden="true"></span><span>Loading...</span></div>
+}
+<ToastContainer />
+
+@code {
+    private string SearchText = "";
+    private bool SearchOpen;
+    private bool AccountMenuOpen;
+    private bool IsNavigating;
+    private CancellationTokenSource? NavigationIndicatorCancellation;
+    private readonly object NavigationIndicatorLock = new();
+    private bool IsDisposed;
+    private IEnumerable<(ErpModule Module, ErpRecord Record)> SearchResults => Workspace.Modules.SelectMany(module => Workspace.Get(module.Key).Select(record => (Module: module, Record: record))).Where(x => x.Module.Fields.Any(erpField => x.Record[erpField.Name].Contains(SearchText, StringComparison.OrdinalIgnoreCase))).Take(8);
+    private string Initials => string.Join("", Workspace.CurrentUser.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(x => x[0]));
+    private string CurrentSection
+    {
+        get
+        {
+            var segment = Navigation.ToBaseRelativePath(Navigation.Uri).Split('/', '?')[0];
+            return string.IsNullOrWhiteSpace(segment) ? "Dashboard" : ModuleCatalog.Find(segment)?.Label ?? "Workspace";
+        }
+    }
+    protected override async Task OnInitializedAsync()
+    {
+        Workspace.Changed += Refresh;
+        Navigation.LocationChanged += OnLocationChanged;
+        await Workspace.InitializeAsync();
+        if (!Workspace.IsAuthenticated &&
+            !Navigation.ToBaseRelativePath(Navigation.Uri).StartsWith("login", StringComparison.OrdinalIgnoreCase))
+        {
+            Navigation.NavigateTo("login", replace: true);
+        }
+    }
+    protected override Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && !Workspace.IsAuthenticated) Navigation.NavigateTo("login", replace: true);
+        return Task.CompletedTask;
+    }
+    private void Refresh() => InvokeAsync(StateHasChanged);
+    private void ToggleAccountMenu() { AccountMenuOpen = !AccountMenuOpen; SearchOpen = false; }
+    private void CloseAccountMenu() => AccountMenuOpen = false;
+    private void OnDocumentKeyDown(KeyboardEventArgs args) { if (args.Key == "Escape") { AccountMenuOpen = false; SearchOpen = false; } }
+    private void CloseSearch() { SearchOpen = false; SearchText = ""; }
+    private void HandleSearchKey(KeyboardEventArgs args)
+    {
+        if (args.Key == "Escape") CloseSearch();
+        else if (args.Key == "Enter")
+        {
+            var result = SearchResults.FirstOrDefault();
+            if (result.Module is not null) { Navigation.NavigateTo($"{result.Module.Key}"); CloseSearch(); }
+        }
+    }
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs args)
+    {
+        CancellationTokenSource cancellation;
+        CancellationToken cancellationToken;
+        lock (NavigationIndicatorLock)
+        {
+            if (IsDisposed) return;
+            AccountMenuOpen = false;
+            IsNavigating = true;
+            NavigationIndicatorCancellation?.Cancel();
+            NavigationIndicatorCancellation?.Dispose();
+            cancellation = new CancellationTokenSource();
+            NavigationIndicatorCancellation = cancellation;
+            cancellationToken = cancellation.Token;
+        }
+        _ = InvokeAsync(async () =>
+        {
+            lock (NavigationIndicatorLock)
+            {
+                if (IsDisposed || !ReferenceEquals(NavigationIndicatorCancellation, cancellation)) return;
+            }
+            StateHasChanged();
+            try { await Task.Delay(450, cancellationToken); }
+            catch (TaskCanceledException) { return; }
+            lock (NavigationIndicatorLock)
+            {
+                if (IsDisposed || !ReferenceEquals(NavigationIndicatorCancellation, cancellation)) return;
+                IsNavigating = false;
+            }
+            StateHasChanged();
+        });
+    }
+    public void Dispose()
+    {
+        Workspace.Changed -= Refresh;
+        Navigation.LocationChanged -= OnLocationChanged;
+        lock (NavigationIndicatorLock)
+        {
+            IsDisposed = true;
+            NavigationIndicatorCancellation?.Cancel();
+            NavigationIndicatorCancellation?.Dispose();
+            NavigationIndicatorCancellation = null;
+        }
+    }
+}

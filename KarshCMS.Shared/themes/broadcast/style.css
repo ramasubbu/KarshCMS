@@ -18,4 +18,6 @@ h1,h2,.brand b{text-transform:uppercase;font-weight:400;letter-spacing:.01em}
 .row-footer{background:#0a1029;color:#cdd4ee;border:0}
 .row-footer a,.row-footer .menu a{color:#cdd4ee}
 .row-footer .menu a[aria-current]{background:none;text-decoration:underline}
+.product .price{color:#fff}
+.product a .noimg{width:calc(100% + 2rem)}
 .row-footer::before,body:not(.path-front) .row-header::after{content:"";display:block;height:14px;background:url(pattern.svg) 0 0/34px 14px repeat-x}

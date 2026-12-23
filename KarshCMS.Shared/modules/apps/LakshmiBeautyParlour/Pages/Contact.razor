@@ -1,0 +1,136 @@
+@page "/contact"
+@layout SiteLayout
+@implements IDisposable
+@inject IParlourService ParlourService
+@inject ILogger<Contact> Logger
+
+<PageTitle>Contact us | Lakshmi Parlour</PageTitle>
+<HeadContent><meta name="description" content="Contact Lakshmi Parlour in Bengaluru with a question or message." /></HeadContent>
+
+<main class="inner-page">
+    @if (_loadingData) { <LoadingNotice /> }
+    <SitePageBanner PageKey="contact" CssClass="contact-page-hero"
+                    DefaultEyebrow="A warm hello"
+                    DefaultTitle="We’re listening."
+                    DefaultAccent="What’s on your mind?"
+                    DefaultIntro="Ask a question, share an idea or tell us what you’re looking for. Our team will be in touch."
+                    CtaText="Send us a message" CtaHref="#contact-form" ShowLoadingIndicator="false" />
+
+    <section class="contact-section section" id="contact-form">
+        <div class="contact-intro">
+            <p class="eyebrow"><span class="eyebrow-line"></span> We’re listening</p>
+            <h2>Questions, ideas,<br /><em>big-day dreams?</em></h2>
+            <p>Leave us a note and our team will get back to you. For an appointment request, please use the <a href="booking">booking page</a>.</p>
+            <div class="contact-location">
+                <span class="location-pin" aria-hidden="true">⌖</span>
+                <p><strong>@(_profile?.BusinessName ?? "Lakshmi Parlour")</strong><br />
+                    @(_profile?.City ?? "Bengaluru"), @(_profile?.State ?? "Karnataka"), India<br />
+                    <small>Enquiries welcome from across India</small>
+                    @if (!string.IsNullOrWhiteSpace(_profile?.Phone))
+                    {
+                        <br /><a href="@($"tel:{_profile.Phone}")">@_profile.Phone</a>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(_profile?.Email))
+                    {
+                        <br /><a href="@($"mailto:{_profile.Email}")">@_profile.Email</a>
+                    }
+                </p>
+            </div>
+        </div>
+        <div class="contact-form-wrap">
+            @if (!string.IsNullOrWhiteSpace(_contactStatus))
+            {
+                <div class="@(_contactIsError ? "form-status form-status-error" : "form-status")" role="status">@_contactStatus</div>
+            }
+            <EditForm Model="_contact" OnValidSubmit="SubmitContactAsync" FormName="contact">
+                <DataAnnotationsValidator />
+                <div class="form-grid">
+                    <label class="field">
+                        <span>Your name <b>*</b></span>
+                        <InputText @bind-Value="_contact.FullName" autocomplete="name" placeholder="Your name" />
+                        <ValidationMessage For="@(() => _contact.FullName)" />
+                    </label>
+                    <label class="field">
+                        <span>Email address <b>*</b></span>
+                        <InputText @bind-Value="_contact.Email" type="email" autocomplete="email" placeholder="you@example.com" />
+                        <ValidationMessage For="@(() => _contact.Email)" />
+                    </label>
+                    <label class="field field-wide">
+                        <span>What’s on your mind? <b>*</b></span>
+                        <InputText @bind-Value="_contact.Subject" placeholder="A quick subject line" />
+                        <ValidationMessage For="@(() => _contact.Subject)" />
+                    </label>
+                    <label class="field field-wide">
+                        <span>Your message <b>*</b></span>
+                        <InputTextArea @bind-Value="_contact.Message" rows="4" placeholder="Tell us a little more…" />
+                        <ValidationMessage For="@(() => _contact.Message)" />
+                    </label>
+                </div>
+                <label class="consent-row">
+                    <InputCheckbox @bind-Value="_contact.Consent" />
+                    <span>I agree to be contacted about my message. <b>*</b></span>
+                </label>
+                <ValidationMessage For="@(() => _contact.Consent)" />
+                <button class="button button-dark submit-button" type="submit" disabled="@_contactBusy">
+                    @if (_contactBusy) { <span class="loading-spinner" aria-hidden="true"></span><span>Loading...</span> } else { <span>Send us a note</span> }
+                    @if (!_contactBusy) { <span aria-hidden="true">↗</span> }
+                </button>
+                <p class="form-privacy">Your details are used only to respond to your message.</p>
+            </EditForm>
+        </div>
+    </section>
+</main>
+
+@code {
+    private readonly CancellationTokenSource _lifetime = new();
+    private readonly ContactForm _contact = new();
+    private BusinessProfile? _profile;
+    private bool _contactBusy;
+    private bool _loadingData = true;
+    private bool _contactIsError;
+    private string? _contactStatus;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try { _profile = await ParlourService.GetBusinessProfileAsync(_lifetime.Token); }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (ParlourConfigurationException exception) { Logger.LogError(exception, "Business contact details are not configured."); }
+        catch (ParlourServiceException exception) { Logger.LogError(exception, "Business contact details could not be loaded."); }
+        finally { _loadingData = false; }
+    }
+
+    private async Task SubmitContactAsync()
+    {
+        _contactBusy = true;
+        _contactStatus = null;
+        try
+        {
+            var result = await ParlourService.SubmitContactAsync(_contact, _lifetime.Token);
+            _contactIsError = !result.TeamNotified;
+            _contactStatus = result.TeamNotified
+                ? result.CustomerAcknowledged
+                    ? "Thank you for reaching out. We’ve received your note and emailed you a copy."
+                    : "Thank you. Our team has received your note, but we couldn’t send the email copy."
+                : "Your note is saved, but we couldn’t notify the team by email. Please try again later.";
+        }
+        catch (ParlourConfigurationException exception)
+        {
+            Logger.LogError(exception, "A contact message could not be saved because the database is not configured.");
+            _contactIsError = true;
+            _contactStatus = "Messages are temporarily unavailable. Please try again later.";
+        }
+        catch (ParlourServiceException exception)
+        {
+            Logger.LogError(exception, "A contact message could not be saved.");
+            _contactIsError = true;
+            _contactStatus = "We couldn’t save your message just now. Please try again in a little while.";
+        }
+        finally { _contactBusy = false; }
+    }
+
+    public void Dispose()
+    {
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+    }
+}

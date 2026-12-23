@@ -1,0 +1,180 @@
+@page "/disease-detection"
+@inject NavigationManager Nav
+@inject AppStateService AppState
+
+<div class="safe-area-container">
+    <div class="container py-2">
+        
+        <div class="d-flex align-items-center justify-content-between mb-4 pt-2">
+            <div>
+                <h3 class="fw-extrabold text-dark mb-1" style="color: #1e5e3a;">🔬 @Lang["DiseaseDetection"]</h3>
+                <p class="text-secondary mb-0 small">@Lang["DiseaseDetectionSub"]</p>
+            </div>
+            <span class="badge bg-danger-subtle text-danger border px-3 py-2">
+                🤖 @Lang["AIPowered"]
+            </span>
+        </div>
+
+        <!-- Photo Upload Section -->
+        <div class="card border-0 rounded-4 shadow-sm overflow-hidden mb-4" style="background: linear-gradient(135deg, #1e5e3a 0%, #10b981 100%);">
+            <div class="card-body p-4 text-white">
+                <div class="row align-items-center">
+                    <div class="col-8">
+                        <h5 class="fw-bold mb-2">📸 @Lang["ScanYourCrop"]</h5>
+                        <p class="small text-white-50 mb-3">@Lang["ScanCropDesc"]</p>
+                        <div class="d-flex gap-2">
+                            <button class="btn btn-warning text-dark fw-bold rounded-pill px-4 py-2 shadow-sm" @onclick="SimulateDetection">
+                                <i class="bi bi-camera-fill me-1"></i> @Lang["TakePhoto"]
+                            </button>
+                            <button class="btn btn-outline-light rounded-pill px-3 py-2" @onclick="SimulateDetection">
+                                <i class="bi bi-image me-1"></i> @Lang["Gallery"]
+                            </button>
+                        </div>
+                    </div>
+                    <div class="col-4 text-end">
+                        <i class="bi bi-search text-white opacity-25" style="font-size: 4.5rem;"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        @if (showResult)
+        {
+            var detected = AppState.DiseaseLibrary.First();
+            <!-- Detection Result Card -->
+            <div class="card border-0 rounded-4 shadow-sm p-4 bg-white mb-4 detection-result-animate">
+                <div class="d-flex align-items-center justify-content-between mb-3">
+                    <h5 class="fw-bold text-dark mb-0">🎯 @Lang["DiagnosisReport"]</h5>
+                    <span class="badge bg-danger-subtle text-danger border fw-bold px-3 py-2">
+                        @detected.ConfidencePercent% @Lang["Confidence"]
+                    </span>
+                </div>
+
+                <div class="p-3 bg-danger-subtle text-danger-emphasis rounded-4 border border-danger-subtle mb-3">
+                    <div class="d-flex align-items-center gap-2 mb-2">
+                        <span class="fs-4">@detected.Icon</span>
+                        <div>
+                            <div class="fw-bold">@detected.DiseaseName</div>
+                            <div class="small">@Lang["TargetCrop"]: @detected.CropName • @Lang["Severity"]: <span class="fw-bold">@detected.Severity</span></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <div class="small fw-bold text-secondary mb-1">🔍 @Lang["Symptoms"]</div>
+                    <div class="small text-dark">@detected.Symptoms</div>
+                </div>
+
+                <div class="p-3 bg-success-subtle text-success-emphasis rounded-3 border border-success mb-3">
+                    <div class="small fw-bold mb-1">💊 @Lang["Treatment"]</div>
+                    <div class="small">@detected.Treatment</div>
+                    <div class="mt-2 d-flex gap-2 flex-wrap">
+                        <span class="badge bg-success border">@detected.PesticideName</span>
+                        <span class="badge bg-white text-dark border">@detected.Dosage</span>
+                    </div>
+                </div>
+
+                <div class="p-3 bg-primary-subtle text-primary-emphasis rounded-3 border border-primary">
+                    <div class="small fw-bold mb-1">🛡️ @Lang["SafetyPrecautions"]</div>
+                    <div class="small">@detected.PreventionTips</div>
+                </div>
+            </div>
+        }
+
+        <!-- Common Diseases Library -->
+        <div class="d-flex align-items-center justify-content-between mb-3">
+            <h5 class="fw-bold text-dark mb-0">📚 @Lang["DiseaseLibrary"]</h5>
+            <div class="d-flex gap-2">
+                @foreach (var crop in crops)
+                {
+                    <button class="@(selectedCrop == crop ? "unit-pill active" : "unit-pill")" 
+                            style="padding: 6px 14px; font-size: 0.8rem;"
+                            @onclick="() => selectedCrop = crop">
+                        @crop
+                    </button>
+                }
+            </div>
+        </div>
+
+        <div class="d-flex flex-column gap-3 mb-5">
+            @foreach (var disease in FilteredDiseases)
+            {
+                <div class="card border-0 rounded-4 shadow-sm overflow-hidden bg-white disease-card" @onclick="() => ToggleExpand(disease.Id)">
+                    <div class="card-body p-4">
+                        <div class="d-flex align-items-start justify-content-between mb-2">
+                            <div class="d-flex align-items-center gap-3">
+                                <div class="rounded-circle p-2 text-center @GetSeverityBgClass(disease.Severity)" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center;">
+                                    <span class="fs-5">@disease.Icon</span>
+                                </div>
+                                <div>
+                                    <h6 class="fw-bold text-dark mb-0">@disease.DiseaseName</h6>
+                                    <div class="small text-muted">@disease.CropName • @disease.ConfidencePercent% @Lang["Confidence"]</div>
+                                </div>
+                            </div>
+                            <span class="badge @GetSeverityBadgeClass(disease.Severity) border fw-bold">@disease.Severity</span>
+                        </div>
+
+                        @if (expandedId == disease.Id)
+                        {
+                            <div class="mt-3 pt-3 border-top">
+                                <div class="mb-2">
+                                    <div class="small fw-bold text-secondary">@Lang["Symptoms"]</div>
+                                    <div class="small text-dark">@disease.Symptoms</div>
+                                </div>
+                                <div class="p-2 bg-success-subtle rounded-3 mb-2">
+                                    <div class="small fw-bold text-success">💊 @Lang["Treatment"]: @disease.PesticideName</div>
+                                    <div class="small text-dark">@disease.Treatment</div>
+                                    <div class="small text-muted mt-1">@Lang["Dosage"]: @disease.Dosage</div>
+                                </div>
+                                <div class="p-2 bg-primary-subtle rounded-3">
+                                    <div class="small fw-bold text-primary">🛡️ @Lang["SafetyPrecautions"]</div>
+                                    <div class="small text-dark">@disease.PreventionTips</div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    private bool showResult = false;
+    private string selectedCrop = "All";
+    private string? expandedId = null;
+
+    private string[] crops = { "All", "Wheat", "Paddy", "Soybean", "Cotton", "Chana" };
+
+    private List<DiseaseDetectionResult> FilteredDiseases =>
+        selectedCrop == "All" 
+            ? AppState.DiseaseLibrary 
+            : AppState.DiseaseLibrary.Where(d => d.CropName == selectedCrop).ToList();
+
+    private void SimulateDetection()
+    {
+        showResult = true;
+        StateHasChanged();
+    }
+
+    private void ToggleExpand(string id)
+    {
+        expandedId = expandedId == id ? null : id;
+    }
+
+    private string GetSeverityBadgeClass(string severity) => severity switch
+    {
+        "Critical" => "bg-danger-subtle text-danger",
+        "High" => "bg-warning-subtle text-warning-emphasis",
+        "Medium" => "bg-primary-subtle text-primary",
+        _ => "bg-success-subtle text-success"
+    };
+
+    private string GetSeverityBgClass(string severity) => severity switch
+    {
+        "Critical" => "bg-danger-subtle",
+        "High" => "bg-warning-subtle",
+        "Medium" => "bg-primary-subtle",
+        _ => "bg-success-subtle"
+    };
+}

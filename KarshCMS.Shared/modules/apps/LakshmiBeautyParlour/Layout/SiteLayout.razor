@@ -1,0 +1,169 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject IParlourService ParlourService
+@inject SiteBrandState BrandState
+@inject ILogger<SiteLayout> Logger
+@inject NavigationManager Navigation
+
+<HeadContent>
+    <link rel="icon" href="@BrandLogo" />
+</HeadContent>
+
+<div class="site-shell">
+    <header class="site-header" id="top">
+        <a class="brand" href="./" aria-label="Lakshmi Parlour home">
+            <img class="brand-symbol" src="@BrandLogo" alt="" />
+            <span class="brand-name">@BrandState.SiteName</span>
+        </a>
+        <div class="header-menu-area @(_menuOpen ? "is-open" : "")">
+            <nav class="navigation" aria-label="Main navigation">
+                <a href="./" class="@ActiveMenuClass("/")" aria-current="@(IsActivePage("/") ? "page" : null)" @onclick="CloseMenu">Home</a>
+                <a href="services" class="@ActiveMenuClass("/services")" aria-current="@(IsActivePage("/services", prefix: true) ? "page" : null)" @onclick="CloseMenu">Services</a>
+                <a href="about" class="@ActiveMenuClass("/about")" aria-current="@(IsActivePage("/about") ? "page" : null)" @onclick="CloseMenu">About us</a>
+                <a href="gallery" class="@ActiveMenuClass("/gallery")" aria-current="@(IsActivePage("/gallery") ? "page" : null)" @onclick="CloseMenu">Gallery</a>
+                <a href="testimonials" class="@ActiveMenuClass("/testimonials")" aria-current="@(IsActivePage("/testimonials") ? "page" : null)" @onclick="CloseMenu">Reviews</a>
+                <a href="contact" class="@ActiveMenuClass("/contact")" aria-current="@(IsActivePage("/contact") ? "page" : null)" @onclick="CloseMenu">Contact</a>
+            </nav>
+            @if (BrandState.IsAdminAuthenticated)
+            {
+                <a class="header-staff-link @ActiveMenuClass("/user")" href="user?section=overview" aria-label="Admin panel" title="Admin panel" @onclick="CloseMenu">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                        <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5v-13Z" />
+                        <path d="M8 9h8M8 12h8M8 15h5" />
+                    </svg>
+                    <span>Admin Panel</span>
+                </a>
+                <a class="header-staff-link header-admin-logout" href="user?logout=true" aria-label="Log out of the admin panel" title="Log out" @onclick="CloseMenu">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                        <path d="M10 4H5.5A1.5 1.5 0 0 0 4 5.5v13A1.5 1.5 0 0 0 5.5 20H10" />
+                        <path d="M14 8l4 4-4 4m4-4H9" />
+                    </svg>
+                    <span>Logout</span>
+                </a>
+            }
+            else
+            {
+                <a class="header-staff-link @ActiveMenuClass("/user")" href="user" aria-label="Staff login" title="Staff login" aria-current="@(IsActivePage("/user") ? "page" : null)" @onclick="CloseMenu">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                        <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z" />
+                        <path d="M4.8 20c.7-3.2 3.4-5 7.2-5s6.5 1.8 7.2 5" />
+                        <path d="M19 8h3m-1.5-1.5L22 8l-1.5 1.5" />
+                    </svg>
+                    <span>Staff login</span>
+                </a>
+            }
+        </div>
+        <div class="header-quick-actions">
+            <a class="button button-small button-dark nav-book @(IsActivePage("/booking") ? "is-active" : "")" href="booking" aria-current="@(IsActivePage("/booking") ? "page" : null)" @onclick="CloseMenu">Book a visit <span aria-hidden="true">&#x2197;</span></a>
+        </div>
+        <button class="menu-toggle" type="button" aria-label="Toggle navigation menu" aria-expanded="@_menuOpen" @onclick="ToggleMenu">
+            <span></span><span></span>
+        </button>
+    </header>
+
+    @Body
+
+    <footer class="site-footer">
+        <div class="footer-main">
+            <div class="footer-about">
+                <a class="brand footer-brand" href="./" aria-label="Lakshmi Parlour home">
+                    <img class="brand-symbol" src="@BrandLogo" alt="" />
+                    <span class="brand-name">@BrandState.SiteName</span>
+                </a>
+                <p>Thoughtful beauty, personal care, and a warm welcome in Bengaluru.</p>
+            </div>
+            <nav class="footer-nav" aria-label="Footer navigation">
+                <h2>Explore</h2>
+                <a href="services">Our services</a>
+                <a href="gallery">Gallery</a>
+                <a href="testimonials">Guest stories</a>
+            </nav>
+            <div class="footer-visit">
+                <h2>Plan your visit</h2>
+                <a href="contact">Contact the parlour</a>
+                <a href="booking">Book Appointment</a>
+                <span>Bengaluru, Karnataka, India</span>
+            </div>
+        </div>
+        <div class="footer-bottom">
+            <small class="copyright">© @DateTime.Now.Year Lakshmi Parlour</small>
+            <a class="powered-by" href="https://www.karshtech.com" aria-label="Powered by Karsh Technology. Visit karshtech.com">
+                <span>Powered by</span>
+                <img src="_content/LakshmiBeautyParlour.Shared/images/logo-green.png" alt="Karsh Technology" loading="lazy" />
+            </a>
+            <a class="back-to-top" href="#top">Back to top <span aria-hidden="true">&#x2191;</span></a>
+        </div>
+    </footer>
+</div>
+
+@code {
+    private readonly CancellationTokenSource _lifetime = new();
+    private bool _menuOpen;
+    private string BrandLogo => BrandState.LogoSource ?? "_content/LakshmiBeautyParlour.Shared/bridal-mark.svg";
+
+    private string CurrentPath => Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
+
+    private bool IsActivePage(string route, bool prefix = false)
+    {
+        var normalizedRoute = route.Trim('/');
+        if (normalizedRoute.Length == 0)
+        {
+            return CurrentPath.Length == 0;
+        }
+
+        return string.Equals(CurrentPath, normalizedRoute, StringComparison.OrdinalIgnoreCase) ||
+            (prefix && CurrentPath.StartsWith(normalizedRoute + "/", StringComparison.OrdinalIgnoreCase));
+    }
+
+    private string ActiveMenuClass(string route) => IsActivePage(route) ? "is-active" : "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        BrandState.Changed += OnBrandChanged;
+        Navigation.LocationChanged += OnLocationChanged;
+        try
+        {
+            var profile = await ParlourService.GetBusinessProfileAsync(_lifetime.Token);
+            ParlourImage? logo = null;
+            if (!string.IsNullOrWhiteSpace(profile.LogoImageKey))
+            {
+                var images = await ParlourService.GetImagesAsync(24, _lifetime.Token);
+                logo = images.FirstOrDefault(image => image.Key == profile.LogoImageKey);
+            }
+            BrandState.Update(profile.BusinessName, logo);
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
+        {
+        }
+        catch (ParlourConfigurationException exception)
+        {
+            Logger.LogInformation(exception, "The saved site identity is unavailable; using the default brand mark.");
+        }
+        catch (ParlourServiceException exception)
+        {
+            Logger.LogWarning(exception, "The saved site identity could not be loaded.");
+        }
+    }
+
+    private void OnBrandChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs args) => _ = InvokeAsync(StateHasChanged);
+
+    private void ToggleMenu()
+    {
+        _menuOpen = !_menuOpen;
+    }
+
+    private void CloseMenu()
+    {
+        _menuOpen = false;
+    }
+
+    public void Dispose()
+    {
+        BrandState.Changed -= OnBrandChanged;
+        Navigation.LocationChanged -= OnLocationChanged;
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+    }
+}

@@ -1,0 +1,308 @@
+# Made from the project KarshInventory. Its own sign-in tables are not here: every person is a KarshCMS user.
+name: Karsh Inventory
+package: Karsh projects
+description: Products, warehouses, stock movements, purchase and sales orders, staff and finance from the KarshInventory project.
+tagline: Right stock, right shelf, right time.
+
+entity kinv_merchant_profiles "Merchant profile" "Merchant profiles" title=business_name group="Setup"
+  business_name text "Business name"
+  gst text "GST"
+  vat text "Vat"
+  tin text "Tin"
+  currency text "Currency"
+  country text "Country"
+  language text "Language"
+  timezone text "Timezone"
+  logo_url image "Logo URL"
+  email email "Email"
+  phone phone "Phone"
+
+entity kinv_categories "Category" "Categories" title=name group="Setup"
+  name text "Name"
+  description long "Description"
+  parent_category ref(kinv_categories) "Parent category"
+  slug text "Slug"
+  is_active bool "Active" default=1
+  sort_order int "Sort order"
+
+entity kinv_brands "Brand" "Brands" title=name group="Setup"
+  name text "Name"
+  description long "Description"
+  logo_url image "Logo URL"
+  is_active bool "Active" default=1
+
+entity kinv_products "Product" "Products" title=name
+  sku text "SKU"
+  barcode text "Barcode"
+  name text "Name"
+  description long "Description"
+  type select(Physical|Digital|Service|Bundle) "Type"
+  brand ref(kinv_brands) "Brand"
+  category ref(kinv_categories) "Category"
+  cost_price money "Cost price"
+  selling_price money "Selling price"
+  tax_rate decimal "Tax rate"
+  discount money "Discount"
+  unit text "Unit"
+  weight decimal "Weight"
+  status status(Active|Inactive|Discontinued|Out of stock) "Status"
+  track_inventory bool "Track inventory" default=1
+  min_stock_level int "Min stock level"
+  image_url image "Image URL"
+
+entity kinv_warehouses "Warehouse" "Warehouses" title=name group="Stock"
+  name text "Name"
+  code text "Code"
+  address long "Address"
+  city text "City"
+  country text "Country"
+  is_active bool "Active" default=1
+  is_default bool "Default"
+
+entity kinv_inventory_stock "Inventory stock" "Inventory stock" title=product+expiry_date group="Stock"
+  product ref(kinv_products) "Product"
+  warehouse ref(kinv_warehouses) "Warehouse"
+  quantity decimal "Quantity"
+  reserved_quantity decimal "Reserved quantity"
+  batch_number text "Batch number"
+  expiry_date date "Expiry date"
+
+entity kinv_stock_movements "Stock movement" "Stock movements" title=reference date=entry_date group="Stock"
+  product ref(kinv_products) "Product"
+  warehouse ref(kinv_warehouses) "Warehouse"
+  type select(In|Out|Adjustment|Transfer|Return|Damage) "Type"
+  quantity decimal "Quantity"
+  reference text "Reference"
+  notes long "Notes"
+  entry_date date "Date" default=today
+
+entity kinv_suppliers "Supplier" "Suppliers" title=name group="Purchasing"
+  name text "Name"
+  contact_person text "Contact person"
+  email email "Email"
+  phone phone "Phone"
+  address long "Address"
+  city text "City"
+  country text "Country"
+  outstanding_balance money "Outstanding balance"
+  is_active bool "Active" default=1
+
+entity kinv_purchase_orders "Purchase order" "Purchase orders" title=order_number date=order_date group="Purchasing" printtitle="Purchase order"
+  supplier ref(kinv_suppliers) "Supplier"
+  order_number auto(PO-) "Order number"
+  order_date date "Order date"
+  expected_delivery_date date "Expected delivery date"
+  status status(Draft|Pending|Confirmed|Processing|Shipped|Delivered|Completed|Cancelled|Returned) "Status"
+  payment_method select(Cash|Card|Bank transfer|Upi|Wallet|Credit|Pay pal|Cash on delivery|Stripe|Cryptocurrency) "Payment method"
+  payment_status select(Pending|Partial|Paid|Refunded|Failed) "Payment status"
+  paid_amount money "Paid amount"
+  payment_provider text "Payment provider"
+  external_payment_id text "External payment"
+  sub_total sum(kinv_purchase_order_items.line_total) "Sub total" money
+  tax_amount money "Tax amount"
+  discount_amount money "Discount amount"
+  total_amount formula(sub_total + tax_amount - discount_amount) "Total amount" money
+  notes long "Notes"
+
+entity kinv_purchase_order_items "Purchase order item" "Purchase order items" title=product parent=kinv_purchase_orders
+  product ref(kinv_products) "Product"
+  quantity decimal "Quantity"
+  unit_cost money "Unit cost"
+  tax_rate decimal "Tax rate"
+  discount money "Discount"
+  line_total formula(round(quantity * unit_cost - discount, 2)) "Line total" money
+
+entity kinv_customers "Customer" "Customers" title=name
+  name text "Name"
+  email email "Email"
+  phone phone "Phone"
+  address long "Address"
+  city text "City"
+  country text "Country"
+  loyalty_points int "Loyalty points"
+  wallet_balance money "Wallet balance"
+  is_active bool "Active" default=1
+
+entity kinv_sales_orders "Sales order" "Sales orders" title=order_number date=order_date printtitle="Sales order"
+  customer ref(kinv_customers) "Customer"
+  warehouse ref(kinv_warehouses) "Warehouse"
+  employee ref(kinv_employees) "Employee"
+  order_number auto(SO-) "Order number"
+  order_date date "Order date"
+  status status(Draft|Pending|Confirmed|Processing|Shipped|Delivered|Completed|Cancelled|Returned) "Status"
+  payment_method select(Cash|Card|Bank transfer|Upi|Wallet|Credit|Pay pal|Cash on delivery|Stripe|Cryptocurrency) "Payment method"
+  payment_status select(Pending|Partial|Paid|Refunded|Failed) "Payment status"
+  sub_total sum(kinv_sales_order_items.line_total) "Sub total" money
+  tax_amount money "Tax amount"
+  discount_amount money "Discount amount"
+  shipping_amount money "Shipping amount"
+  total_amount formula(sub_total + tax_amount + shipping_amount - discount_amount) "Total amount" money
+  paid_amount money "Paid amount"
+  payment_provider text "Payment provider"
+  external_payment_id text "External payment"
+  notes long "Notes"
+
+entity kinv_sales_order_items "Sales order item" "Sales order items" title=product parent=kinv_sales_orders
+  product ref(kinv_products) "Product"
+  quantity decimal "Quantity"
+  unit_price money "Unit price"
+  tax_rate decimal "Tax rate"
+  discount money "Discount"
+  line_total formula(round((quantity * unit_price - discount) * (1 + tax_rate / 100), 2)) "Line total" money
+
+entity kinv_employees "Employee" "Employees" title=first_name date=hire_date group="People and pay"
+  first_name text "First name"
+  last_name text "Last name"
+  email email "Email"
+  phone phone "Phone"
+  role text "Role"
+  department text "Department"
+  salary money "Salary"
+  commission_rate decimal "Commission rate"
+  is_active bool "Active" default=1
+  hire_date date "Hire date"
+
+entity kinv_store_branches "Store branch" "Store branches" title=name group="Setup"
+  name text "Name"
+  code text "Code"
+  address long "Address"
+  phone phone "Phone"
+  is_active bool "Active" default=1
+
+entity kinv_payment_records "Payment record" "Payment records" title=transaction_type group="Money"
+  transaction_type select(Sale|Purchase) "Transaction type"
+  order_id text "Order"
+  provider text "Provider"
+  external_order_id text "External order"
+  external_capture_id text "External capture"
+  amount money "Amount"
+  currency text "Currency"
+  status status(Pending|Partial|Paid|Refunded|Failed) "Status"
+  method select(Cash|Card|Bank transfer|Upi|Wallet|Credit|Pay pal|Cash on delivery|Stripe|Cryptocurrency) "Method"
+  raw_response text "Raw response"
+
+entity kinv_departments "Department" "Departments" title=name group="Setup"
+  name text "Name"
+  code text "Code"
+  description long "Description"
+  manager_employee ref(kinv_employees) "Manager employee"
+  is_active bool "Active" default=1
+
+entity kinv_attendance_records "Attendance record" "Attendance records" title=employee+work_date date=work_date group="People and pay"
+  employee ref(kinv_employees) "Employee"
+  work_date date "Work date"
+  status status(Present|Absent|Late|Half day|Remote) "Status"
+  check_in time "Check in"
+  check_out time "Check out"
+  notes long "Notes"
+
+entity kinv_leave_requests "Leave request" "Leave requests" title=employee+start_date date=start_date group="People and pay"
+  employee ref(kinv_employees) "Employee"
+  leave_type text "Leave type"
+  start_date date "Start date"
+  end_date date "End date"
+  status status(Pending|Approved|Rejected|Cancelled) "Status"
+  reason long "Reason"
+  review_notes long "Review notes"
+
+entity kinv_payroll_records "Payroll record" "Payroll records" title=employee+pay_period_start date=pay_period_start group="People and pay"
+  employee ref(kinv_employees) "Employee"
+  pay_period_start datetime "Pay period start"
+  pay_period_end datetime "Pay period end"
+  base_salary money "Base salary"
+  bonus money "Bonus"
+  deductions money "Deductions"
+  net_pay formula(base_salary + bonus - deductions) "Net pay" money
+  status status(Processed|Draft|Approved|Paid) "Status"
+  paid_on datetime "Paid on"
+  notes long "Notes"
+
+entity kinv_finance_invoices "Finance invoice" "Finance invoices" title=invoice_number date=due_date group="Money"
+  invoice_number auto(FI-) "Invoice number"
+  customer_name text "Customer name"
+  customer_email email "Customer email"
+  issue_date date "Issue date"
+  due_date date "Due date"
+  sub_total money "Sub total"
+  tax_amount money "Tax amount"
+  total_amount money "Total amount"
+  paid_amount money "Paid amount"
+  status status(Draft|Sent|Paid|Overdue|Cancelled) "Status"
+  notes long "Notes"
+
+entity kinv_finance_expenses "Finance expense" "Finance expenses" title=title date=expense_date group="Money"
+  title text "Title"
+  category text "Category"
+  vendor text "Vendor"
+  expense_date date "Expense date"
+  amount money "Amount"
+  status status(Pending|Approved|Paid|Rejected) "Status"
+  notes long "Notes"
+  reference text "Reference"
+
+entity kinv_settings "Settings" "Settings" title=key group="Setup"
+  key text "Key"
+  value long "Value"
+  group text "Group"
+
+# ---- rules
+rule "Post to accounts: Purchase order" on kinv_purchase_orders when becomes('payment_status','Paid') do post "Payment" dr "Office Expenses" total_amount cr "Cash" total_amount
+rule "Post to accounts: Sales order" on kinv_sales_orders when becomes('payment_status','Paid') do post "Receipt" dr "Cash" total_amount cr "Sales" total_amount
+rule "Post to accounts: Finance invoice" on kinv_finance_invoices when becomes('status','Paid') do post "Receipt" dr "Cash" total_amount cr "Sales" total_amount
+rule "Stock in" on kinv_stock_movements when created() and (type = 'In' or type = 'Return') do tally kinv_inventory_stock.quantity quantity by product = product, warehouse = warehouse
+rule "Stock out" on kinv_stock_movements when created() and (type = 'Out' or type = 'Damage') do tally kinv_inventory_stock.quantity -quantity by product = product, warehouse = warehouse min 0 "There isn't that much in stock."
+rule "Stock correction" on kinv_stock_movements when created() and type = 'Adjustment' do tally kinv_inventory_stock.quantity quantity by product = product, warehouse = warehouse
+
+# ---- figures and reports
+kpi "Sales orders this month" sum kinv_sales_orders.total_amount where order_date >= monthstart
+chart "Sales orders by status" kinv_sales_orders by status
+chart "Total amount by date: Sales orders" kinv_sales_orders by order_date sum total_amount
+kpi "Purchase orders this month" sum kinv_purchase_orders.total_amount where order_date >= monthstart
+chart "Purchase orders by status" kinv_purchase_orders by status
+chart "Total amount by date: Purchase orders" kinv_purchase_orders by order_date sum total_amount
+kpi "Inventory stock" count kinv_inventory_stock
+kpi "Products: active" count kinv_products where status = 'Active'
+chart "Products by status" kinv_products by status
+kpi "Finance invoices this month" sum kinv_finance_invoices.total_amount where due_date >= monthstart
+chart "Finance invoices by status" kinv_finance_invoices by status
+kpi "Finance expenses this month" sum kinv_finance_expenses.amount where expense_date >= monthstart
+report "Products" kinv_products columns name,sku,barcode,type,brand,category,cost_price,selling_price,discount sum discount
+report "Products by status" kinv_products by status
+report "Products by brand" kinv_products by brand
+report "Warehouses" kinv_warehouses columns name,code,city,country
+report "Inventory stock" kinv_inventory_stock columns product,expiry_date,warehouse,quantity,reserved_quantity,batch_number
+report "Inventory stock by product" kinv_inventory_stock by product
+report "Stock movements" kinv_stock_movements columns reference,product,warehouse,type,quantity,entry_date
+report "Suppliers" kinv_suppliers columns name,contact_person,phone,city,country,outstanding_balance sum outstanding_balance
+report "Purchase orders" kinv_purchase_orders columns order_number,supplier,order_date,expected_delivery_date,status,payment_method,paid_amount,sub_total,tax_amount sum paid_amount,sub_total,tax_amount
+report "Purchase orders by status" kinv_purchase_orders by status sum total_amount
+report "Purchase orders by supplier" kinv_purchase_orders by supplier sum total_amount
+report "Customers" kinv_customers columns name,phone,city,country,loyalty_points,wallet_balance sum wallet_balance
+report "Sales orders" kinv_sales_orders columns order_number,customer,warehouse,employee,order_date,status,sub_total,tax_amount,discount_amount sum sub_total,tax_amount,discount_amount
+report "Sales orders by status" kinv_sales_orders by status sum total_amount
+report "Sales orders by customer" kinv_sales_orders by customer sum total_amount
+report "Employees" kinv_employees columns first_name,last_name,phone,role,department,commission_rate,salary
+report "Payment records" kinv_payment_records columns transaction_type,order_id,provider,external_order_id,external_capture_id,currency,amount,status sum amount
+report "Attendance records" kinv_attendance_records columns employee,work_date,status
+report "Leave requests" kinv_leave_requests columns employee,start_date,leave_type,end_date,status
+report "Payroll records" kinv_payroll_records columns employee,pay_period_start,pay_period_end,net_pay,status,paid_on,base_salary,bonus,deductions sum bonus,deductions
+report "Finance invoices" kinv_finance_invoices columns invoice_number,customer_name,issue_date,due_date,paid_amount,status,sub_total,tax_amount,total_amount sum sub_total,tax_amount,total_amount
+report "Finance invoices by status" kinv_finance_invoices by status sum total_amount
+report "Finance expenses" kinv_finance_expenses columns title,category,vendor,expense_date,status,reference,amount sum amount
+report "Finance expenses by status" kinv_finance_expenses by status sum amount
+
+# ---- working screens
+screen "Today" todo items="Sales orders: kinv_sales_orders where status = 'Draft'; Purchase orders: kinv_purchase_orders where status = 'Draft'; Finance invoices: kinv_finance_invoices where status = 'Draft'; Finance expenses: kinv_finance_expenses where status = 'Pending'; Payment records: kinv_payment_records where status = 'Pending'; Leave requests: kinv_leave_requests where status = 'Pending'; Payroll records: kinv_payroll_records where status = 'Draft'" about="Everything waiting for you"
+screen "Sales order board" flow of=kinv_sales_orders states="Draft>Pending>Confirmed>Processing>Shipped>Delivered" skip="Cancelled,Returned" show=customer,warehouse,employee,order_date lines=kinv_sales_order_items about="Move each sales order to its next step"
+screen "Purchase order board" flow of=kinv_purchase_orders states="Draft>Pending>Confirmed>Processing>Shipped>Delivered" skip="Cancelled,Returned" show=supplier,order_date,expected_delivery_date,paid_amount lines=kinv_purchase_order_items about="Move each purchase order to its next step"
+screen "Product board" flow of=kinv_products states="Active>Discontinued>Out of stock" skip="Inactive" show=brand,category,cost_price,selling_price about="Move each product to its next step"
+screen "Customer file" profile of=kinv_customers show=name,email,phone,city,country,wallet_balance about="Everything about one customer, in order of time"
+screen "Supplier file" profile of=kinv_suppliers show=name,contact_person,email,phone,city,country about="Everything about one supplier, in order of time"
+screen "Sales orders month by month" pivot of=kinv_sales_orders rows=customer cols=order_date sum=total_amount about="Totals for each month"
+screen "Purchase orders month by month" pivot of=kinv_purchase_orders rows=supplier cols=order_date sum=total_amount about="Totals for each month"
+screen "Finance invoices month by month" pivot of=kinv_finance_invoices rows=status cols=due_date sum=total_amount about="Totals for each month"
+
+# ---- people
+role "Karsh Inventory manager" view,create,edit,delete: kinv_merchant_profiles, kinv_categories, kinv_brands, kinv_products, kinv_warehouses, kinv_inventory_stock, kinv_stock_movements, kinv_suppliers, kinv_purchase_orders, kinv_purchase_order_items, kinv_customers, kinv_sales_orders, kinv_sales_order_items, kinv_employees, kinv_store_branches, kinv_payment_records, kinv_departments, kinv_attendance_records, kinv_leave_requests, kinv_payroll_records, kinv_finance_invoices, kinv_finance_expenses, kinv_settings
+role "Karsh Inventory staff" view,create,edit: kinv_products, kinv_warehouses, kinv_inventory_stock, kinv_stock_movements, kinv_suppliers, kinv_purchase_orders, kinv_purchase_order_items, kinv_customers, kinv_sales_orders, kinv_sales_order_items, kinv_employees, kinv_payment_records, kinv_attendance_records, kinv_leave_requests, kinv_payroll_records, kinv_finance_invoices, kinv_finance_expenses; view: kinv_merchant_profiles, kinv_categories, kinv_brands, kinv_store_branches, kinv_departments, kinv_settings
+ai "Summarise this sales order" on kinv_sales_orders "Summarise this record in five short points for the person handling it, then suggest the next step. Use only what the record says."

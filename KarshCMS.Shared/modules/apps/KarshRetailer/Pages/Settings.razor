@@ -1,0 +1,190 @@
+@page "/settings"
+@using KarshRetailer.Shared.Models
+@using KarshRetailer.Shared.Services
+@inject IAppSettingService SettingService
+@inject IAuthService AuthService
+
+<PageTitle>Settings - Karsh Retailer</PageTitle>
+
+<div class="page-header">
+    <h1><span class="header-icon mdi mdi-cog"></span> Settings</h1>
+</div>
+
+<div class="page-content animate-fade-in">
+    <div class="grid-2">
+        <div class="card">
+            <div class="card-header"><h3><span class="mdi mdi-store"></span> Shop Details</h3></div>
+            <div class="card-body">
+                <div class="form-group">
+                    <label class="form-label">Shop Name</label>
+                    <input type="text" class="form-control" @bind="shopName" />
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Currency Symbol</label>
+                    <input type="text" class="form-control" @bind="currency" />
+                </div>
+                <button class="btn btn-primary" @onclick="SaveGeneral"><span class="mdi mdi-check"></span> Save</button>
+            </div>
+        </div>
+
+        <!-- UPI Payment Settings -->
+        <div class="card">
+            <div class="card-header"><h3><span class="mdi mdi-qrcode-scan text-accent"></span> UPI Payment & QR Code</h3></div>
+            <div class="card-body">
+                <div class="form-group">
+                    <label class="form-label">Shop UPI VPA / PhonePe / GPay ID</label>
+                    <input type="text" class="form-control" @bind="upiId" placeholder="e.g., storename@upi or 9876543210@paytm" />
+                    <small class="text-muted">Used to generate dynamic QR codes with exact bill payable amounts during POS checkout.</small>
+                </div>
+                <button class="btn btn-primary" @onclick="SaveUpi"><span class="mdi mdi-check"></span> Save UPI ID</button>
+            </div>
+        </div>
+
+        <!-- Security & Admin Password Change -->
+        <div class="card">
+            <div class="card-header"><h3><span class="mdi mdi-shield-key"></span> Admin Password & Security</h3></div>
+            <div class="card-body">
+                @if (!string.IsNullOrEmpty(pwdError))
+                {
+                    <div class="alert alert-danger mb-4">
+                        <span class="mdi mdi-alert-circle"></span> @pwdError
+                    </div>
+                }
+                <div class="form-group">
+                    <label class="form-label">Current Password *</label>
+                    <input type="password" class="form-control" @bind="changePwdModel.CurrentPassword" placeholder="Enter current password" />
+                </div>
+                <div class="form-group">
+                    <label class="form-label">New Password *</label>
+                    <input type="password" class="form-control" @bind="changePwdModel.NewPassword" placeholder="Enter new password" />
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Confirm New Password *</label>
+                    <input type="password" class="form-control" @bind="changePwdModel.ConfirmPassword" placeholder="Confirm new password" />
+                </div>
+                <button class="btn btn-primary" @onclick="SavePassword"><span class="mdi mdi-key-change"></span> Change Password</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header"><h3><span class="mdi mdi-percent-circle"></span> Tax Settings</h3></div>
+            <div class="card-body">
+                <div class="form-group">
+                    <label class="form-label">Enable Tax</label>
+                    <select class="form-control" @bind="taxEnabled">
+                        <option value="true">Enabled</option>
+                        <option value="false">Disabled</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Default Tax %</label>
+                    <input type="number" step="0.01" class="form-control" @bind="defaultTax" />
+                </div>
+                <button class="btn btn-primary" @onclick="SaveTax"><span class="mdi mdi-check"></span> Save</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header"><h3><span class="mdi mdi-warehouse"></span> Inventory Settings</h3></div>
+            <div class="card-body">
+                <div class="form-group">
+                    <label class="form-label">Default Low Stock Threshold</label>
+                    <input type="number" class="form-control" @bind="lowStockThreshold" />
+                </div>
+                <button class="btn btn-primary" @onclick="SaveInventory"><span class="mdi mdi-check"></span> Save</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header"><h3><span class="mdi mdi-receipt"></span> Billing Settings</h3></div>
+            <div class="card-body">
+                <div class="form-group">
+                    <label class="form-label">Bill Number Prefix</label>
+                    <input type="text" class="form-control" @bind="billPrefix" />
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Bill Number Length</label>
+                    <input type="number" class="form-control" @bind="billNumberLength" />
+                </div>
+                <button class="btn btn-primary" @onclick="SaveBilling"><span class="mdi mdi-check"></span> Save</button>
+            </div>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(message))
+    {
+        <div class="toast-container">
+            <div class="toast toast-success">
+                <span class="mdi mdi-check-circle" style="color:var(--accent-success);font-size:20px;"></span>
+                <span class="toast-message">@message</span>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private string shopName = "", currency = "₹", taxEnabled = "true", defaultTax = "0";
+    private string lowStockThreshold = "10", billPrefix = "KR", billNumberLength = "6", upiId = "";
+    private string message = "";
+    private string pwdError = "";
+    private ChangePasswordModel changePwdModel = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        var settings = await SettingService.GetAllAsync();
+        shopName = settings.GetValueOrDefault("ShopName", "Karsh Retailer");
+        currency = settings.GetValueOrDefault("Currency", "₹");
+        taxEnabled = settings.GetValueOrDefault("TaxEnabled", "true");
+        defaultTax = settings.GetValueOrDefault("DefaultTaxPercent", "0");
+        lowStockThreshold = settings.GetValueOrDefault("LowStockThreshold", "10");
+        billPrefix = settings.GetValueOrDefault("BillPrefix", "KR");
+        billNumberLength = settings.GetValueOrDefault("BillNumberLength", "6");
+        upiId = settings.GetValueOrDefault("UpiId", "karshretailer@upi");
+    }
+
+    private async Task SaveGeneral() { await SettingService.SetValueAsync("ShopName", shopName); await SettingService.SetValueAsync("Currency", currency); await ShowMessage("Shop details saved!"); }
+    private async Task SaveUpi() { await SettingService.SetValueAsync("UpiId", upiId, "Payment"); await ShowMessage("UPI ID settings saved!"); }
+    private async Task SaveTax() { await SettingService.SetValueAsync("TaxEnabled", taxEnabled, "Tax"); await SettingService.SetValueAsync("DefaultTaxPercent", defaultTax, "Tax"); await ShowMessage("Tax settings saved!"); }
+    private async Task SaveInventory() { await SettingService.SetValueAsync("LowStockThreshold", lowStockThreshold, "Inventory"); await ShowMessage("Inventory settings saved!"); }
+    private async Task SaveBilling() { await SettingService.SetValueAsync("BillPrefix", billPrefix, "Billing"); await SettingService.SetValueAsync("BillNumberLength", billNumberLength, "Billing"); await ShowMessage("Billing settings saved!"); }
+
+    private async Task SavePassword()
+    {
+        pwdError = "";
+        if (string.IsNullOrWhiteSpace(changePwdModel.CurrentPassword))
+        {
+            pwdError = "Please enter your current password.";
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(changePwdModel.NewPassword))
+        {
+            pwdError = "Please enter a new password.";
+            return;
+        }
+        if (changePwdModel.NewPassword != changePwdModel.ConfirmPassword)
+        {
+            pwdError = "New password and confirmation do not match.";
+            return;
+        }
+
+        var (success, resultMsg) = await AuthService.ChangePasswordAsync(changePwdModel.CurrentPassword, changePwdModel.NewPassword);
+        if (success)
+        {
+            changePwdModel = new();
+            await ShowMessage(resultMsg);
+        }
+        else
+        {
+            pwdError = resultMsg;
+        }
+    }
+
+    private async Task ShowMessage(string msg)
+    {
+        message = msg;
+        StateHasChanged();
+        await Task.Delay(3000);
+        message = "";
+        StateHasChanged();
+    }
+}

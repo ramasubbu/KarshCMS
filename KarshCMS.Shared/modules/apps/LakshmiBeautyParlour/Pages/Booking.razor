@@ -1,0 +1,169 @@
+@page "/booking"
+@layout SiteLayout
+@implements IDisposable
+@inject IParlourService ParlourService
+@inject ILogger<Booking> Logger
+
+<PageTitle>Book an appointment | Lakshmi Parlour</PageTitle>
+<HeadContent><meta name="description" content="Request a beauty appointment with Lakshmi Parlour." /></HeadContent>
+<main class="inner-page">
+    @if (_loadingData) { <LoadingNotice /> }
+    <SitePageBanner PageKey="booking" CssClass="contact-page-hero" DefaultEyebrow="Your time, your way" DefaultTitle="Let’s find your" DefaultAccent="little moment." DefaultIntro="Share your service, preferred time and location. We’ll contact you to confirm availability." ShowLoadingIndicator="false" />
+        <section class="booking-section section" id="booking">
+            <div class="booking-intro">
+                <p class="eyebrow eyebrow-light"><span class="eyebrow-line"></span> Your time, your way</p>
+                <h2>Let’s find your<br /><em>little moment.</em></h2>
+                <p>Tell us what you’re looking for and where you are. This is a request, not a confirmed booking; our team will contact you to discuss availability and details.</p>
+                <div class="booking-details">
+                    <div><span class="detail-icon" aria-hidden="true">01</span><p><strong>Tell us what you need</strong><br />Choose a service and a preferred time.</p></div>
+                    <div><span class="detail-icon" aria-hidden="true">02</span><p><strong>Share your location</strong><br />We’re based in Bengaluru and welcome India-wide enquiries.</p></div>
+                    <div><span class="detail-icon" aria-hidden="true">03</span><p><strong>We’ll be in touch</strong><br />Our team will follow up to confirm availability.</p></div>
+                </div>
+                <div class="booking-stamp"><span aria-hidden="true">✳</span> Made personal,<br />from the first hello.</div>
+            </div>
+
+            <div class="form-panel">
+                <div class="form-heading">
+                    <p class="eyebrow"><span class="eyebrow-line"></span> Appointment enquiry</p>
+                    <h3>Start with a hello.</h3>
+                    <p>Fields marked <span aria-hidden="true">*</span> are required.</p>
+                </div>
+                @if (!string.IsNullOrWhiteSpace(_bookingStatus))
+                {
+                    <div class="@(_bookingIsError ? "form-status form-status-error" : "form-status")" role="status">@_bookingStatus</div>
+                }
+                <EditForm Model="_booking" OnValidSubmit="SubmitBookingAsync" FormName="booking">
+                    <DataAnnotationsValidator />
+                    <div class="form-grid">
+                        <label class="field">
+                            <span>Your name <b>*</b></span>
+                            <InputText @bind-Value="_booking.FullName" autocomplete="name" placeholder="How should we address you?" />
+                            <ValidationMessage For="@(() => _booking.FullName)" />
+                        </label>
+                        <label class="field">
+                            <span>Email address <b>*</b></span>
+                            <InputText @bind-Value="_booking.Email" type="email" autocomplete="email" placeholder="you@example.com" />
+                            <ValidationMessage For="@(() => _booking.Email)" />
+                        </label>
+                        <label class="field">
+                            <span>Mobile number <b>*</b></span>
+                            <InputText @bind-Value="_booking.Phone" type="tel" autocomplete="tel" placeholder="+91 98765 43210" />
+                            <ValidationMessage For="@(() => _booking.Phone)" />
+                        </label>
+                        <label class="field">
+                            <span>Service <b>*</b></span>
+                            <InputSelect @bind-Value="_booking.Service">
+                                <option value="">Choose a service</option>
+                                @foreach (var service in _services)
+                                {
+                                    <option value="@service.Name">@service.Name</option>
+                                }
+                                <option>Something else</option>
+                            </InputSelect>
+                            <ValidationMessage For="@(() => _booking.Service)" />
+                        </label>
+                        <label class="field">
+                            <span>City <b>*</b></span>
+                            <InputText @bind-Value="_booking.City" autocomplete="address-level2" placeholder="Your city" />
+                            <ValidationMessage For="@(() => _booking.City)" />
+                        </label>
+                        <label class="field">
+                            <span>State / UT <b>*</b></span>
+                            <InputText @bind-Value="_booking.State" autocomplete="address-level1" placeholder="Your state or union territory" />
+                            <ValidationMessage For="@(() => _booking.State)" />
+                        </label>
+                        <label class="field">
+                            <span>Preferred date <b>*</b></span>
+                            <InputDate @bind-Value="_booking.AppointmentDate" min="@MinimumDate" />
+                            <ValidationMessage For="@(() => _booking.AppointmentDate)" />
+                        </label>
+                        <label class="field">
+                            <span>Preferred time <b>*</b></span>
+                            <InputSelect @bind-Value="_booking.TimeSlot">
+                                <option value="">Choose a time</option>
+                                <option>Morning · 9 am – 12 pm</option>
+                                <option>Afternoon · 12 pm – 4 pm</option>
+                                <option>Evening · 4 pm – 7 pm</option>
+                            </InputSelect>
+                            <ValidationMessage For="@(() => _booking.TimeSlot)" />
+                        </label>
+                        <label class="field field-wide">
+                            <span>Anything you’d like us to know?</span>
+                            <InputTextArea @bind-Value="_booking.Notes" rows="3" placeholder="A little context helps us make it personal." />
+                            <ValidationMessage For="@(() => _booking.Notes)" />
+                        </label>
+                    </div>
+                    <label class="consent-row">
+                        <InputCheckbox @bind-Value="_booking.Consent" />
+                        <span>I agree to be contacted about this appointment request. <b>*</b></span>
+                    </label>
+                    <ValidationMessage For="@(() => _booking.Consent)" />
+                    <button class="button button-dark submit-button" type="submit" disabled="@_bookingBusy">
+                        @if (_bookingBusy) { <span class="loading-spinner" aria-hidden="true"></span><span>Loading...</span> } else { <span>Book Appointment</span> }
+                        @if (!_bookingBusy) { <span aria-hidden="true">↗</span> }
+                    </button>
+                    <p class="form-privacy">Your details are used only to respond to this request.</p>
+                </EditForm>
+            </div>
+        </section>
+
+</main>
+
+@code {
+    private readonly CancellationTokenSource _lifetime = new();
+    private readonly BookingForm _booking = new();
+    private IReadOnlyList<BeautyService> _services = [];
+    private bool _bookingBusy;
+    private bool _loadingData = true;
+    private bool _bookingIsError;
+    private string? _bookingStatus;
+    [SupplyParameterFromQuery(Name = "service")] public string? Service { get; set; }
+    private string MinimumDate => DateTime.Today.ToString("yyyy-MM-dd");
+
+    protected override async Task OnInitializedAsync()
+    {
+        _booking.Service = Service ?? "";
+        try { _services = await ParlourService.GetServicesAsync(_lifetime.Token); }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (ParlourConfigurationException exception) { Logger.LogError(exception, "The booking service is not configured."); }
+        catch (ParlourServiceException exception) { Logger.LogError(exception, "The service list could not be loaded for booking."); }
+        finally { _loadingData = false; }
+    }
+    private async Task SubmitBookingAsync()
+    {
+        _bookingBusy = true;
+        _bookingStatus = null;
+        try
+        {
+            var result = await ParlourService.SubmitBookingAsync(_booking, _lifetime.Token);
+            _bookingIsError = !result.TeamNotified;
+            _bookingStatus = result.TeamNotified
+                ? result.CustomerAcknowledged
+                    ? "Your request is saved and on its way. We’ve emailed you a copy and will be in touch to confirm availability."
+                    : "Your request is saved and our team has been notified. We couldn’t send the email copy, so please keep this page for your records."
+                : "Your request is saved, but we couldn’t notify the team by email. Please try again later or send us a message from our contact page.";
+        }
+        catch (ParlourConfigurationException exception)
+        {
+            Logger.LogError(exception, "An appointment request could not be saved because the database is not configured.");
+            _bookingIsError = true;
+            _bookingStatus = "Appointment requests are temporarily unavailable. Please try again later.";
+        }
+        catch (ParlourServiceException exception)
+        {
+            Logger.LogError(exception, "An appointment request could not be saved.");
+            _bookingIsError = true;
+            _bookingStatus = "We couldn’t save your request just now. Please try again in a little while.";
+        }
+        finally
+        {
+            _bookingBusy = false;
+        }
+    }
+
+    public void Dispose()
+    {
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+    }
+}

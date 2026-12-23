@@ -15,6 +15,7 @@ builder.Services.AddRazorComponents().AddInteractiveServerComponents();
 builder.Services.AddSingleton<IFormFactor, FormFactor>();
 builder.Services.AddSingleton(sp => new CmsHost(root, Path.Combine(root, "..", "KarshCMS.Shared"), sp.GetRequiredService<ILogger<CmsHost>>()));
 builder.Services.AddHostedService<CronRunner>();
+builder.Services.AddProductHost(); // the complete applications in KarshCMS.Shared/modules/apps
 builder.Services.AddResponseCompression(o => { o.Providers.Add<BrotliCompressionProvider>(); o.Providers.Add<GzipCompressionProvider>(); });
 builder.Services.Configure<BrotliCompressionProviderOptions>(o => o.Level = CompressionLevel.Fastest);
 builder.Services.Configure<ForwardedHeadersOptions>(o => o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto);
@@ -26,6 +27,8 @@ app.UseForwardedHeaders();
 if (!app.Environment.IsDevelopment()) { app.UseHsts(); app.UseHttpsRedirection(); }
 app.UseResponseCompression();
 app.UseWebSockets();
+var cms = app.Services.GetRequiredService<CmsHost>();
+app.UseProducts(cms);
 app.UseRouting();
 app.UseAntiforgery();
 app.MapStaticAssets();
@@ -33,6 +36,5 @@ app.MapStaticAssets();
 // Blazor pages you add keep working: an @page route wins over the CMS.
 app.MapRazorComponents<App>().AddInteractiveServerRenderMode().AddAdditionalAssemblies(typeof(KarshCMS.Shared._Imports).Assembly);
 
-var cms = app.Services.GetRequiredService<CmsHost>();
 app.Map("{**path}", (HttpContext h) => WebBridge.Handle(h, cms)).DisableAntiforgery();
 app.Run();

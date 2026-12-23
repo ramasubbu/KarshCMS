@@ -1,0 +1,30 @@
+<ErrorBoundary @ref="_errorBoundary">
+    <ChildContent>
+        <Router AppAssembly="typeof(Layout.MainLayout).Assembly" NotFoundPage="typeof(Pages.NotFound)">
+            <Found Context="routeData">
+                <RouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)" />
+                <FocusOnNavigate RouteData="routeData" Selector="h1:not(.no-focus)" />
+            </Found>
+        </Router>
+    </ChildContent>
+    <ErrorContent>
+        <main class="app-content" role="alert">
+            <div class="alert-panel">
+                <div>
+                    <strong>This page could not be loaded.</strong>
+                    <p>Try again. If the problem continues, close and reopen the app.</p>
+                </div>
+                <button class="btn btn-outline" type="button" @onclick="RetryPage">Try again</button>
+            </div>
+        </main>
+    </ErrorContent>
+</ErrorBoundary>
+
+@code {
+    private ErrorBoundary? _errorBoundary;
+
+    private void RetryPage()
+    {
+        _errorBoundary?.Recover();
+    }
+}

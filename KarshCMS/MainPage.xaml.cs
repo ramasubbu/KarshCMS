@@ -17,10 +17,15 @@ namespace KarshCMS
         private DateTime _lastDownload;
         private Task _intro = Task.CompletedTask;
 
-        public MainPage(AppCms cms)
+        public MainPage(AppCms cms, NativeProductExit exit)
         {
             InitializeComponent();
             _cms = cms;
+            _cms.Opened += (app, path) => MainThread.BeginInvokeOnMainThread(async () =>
+            {
+                if (Navigation.ModalStack.Count == 0) await Navigation.PushModalAsync(new ProductPage(app, path, async () => { await CloseProductAsync(); if (web.CanGoBack) web.GoBack(); }));
+            });
+            exit.Left += async path => { await CloseProductAsync(); if (_server == "") web.Source = new UrlWebViewSource { Url = await _cms.StartAsync(path) }; };
             _cms.Downloaded += f => { _lastDownload = DateTime.UtcNow; MainThread.BeginInvokeOnMainThread(async () => await DeliverAsync(f)); };
             Loaded += async (_, _) =>
             {
@@ -46,6 +51,8 @@ namespace KarshCMS
             }
             catch (Exception e) when (e is FileNotFoundException or JsonException) { /* no settings: run the built-in site */ }
         }
+
+        private async Task CloseProductAsync() { if (Navigation.ModalStack.Count > 0) await Navigation.PopModalAsync(); }
 
         private async Task OpenAsync()
         {

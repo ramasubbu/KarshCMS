@@ -1,0 +1,580 @@
+@page "/dashboard"
+@implements IDisposable
+@inject KarshRestoDataService DataService
+@inject UserSession Session
+@inject NavigationManager Navigation
+@inject IJSRuntime Js
+
+<PageTitle>Dashboard</PageTitle>
+
+@if (_loading)
+{
+    <div class="loader-overlay"><div class="spinner"></div></div>
+}
+
+@if (Session.IsAuthenticated)
+{
+    <section class="page-heading">
+        <div>
+            <span class="eyebrow">Dashboard</span>
+            <h4>Welcome, @Session.CurrentUser!.Name</h4>
+            <p>Open orders, kitchen queue, billing, cancellation approvals, and revenue are summarized here.</p>
+        </div>
+        <button class="btn btn-outline" type="button" @onclick="LoadAsync">Refresh</button>
+    </section>
+
+    @if (!string.IsNullOrWhiteSpace(_error))
+    {
+        <div class="status-message danger">@_error</div>
+    }
+
+    <section class="dashboard-kpi-grid">
+        <article class="dashboard-kpi-card dashboard-kpi-sales">
+            <span class="dashboard-kpi-label">Today's sales</span>
+            <strong>INR @_stats.TodayRevenue.ToString("N2")</strong>
+            <small>@_stats.TodaySettledBills bill(s)</small>
+            <span class="dashboard-kpi-icon card-ic card-ic-rupee" aria-hidden="true"></span>
+        </article>
+        <article class="dashboard-kpi-card dashboard-kpi-collections">
+            <span class="dashboard-kpi-label">Active orders</span>
+            <strong>@_stats.ActiveOrders</strong>
+            <small>Live tables</small>
+            <span class="dashboard-kpi-icon card-ic card-ic-orders" aria-hidden="true"></span>
+        </article>
+        <article class="dashboard-kpi-card dashboard-kpi-stock-weight">
+            <span class="dashboard-kpi-label">Kitchen queue</span>
+            <strong>@_stats.KitchenQueue</strong>
+            <small>Waiting prep</small>
+            <span class="dashboard-kpi-icon card-ic card-ic-kitchen" aria-hidden="true"></span>
+        </article>
+        <article class="dashboard-kpi-card dashboard-kpi-stock-value">
+            <span class="dashboard-kpi-label">Ready to bill</span>
+            <strong>@_stats.ReadyToBill</strong>
+            <small>Service complete</small>
+            <span class="dashboard-kpi-icon card-ic card-ic-receipt" aria-hidden="true"></span>
+        </article>
+        <article class="dashboard-kpi-card dashboard-kpi-ready">
+            <span class="dashboard-kpi-label">Ready to serve</span>
+            <strong>@_stats.ReadyToServe</strong>
+            <small>Pickup pending</small>
+            <span class="dashboard-kpi-icon card-ic card-ic-bell" aria-hidden="true"></span>
+        </article>
+        <article class="dashboard-kpi-card dashboard-kpi-cancel">
+            <span class="dashboard-kpi-label">Cancel approvals</span>
+            <strong>@_stats.CancellationRequests</strong>
+            <small>Needs review</small>
+            <span class="dashboard-kpi-icon card-ic card-ic-alert" aria-hidden="true"></span>
+        </article>
+    </section>
+    @if (IsAdminOrManager())
+    {
+        <section class="panel leadership-weekly">
+            <div class="section-heading">
+                <div>
+                    <span class="eyebrow">Leadership</span>
+                    <h2>Recent one week revenue analytics</h2>
+                    <p class="muted">Colorful chart view for total revenue and employee-wise contribution in the last 7 days.</p>
+                </div>
+            </div>
+
+            <section class="admin-grid leadership-chart-grid">
+                <div class="panel">
+                    <h3>Recent one week revenue</h3>
+                    @if (_weeklyRevenue.Count == 0)
+                    {
+                        <div class="empty-state">No settled bills in the recent 7 days.</div>
+                    }
+                    else
+                    {
+                        var maxWeeklyRevenue = _weeklyRevenue.Max(point => point.Revenue);
+                        <div class="revenue-trend-chart" role="img" aria-label="Recent one week revenue chart">
+                            @foreach (var row in _weeklyRevenue.Select((point, index) => new { point, index }))
+                            {
+                                <div class="revenue-trend-col">
+                                    <span class="revenue-trend-value">INR @row.point.Revenue.ToString("N0")</span>
+                                    <div class="revenue-trend-bar" style="--h:@BarHeight(row.point.Revenue, maxWeeklyRevenue); --bar-color:@ChartColor(row.index)"></div>
+                                    <span class="revenue-trend-day">@row.point.Day.ToString("ddd")</span>
+                                </div>
+                            }
+                        </div>
+
+                        <div class="chart-text-list">
+                            @foreach (var row in _weeklyRevenue.Select((point, index) => new { point, index }))
+                            {
+                                <div class="chart-text-item">
+                                    <span class="chart-color-dot" style="--dot-color:@ChartColor(row.index)"></span>
+                                    <span>@row.point.Day.ToString("dd MMM") - INR @row.point.Revenue.ToString("N2") (@row.point.Bills bill(s))</span>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+
+                <div class="panel">
+                    <h3>Recent one week revenue by employees</h3>
+                    @if (_weeklyEmployeeRevenue.Count == 0)
+                    {
+                        <div class="empty-state">No employee settlement data for the recent 7 days.</div>
+                    }
+                    else
+                    {
+                        var maxEmployeeRevenue = _weeklyEmployeeRevenue.Max(item => item.Revenue);
+                        <div class="revenue-trend-chart" role="img" aria-label="Recent one week employee revenue chart">
+                            @foreach (var row in _weeklyEmployeeRevenue.Select((item, index) => new { item, index }))
+                            {
+                                <div class="revenue-trend-col">
+                                    <span class="revenue-trend-value">INR @row.item.Revenue.ToString("N0")</span>
+                                    <div class="revenue-trend-bar" style="--h:@BarHeight(row.item.Revenue, maxEmployeeRevenue); --bar-color:@ChartColor(row.index)"></div>
+                                    <span class="revenue-trend-day" title="@row.item.EmployeeName">@ShortLabel(row.item.EmployeeName)</span>
+                                </div>
+                            }
+                        </div>
+
+                        <div class="chart-text-list">
+                            @foreach (var row in _weeklyEmployeeRevenue.Select((item, index) => new { item, index }))
+                            {
+                                <div class="chart-text-item">
+                                    <span class="chart-color-dot" style="--dot-color:@ChartColor(row.index)"></span>
+                                    <span>@row.item.EmployeeName - INR @row.item.Revenue.ToString("N2") (@row.item.Bills bill(s))</span>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            </section>
+        </section>
+    }
+
+    @* <section class="role-grid">
+        @if (Session.HasRole(RestoRoles.SuperAdmin))
+        {
+            <a class="role-card role-card-superadmin" href="admin">
+                <span class="metric-title"><span class="nav-ic nav-ic-admin" aria-hidden="true"></span>Super admin</span>
+                <strong>Reports, app settings, discounts, UPI</strong>
+            </a>
+        }
+        @if (Session.HasRole(RestoRoles.Manager))
+        {
+            <a class="role-card role-card-manager" href="manager">
+                <span class="metric-title"><span class="nav-ic nav-ic-manager" aria-hidden="true"></span>Manager</span>
+                <strong>Employees, tables, menu, attendance, approvals</strong>
+            </a>
+        }
+        @if (Session.HasRole(RestoRoles.Server))
+        {
+            <a class="role-card role-card-server" href="server">
+                <span class="metric-title"><span class="nav-ic nav-ic-server" aria-hidden="true"></span>Server</span>
+                <strong>Take orders and mark ready-to-bill</strong>
+            </a>
+        }
+        @if (Session.HasRole(RestoRoles.KitchenChef))
+        {
+            <a class="role-card role-card-kitchen" href="kitchen">
+                <span class="metric-title"><span class="nav-ic nav-ic-kitchen" aria-hidden="true"></span>Kitchen chef</span>
+                <strong>Prepare confirmed orders and notify servers</strong>
+            </a>
+        }
+        @if (Session.HasRole(RestoRoles.Cashier))
+        {
+            <a class="role-card role-card-cashier" href="cashier">
+                <span class="metric-title"><span class="nav-ic nav-ic-cashier" aria-hidden="true"></span>Cashier</span>
+                <strong>Generate QR, settle bills, request cancellations</strong>
+            </a>
+        }
+    </section> *@
+
+    @if (Session.HasRole(RestoRoles.SuperAdmin))
+    {
+        <section class="panel superadmin-dashboard" id="dashboard-revenue-report-section">
+            <div class="section-heading">
+                <div>
+                    <span class="eyebrow">Super admin</span>
+                    <h2>Revenue dashboard</h2>
+                    <p class="muted">Filter billing performance and see trends, payment mix, and top items.</p>
+                </div>
+                <div class="button-row">
+                    <button class="btn btn-outline" type="button" @onclick="PrintRevenueDashboardAsync">Print report</button>
+                    <button class="btn btn-primary" type="button" @onclick="ExportRevenueDashboardAsync">Export Excel</button>
+                </div>
+            </div>
+
+            <div class="filter-row">
+                <label>From<input class="form-control" type="date" @bind="_saFromDate" /></label>
+                <label>To<input class="form-control" type="date" @bind="_saToDate" /></label>
+                <label>
+                    Payment
+                    <select class="form-select" @bind="_saPaymentMethod">
+                        <option value="">All</option>
+                        <option value="@PaymentMethods.Upi">UPI</option>
+                        <option value="@PaymentMethods.Cash">Cash</option>
+                        <option value="@PaymentMethods.Card">Card</option>
+                    </select>
+                </label>
+                <label>
+                    Server
+                    <select class="form-select" @bind="_saServerId">
+                        <option value="">All servers</option>
+                        @foreach (var employee in _employees.Where(employee => employee.RoleNames.Contains(RestoRoles.Server)))
+                        {
+                            <option value="@employee.Id">@employee.Name</option>
+                        }
+                    </select>
+                </label>
+                <button class="btn btn-primary" type="button" @onclick="LoadSuperAdminAsync">Apply</button>
+            </div>
+
+            <section class="metrics-grid metrics-grid-compact report-metrics-grid">
+                <article class="metric-card metric-card-compact report-metric-card report-metric-bills">
+                    <span class="metric-icon card-ic card-ic-orders" aria-hidden="true"></span>
+                    <div>
+                        <span>Settled bills</span>
+                        <strong>@_saReport.SettledBills</strong>
+                    </div>
+                </article>
+                <article class="metric-card metric-card-compact report-metric-card report-metric-revenue">
+                    <span class="metric-icon card-ic card-ic-rupee" aria-hidden="true"></span>
+                    <div>
+                        <span>Gross revenue</span>
+                        <strong>INR @_saReport.GrossRevenue.ToString("0.00")</strong>
+                    </div>
+                </article>
+                <article class="metric-card metric-card-compact report-metric-card report-metric-discount">
+                    <span class="metric-icon card-ic card-ic-alert" aria-hidden="true"></span>
+                    <div>
+                        <span>Discounts</span>
+                        <strong>INR @_saReport.Discounts.ToString("0.00")</strong>
+                    </div>
+                </article>
+                <article class="metric-card metric-card-compact report-metric-card report-metric-parcel">
+                    <span class="metric-icon card-ic card-ic-bell" aria-hidden="true"></span>
+                    <div>
+                        <span>Parcel revenue</span>
+                        <strong>INR @_saReport.ParcelRevenue.ToString("0.00")</strong>
+                    </div>
+                </article>
+                <article class="metric-card metric-card-compact report-metric-card report-metric-tax">
+                    <span class="metric-icon card-ic card-ic-receipt" aria-hidden="true"></span>
+                    <div>
+                        <span>Tax</span>
+                        <strong>INR @_saReport.TaxCollected.ToString("0.00")</strong>
+                    </div>
+                </article>
+                <article class="metric-card metric-card-compact report-metric-card report-metric-service">
+                    <span class="metric-icon card-ic card-ic-kitchen" aria-hidden="true"></span>
+                    <div>
+                        <span>Service charges</span>
+                        <strong>INR @_saReport.ServiceCharges.ToString("0.00")</strong>
+                    </div>
+                </article>
+            </section>
+
+            <section class="admin-grid">
+                <div class="panel">
+                    <h3>Best selling trending food</h3>
+                    @if (_saReport.TopItems.Count == 0)
+                    {
+                        <div class="empty-state">No top-selling food data in the selected range.</div>
+                    }
+                    else
+                    {
+                        var maxQty = _saReport.TopItems.Max(item => item.Quantity);
+                        <div class="revenue-trend-chart" role="img" aria-label="Best selling food chart">
+                            @foreach (var row in _saReport.TopItems.Select((item, index) => new { item, index }))
+                            {
+                                <div class="revenue-trend-col">
+                                    <span class="revenue-trend-value">@row.item.Quantity qty</span>
+                                    <div class="revenue-trend-bar" style="--h:@BarHeight(row.item.Quantity, maxQty); --bar-color:@ChartColor(row.index)"></div>
+                                    <span class="revenue-trend-day" title="@row.item.ProductName">@ShortLabel(row.item.ProductName)</span>
+                                </div>
+                            }
+                        </div>
+                        <div class="chart-text-list">
+                            @foreach (var row in _saReport.TopItems.Select((item, index) => new { item, index }))
+                            {
+                                <div class="chart-text-item">
+                                    <span class="chart-color-dot" style="--dot-color:@ChartColor(row.index)"></span>
+                                    <span>@row.item.ProductName - @row.item.Quantity sold, INR @row.item.Revenue.ToString("N2")</span>
+                                </div>
+                            }
+                        </div>
+                        <div class="muted" style="margin-top:10px;">
+                            Top item qty: @maxQty
+                        </div>
+                    }
+                </div>
+
+                <div class="panel">
+                    <h3>Payment mix</h3>
+                    <div class="list-table compact">
+                        <div class="list-row list-head"><span>Method</span><span>Bills</span><span>Revenue</span></div>
+                        @foreach (var row in _saReport.Payments)
+                        {
+                            <div class="list-row">
+                                <span>@row.PaymentMethod</span>
+                                <span>@row.Bills</span>
+                                <span>INR @row.Revenue.ToString("0.00")</span>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </section>
+
+            <section class="panel">
+                <h3>Top items</h3>
+                <div class="list-table compact">
+                    <div class="list-row list-head"><span>Item</span><span>Qty</span><span>Revenue</span></div>
+                    @foreach (var item in _saReport.TopItems)
+                    {
+                        <div class="list-row">
+                            <span>@item.ProductName</span>
+                            <span>@item.Quantity</span>
+                            <span>INR @item.Revenue.ToString("0.00")</span>
+                        </div>
+                    }
+                </div>
+            </section>
+
+            <table id="dashboard-revenue-report-export" class="report-export-table">
+                <thead>
+                    <tr>
+                        <th>Bill</th>
+                        <th>Revenue</th>
+                        <th>Discounts</th>
+                        <th>Tax</th>
+                        <th>Service charges</th>
+                        <th>Parcel revenue</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>@_saReport.SettledBills</td>
+                        <td>@_saReport.GrossRevenue.ToString("0.00")</td>
+                        <td>@_saReport.Discounts.ToString("0.00")</td>
+                        <td>@_saReport.TaxCollected.ToString("0.00")</td>
+                        <td>@_saReport.ServiceCharges.ToString("0.00")</td>
+                        <td>@_saReport.ParcelRevenue.ToString("0.00")</td>
+                    </tr>
+                </tbody>
+            </table>
+        </section>
+    }
+}
+
+@code {
+    private DashboardStats _stats = new();
+    private string _error = string.Empty;
+    private List<Employee> _employees = [];
+    private DateTime _saFromDate = DateTime.Today.AddDays(-14);
+    private DateTime _saToDate = DateTime.Today;
+    private string _saPaymentMethod = string.Empty;
+    private string _saServerId = string.Empty;
+    private SuperAdminDashboardReport _saReport = new();
+    private List<SuperAdminDailyPoint> _weeklyRevenue = [];
+    private List<EmployeeRevenuePoint> _weeklyEmployeeRevenue = [];
+    private bool _loading;
+    private bool _initializedForSession;
+
+    protected override void OnInitialized()
+    {
+        Session.Changed += OnSessionChanged;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await InitializeForSessionAsync();
+    }
+
+    private void OnSessionChanged()
+    {
+        if (Session.IsRestorationComplete && !_initializedForSession)
+        {
+            _ = InvokeAsync(InitializeForSessionAsync);
+        }
+    }
+
+    private async Task InitializeForSessionAsync()
+    {
+        if (!Session.IsRestorationComplete || _initializedForSession)
+        {
+            return;
+        }
+
+        _initializedForSession = true;
+        if (!Session.IsAuthenticated)
+        {
+            Navigation.NavigateTo("login");
+            return;
+        }
+
+        _loading = true;
+        try
+        {
+            await LoadAsync();
+            await LoadSuperAdminAsync();
+            await LoadLeadershipWeeklyAsync();
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    public void Dispose()
+    {
+        Session.Changed -= OnSessionChanged;
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _error = string.Empty;
+            _loading = true;
+            _stats = await DataService.GetDashboardStatsAsync();
+            _employees = await DataService.GetEmployeesAsync();
+            await LoadLeadershipWeeklyAsync();
+        }
+        catch (Exception exception)
+        {
+            _error = exception.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task LoadLeadershipWeeklyAsync()
+    {
+        if (!IsAdminOrManager())
+        {
+            _weeklyRevenue = [];
+            _weeklyEmployeeRevenue = [];
+            return;
+        }
+
+        var fromDate = DateTime.Today.AddDays(-6);
+        var report = await DataService.GetRevenueReportAsync(fromDate, DateTime.Today);
+
+        var dailyMap = report.Orders
+            .GroupBy(order => order.UpdatedAt.Date)
+            .ToDictionary(
+                group => group.Key,
+                group => new SuperAdminDailyPoint
+                {
+                    Day = group.Key,
+                    Bills = group.Count(),
+                    Revenue = group.Sum(order => order.TotalAmount)
+                });
+
+        _weeklyRevenue = Enumerable.Range(0, 7)
+            .Select(offset => fromDate.AddDays(offset).Date)
+            .Select(day => dailyMap.TryGetValue(day, out var point)
+                ? point
+                : new SuperAdminDailyPoint { Day = day, Bills = 0, Revenue = 0 })
+            .ToList();
+
+        _weeklyEmployeeRevenue = report.Orders
+            .GroupBy(order => string.IsNullOrWhiteSpace(order.ServerName) ? "Unknown" : order.ServerName)
+            .Select(group => new EmployeeRevenuePoint
+            {
+                EmployeeName = group.Key,
+                Bills = group.Count(),
+                Revenue = group.Sum(order => order.TotalAmount)
+            })
+            .OrderByDescending(item => item.Revenue)
+            .Take(8)
+            .ToList();
+    }
+
+    private bool IsAdminOrManager()
+    {
+        return Session.HasRole(RestoRoles.SuperAdmin) || Session.HasRole(RestoRoles.Manager);
+    }
+
+    private static string ChartColor(int index)
+    {
+        string[] palette = ["#2563eb", "#16a34a", "#d97706", "#7c3aed", "#0891b2", "#dc2626", "#9333ea", "#0f766e"];
+        return palette[index % palette.Length];
+    }
+
+    private static string ShortLabel(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return "NA";
+        }
+
+        var words = value.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var label = words.Length > 0 ? words[0] : value;
+        return label.Length <= 6 ? label : label[..6];
+    }
+
+    private async Task LoadSuperAdminAsync()
+    {
+        if (!Session.HasRole(RestoRoles.SuperAdmin))
+        {
+            return;
+        }
+
+        try
+        {
+            _loading = true;
+            var serverId = int.TryParse(_saServerId, out var parsedServerId) ? parsedServerId : (int?)null;
+            _saReport = await DataService.GetSuperAdminDashboardReportAsync(_saFromDate, _saToDate, _saPaymentMethod, serverId);
+        }
+        catch (Exception exception)
+        {
+            _error = exception.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private static int BarHeight(decimal value, decimal max)
+    {
+        if (max <= 0)
+        {
+            return 0;
+        }
+
+        var ratio = (double)(value / max);
+        var pct = (int)Math.Round(ratio * 100);
+        return Math.Clamp(pct, 2, 100);
+    }
+
+    private static int BarHeight(int value, int max)
+    {
+        if (max <= 0)
+        {
+            return 0;
+        }
+
+        var ratio = (double)value / max;
+        var pct = (int)Math.Round(ratio * 100);
+        return Math.Clamp(pct, 2, 100);
+    }
+
+    private async Task PrintRevenueDashboardAsync()
+    {
+        await Js.InvokeVoidAsync("restoReports.printSectionResponsive", "dashboard-revenue-report-section", "Revenue dashboard report");
+    }
+
+    private async Task ExportRevenueDashboardAsync()
+    {
+        await Js.InvokeVoidAsync(
+            "restoReports.exportTableResponsive",
+            "dashboard-revenue-report-export",
+            $"revenue-dashboard-{DateTime.Now:yyyyMMddHHmmss}",
+            "Revenue Dashboard");
+    }
+
+    private sealed class EmployeeRevenuePoint
+    {
+        public string EmployeeName { get; set; } = string.Empty;
+        public int Bills { get; set; }
+        public decimal Revenue { get; set; }
+    }
+}

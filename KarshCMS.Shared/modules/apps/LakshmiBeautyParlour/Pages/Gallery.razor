@@ -1,0 +1,205 @@
+@page "/gallery"
+@layout SiteLayout
+@implements IDisposable
+@inject IParlourService ParlourService
+@inject ILogger<Gallery> Logger
+
+<PageTitle>Gallery | Lakshmi Parlour</PageTitle>
+<HeadContent>
+    <meta name="description" content="Explore the beauty, artistry and studio details of Lakshmi Parlour." />
+</HeadContent>
+
+<main class="inner-page">
+    <SitePageBanner PageKey="gallery" CssClass="gallery-page-hero"
+                    DefaultEyebrow="The gallery"
+                    DefaultTitle="Little details."
+                    DefaultAccent="Lovely moments."
+                    DefaultIntro="A growing collection of our beauty studio, our creative direction and the details that make a visit feel personal."
+                    CtaText="Add a studio photo" CtaHref="user" Ornament="✿" ShowLoadingIndicator="false" />
+
+    <section class="section gallery-page-content">
+        <div class="section-heading">
+            <div>
+                <p class="eyebrow"><span class="eyebrow-line"></span> A visual journal</p>
+                <h2>Our beauty edit</h2>
+            </div>
+            <p class="section-intro">Guest photos are only shared with permission. Browse our studio stories and service inspiration.</p>
+        </div>
+
+        @if (_loadingData)
+        {
+            <LoadingNotice />
+        }
+        else
+        {
+
+                    <div class="gallery-filters" role="group" aria-label="Filter gallery">
+                        @foreach (var category in GalleryCategories)
+                        {
+                            <button class="@(_selectedCategory == category.Key ? "gallery-filter is-selected" : "gallery-filter")"
+                                    type="button"
+                                    aria-pressed="@(_selectedCategory == category.Key)"
+                                    @onclick="() => SelectCategory(category.Key)">
+                                @category.Name
+                            </button>
+                        }
+                    </div>
+
+                    @if (!string.IsNullOrWhiteSpace(_status))
+                    {
+                        <p class="inline-notice" role="status">@_status</p>
+                    }
+                    @if (DisplayedImages.Any())
+                    {
+                        <div class="gallery-page-grid">
+                            @foreach (var image in DisplayedImages)
+                            {
+                                <figure class="gallery-photo-card">
+                                    <div class="gallery-photo">
+                                        <img src="@ImageSource(image)" alt="@image.AltText" loading="lazy" />
+                                        <span class="gallery-photo-category">@CategoryTitle(image.Category)</span>
+                                    </div>
+                                    <figcaption>@(!string.IsNullOrWhiteSpace(image.Title) ? image.Title : image.AltText)</figcaption>
+                                </figure>
+                            }
+                        </div>
+                    }
+                    else if (_images.Count == 0 && !_usingFallbackGallery)
+                    {
+                        <div class="gallery-filter-empty" role="status">
+                            <span aria-hidden="true">✿</span>
+                            <h2>Our gallery is being curated.</h2>
+                            <p>Photos will appear here once they are added in the Manage Gallery page.</p>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="gallery-filter-empty" role="status">
+                            <span aria-hidden="true">✿</span>
+                            <h2>No photos in this category yet.</h2>
+                            <p>Choose another category or select All to browse the full gallery.</p>
+                        </div>
+                    }
+        }
+    </section>
+</main>
+
+@code {
+    private readonly CancellationTokenSource _lifetime = new();
+    private IReadOnlyList<ParlourImage> _images = [];
+    private IReadOnlyList<ParlourCategory> _categories = [];
+    private IReadOnlyList<ParlourCategory> GalleryCategories => [new ParlourCategory("all", "All"), .. _categories];
+    private string _selectedCategory = "all";
+    private string? _status;
+    private bool _loadingData = true;
+    private bool _usingFallbackGallery;
+
+    private static readonly IReadOnlyList<ParlourImage> FallbackGalleryImages =
+    [
+        StaticGalleryImage("studio", "Studio welcome corner", "Studio welcome corner with a warm, inviting setup", "bridal-beauty.jpg"),
+        StaticGalleryImage("studio", "Beauty station details", "Beauty station details prepared for a polished session", "makeup-artist.jpg"),
+        StaticGalleryImage("skin", "Skin ritual essentials", "Skin care essentials arranged for a refreshing ritual", "engagement-makeup.jpg"),
+        StaticGalleryImage("skin", "Glow care moment", "A glow-focused beauty care moment", "party-makeup.jpg"),
+        StaticGalleryImage("hair", "Hair styling finish", "Elegant hair styling finish for a special occasion", "bridal-hair.jpg"),
+        StaticGalleryImage("hair", "Braids and texture", "Textured hair styling with graceful detailing", "saree-draping.jpg"),
+        StaticGalleryImage("bridal", "Bridal artistry look", "Classic bridal artistry with timeless detailing", "bridal-beauty.jpg"),
+        StaticGalleryImage("bridal", "Celebration ready details", "Celebration-ready bridal and occasion details", "engagement-makeup.jpg"),
+        StaticGalleryImage("makeup", "Occasion makeup glow", "Radiant occasion makeup with a polished finish", "party-makeup.jpg")
+    ];
+
+    private IEnumerable<ParlourImage> SourceImages => _images.Count > 0 ? _images : (_usingFallbackGallery ? FallbackGalleryImages : []);
+
+    private IEnumerable<ParlourImage> FilteredImages =>
+        SourceImages.Where(image => _selectedCategory == "all" ||
+            string.Equals(image.Category?.Trim(), _selectedCategory, StringComparison.OrdinalIgnoreCase));
+
+    private IReadOnlyList<ParlourImage> DisplayedImages => FilteredImages.Take(9).ToArray();
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _categories = await ParlourService.GetActiveGalleryCategoriesAsync(_lifetime.Token);
+            _images = await ParlourService.GetImagesAsync(24, _lifetime.Token);
+            _usingFallbackGallery = _images.Count == 0;
+            if (_usingFallbackGallery && _categories.Count == 0)
+            {
+                _categories =
+                [
+                    new ParlourCategory("studio", "Studio"),
+                    new ParlourCategory("skin", "Skin rituals"),
+                    new ParlourCategory("hair", "Hair styling"),
+                    new ParlourCategory("bridal", "Bridal beauty"),
+                    new ParlourCategory("makeup", "Makeup artistry")
+                ];
+            }
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
+        {
+        }
+        catch (ParlourConfigurationException exception)
+        {
+            Logger.LogError(exception, "Gallery could not be loaded because the service is not configured.");
+            _status = "The gallery is temporarily unavailable.";
+            UseFallbackGallery();
+        }
+        catch (ParlourServiceException exception)
+        {
+            Logger.LogError(exception, "Gallery could not be loaded from the parlour service.");
+            _status = "The gallery is temporarily unavailable.";
+            UseFallbackGallery();
+        }
+        finally { _loadingData = false; }
+    }
+
+    private void UseFallbackGallery()
+    {
+        _usingFallbackGallery = true;
+        if (_categories.Count == 0)
+        {
+            _categories =
+            [
+                new ParlourCategory("studio", "Studio"),
+                new ParlourCategory("skin", "Skin rituals"),
+                new ParlourCategory("hair", "Hair styling"),
+                new ParlourCategory("bridal", "Bridal beauty"),
+                new ParlourCategory("makeup", "Makeup artistry")
+            ];
+        }
+    }
+
+    private void SelectCategory(string category) => _selectedCategory = category;
+
+    private static ParlourImage StaticGalleryImage(string category, string title, string alt, string fileName) =>
+        new($"static-gallery-{category}-{title}".Replace(' ', '-').ToLowerInvariant(), category, alt, "image/jpeg", string.Empty, true, title, alt);
+
+    private static string ImageSource(ParlourImage image) =>
+        image.Key.StartsWith("static-gallery-", StringComparison.OrdinalIgnoreCase)
+            ? $"_content/LakshmiBeautyParlour.Shared/images/{StaticGalleryFileName(image)}"
+            : $"data:{image.ContentType};base64,{image.Base64Content}";
+
+    private static string StaticGalleryFileName(ParlourImage image) => image.Title switch
+    {
+        "Studio welcome corner" => "bridal-beauty.jpg",
+        "Beauty station details" => "makeup-artist.jpg",
+        "Skin ritual essentials" => "engagement-makeup.jpg",
+        "Glow care moment" => "party-makeup.jpg",
+        "Hair styling finish" => "bridal-hair.jpg",
+        "Braids and texture" => "saree-draping.jpg",
+        "Bridal artistry look" => "bridal-beauty.jpg",
+        "Celebration ready details" => "engagement-makeup.jpg",
+        "Occasion makeup glow" => "party-makeup.jpg",
+        _ => "bridal-beauty.jpg"
+    };
+
+    private string CategoryTitle(string category) =>
+        GalleryCategories.FirstOrDefault(item => item.Key == category)?.Name
+        ?? _categories.FirstOrDefault(item => item.Key == category)?.Name
+        ?? "From our studio";
+
+    public void Dispose()
+    {
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+    }
+}

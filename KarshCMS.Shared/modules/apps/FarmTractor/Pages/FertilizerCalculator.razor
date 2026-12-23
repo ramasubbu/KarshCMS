@@ -1,0 +1,104 @@
+@page "/advisory/fertilizer"
+@inject NavigationManager Nav
+@inject AppStateService AppState
+
+<div class="safe-area-container">
+    <div class="container py-2">
+        
+        <div class="d-flex align-items-center justify-content-between mb-4 pt-2">
+            <button class="btn btn-link p-0 text-dark" @onclick='() => Nav.NavigateTo("advisory")'>
+                <i class="bi bi-arrow-left fs-3"></i>
+            </button>
+            <h4 class="fw-bold text-dark mb-0">@Lang["FertilizerCalc"]</h4>
+            <div style="width: 32px;"></div>
+        </div>
+
+        <div class="card border-0 rounded-4 shadow-sm p-4 bg-white mb-4">
+            <div class="mb-3">
+                <label class="form-label small fw-bold text-secondary">@Lang["FarmArea"]</label>
+                <div class="input-group">
+                    <input type="number" step="0.1" class="form-control" @bind="areaSize" @bind:event="oninput" />
+                    <select class="form-select" @bind="unit" style="max-width: 120px;">
+                        <option value="Acres">@Lang["Acres"]</option>
+                        <option value="Hectares">@Lang["Hectares"]</option>
+                        <option value="Guntas">@Lang["Guntas"]</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label small fw-bold text-secondary">@Lang["TargetCrop"]</label>
+                <select class="form-select" @bind="crop">
+                    <option value="Wheat">Wheat (Rabi)</option>
+                    <option value="Paddy">Paddy / Rice (Kharif)</option>
+                    <option value="Soybean">Soybean</option>
+                    <option value="Chana">Chana / Gram</option>
+                    <option value="Cotton">Cotton</option>
+                    <option value="Maize">Maize</option>
+                </select>
+            </div>
+
+            <div class="mb-4">
+                <label class="form-label small fw-bold text-secondary">@Lang["SoilType"]</label>
+                <select class="form-select" @bind="soil">
+                    <option value="Black Cotton Soil">Black Cotton Soil (Heavy Clay)</option>
+                    <option value="Alluvial Soil">Alluvial Soil (Loamy)</option>
+                    <option value="Red Soil">Red Soil</option>
+                </select>
+            </div>
+
+            <!-- Calculated Recommendations -->
+            <div class="p-3 bg-success-subtle text-success-emphasis rounded-4 border border-success">
+                <h6 class="fw-bold mb-3">@Lang["FertilizerRequired"] (@areaSize @unit)</h6>
+
+                <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom">
+                    <div>
+                        <div class="fw-bold">@Lang["UreaNeeded"] (46% N)</div>
+                        <div class="small text-muted">First &amp; Second Top Dressing</div>
+                    </div>
+                    <div class="text-end">
+                        <div class="fs-5 fw-extrabold text-success">@(Math.Round(ConvertedAcres * 95, 1)) kg</div>
+                        <div class="small text-muted">~@(Math.Ceiling(ConvertedAcres * 95 / 45)) @Lang["Bags45kg"]</div>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom">
+                    <div>
+                        <div class="fw-bold">@Lang["DAPNeeded"] (18:46:0)</div>
+                        <div class="small text-muted">Basal Application at Sowing</div>
+                    </div>
+                    <div class="text-end">
+                        <div class="fs-5 fw-extrabold text-primary">@(Math.Round(ConvertedAcres * 50, 1)) kg</div>
+                        <div class="small text-muted">~@(Math.Ceiling(ConvertedAcres * 50 / 50)) @Lang["Bags50kg"]</div>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="fw-bold">@Lang["MOPNeeded"] (60% K2O)</div>
+                        <div class="small text-muted">Basal Application</div>
+                    </div>
+                    <div class="text-end">
+                        <div class="fs-5 fw-extrabold text-warning-emphasis">@(Math.Round(ConvertedAcres * 25, 1)) kg</div>
+                        <div class="small text-muted">~@(Math.Ceiling(ConvertedAcres * 25 / 50)) @Lang["Bags50kg"]</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+@code {
+    private double areaSize = 2.0;
+    private string unit = "Acres";
+    private string crop = "Wheat";
+    private string soil = "Black Cotton Soil";
+
+    private double ConvertedAcres => unit switch
+    {
+        "Hectares" => areaSize * 2.47105,
+        "Guntas" => areaSize * 0.025,
+        _ => areaSize
+    };
+}

@@ -1,0 +1,277 @@
+@inherits LayoutComponentBase
+@inject LanguageService Lang
+@inject NavigationManager Nav
+@inject AppStateService AppState
+@implements IDisposable
+
+<div class="desktop-layout">
+    @if (ShowSidebar)
+    {
+        <!-- Mobile/Tablet Backdrop Overlay -->
+        <div class="sidebar-backdrop @(isMobileMenuOpen ? "show" : "")" @onclick="CloseMobileMenu"></div>
+
+        <!-- Left Side Menu Bar (Collapsible/Expandable on Desktop, Drawer on Tablet/Mobile) -->
+        <aside class="desktop-sidebar @(isSidebarCollapsed ? "collapsed" : "") @(isMobileMenuOpen ? "mobile-open" : "")" aria-label="Main Navigation">
+            
+            <div class="d-flex flex-column h-100 justify-content-between">
+                <div>
+                    <!-- Brand & Header -->
+                    <div class="d-flex align-items-center justify-content-between mb-2 px-1 pb-1 border-bottom">
+                        <div class="d-flex align-items-center gap-2 overflow-hidden" @onclick='() => NavigateAndCloseMenu("dashboard")' style="cursor: pointer;">
+                            <img src="@AppState.Logo" class="flex-shrink-0 shadow-sm rounded-3" style="width: 34px; height: 34px; object-fit: contain;" alt="@AppState.SystemSettings.AppName Logo" />
+                            @if (!isSidebarCollapsed || isMobileMenuOpen)
+                            {
+                                <div class="lh-1 text-truncate">
+                                    <span class="fs-6 fw-extrabold text-dark d-block" style="color: #1e5e3a; font-weight: 800; letter-spacing: -0.3px;">@AppState.SystemSettings.AppName</span>
+                                    <span class="text-muted text-uppercase" style="font-size: 0.6rem; letter-spacing: 0.8px; font-weight: 600;">@AppState.SystemSettings.AppTagline</span>
+                                </div>
+                            }
+                        </div>
+
+                        <!-- Close button on Mobile Drawer, Collapse/Expand on Desktop -->
+                        <div class="d-flex align-items-center gap-1">
+                            <!-- Mobile Close Button -->
+                            <button type="button" class="btn btn-circle-icon btn-light text-muted d-lg-none" 
+                                    title="Close Menu" 
+                                    @onclick="CloseMobileMenu"><i class="bi bi-x-lg" style="font-size: 0.85rem;"></i></button>
+
+                            <!-- Desktop Sidebar Toggle Button -->
+                            <button type="button" class="btn btn-circle-icon btn-light text-secondary d-none d-lg-inline-flex" 
+                                    title="@(isSidebarCollapsed ? "Expand Sidebar" : "Collapse Sidebar")" 
+                                    @onclick="ToggleSidebar"><i class="bi @(isSidebarCollapsed ? "bi-layout-sidebar-inset" : "bi-layout-sidebar-inset-reverse")" style="font-size: 0.85rem;"></i></button>
+                        </div>
+                    </div>
+
+                    <!-- Language Quick Dropdown in Expanded Sidebar -->
+                    @if (!isSidebarCollapsed || isMobileMenuOpen)
+                    {
+                        <div class="d-flex justify-content-between align-items-center bg-light rounded-3 px-2 py-1 mb-2 border">
+                            <span class="text-muted small" style="font-size: 0.7rem;"><i class="bi bi-translate text-success me-1"></i> @Lang["MainNavigation"]</span>
+                            <div class="position-relative">
+                                <button class="btn btn-sm btn-white bg-white border rounded-pill px-2 py-0.5 d-flex align-items-center gap-1 text-dark fw-bold shadow-sm" 
+                                        type="button" 
+                                        @onclick="() => isLangMenuOpen = !isLangMenuOpen" 
+                                        style="font-size: 0.72rem;">
+                                    <span>🌐 @GetActiveLangNativeName()</span>
+                                    <i class="bi bi-chevron-down ms-1" style="font-size: 0.6rem;"></i>
+                                </button>
+                                @if (isLangMenuOpen)
+                                {
+                                    <div class="position-fixed top-0 start-0 w-100 h-100" style="z-index: 1070;" @onclick="() => isLangMenuOpen = false"></div>
+                                    <div class="dropdown-menu show shadow-lg border-0 rounded-3 p-1.5 position-absolute end-0 mt-1" style="z-index: 1071; min-width: 170px; max-height: 280px; overflow-y: auto;">
+                                        @foreach (var l in Lang.SupportedLanguages)
+                                        {
+                                            <button type="button" 
+                                                    class="dropdown-item rounded-2 d-flex align-items-center justify-content-between py-1 px-2 mb-0.5 @(Lang.CurrentLanguage == l.Code ? "active bg-success text-white" : "")" 
+                                                    @onclick="() => SetLanguage(l.Code)">
+                                                <span class="fw-bold small" style="font-size: 0.75rem;">@l.NativeName</span>
+                                                <span class="small opacity-75 ms-1" style="font-size: 0.65rem;">(@l.EnglishName)</span>
+                                            </button>
+                                        }
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    }
+
+                    <!-- Navigation Menu Component -->
+                    <NavMenu IsCollapsed="@(isSidebarCollapsed && !isMobileMenuOpen)" />
+                </div>
+
+                <!-- Footer Quick Expand Helper on Desktop if collapsed -->
+                @if (isSidebarCollapsed && !isMobileMenuOpen)
+                {
+                    <div class="text-center pt-2 border-top d-none d-lg-block">
+                        <button class="btn btn-sm btn-outline-success rounded-circle p-1" style="width: 30px; height: 30px;" title="Expand Menu" @onclick="ToggleSidebar">
+                            <i class="bi bi-chevron-right" style="font-size: 0.75rem;"></i>
+                        </button>
+                    </div>
+                }
+            </div>
+        </aside>
+    }
+
+    <!-- Main Content Body -->
+    <div class="desktop-main-content @(ShowSidebar ? (isSidebarCollapsed ? "sidebar-collapsed" : "sidebar-expanded") : "no-sidebar")">
+        
+        @if (ShowSidebar)
+        {
+            <!-- Mobile / Tablet Top Header with Safe Area Inset Support & Hamburger Menu -->
+            <header class="mobile-top-header d-flex d-lg-none justify-content-between align-items-center">
+                <div class="d-flex align-items-center gap-2">
+                    <!-- Hamburger Toggle Button -->
+                    <button class="btn btn-sm btn-light border rounded-3 p-1.5 d-flex align-items-center justify-content-center" 
+                            style="width: 34px; height: 34px;" 
+                            title="Open Navigation Menu"
+                            @onclick="ToggleMobileMenu">
+                        <i class="bi bi-list fs-5 text-dark"></i>
+                    </button>
+
+                    <div class="d-flex align-items-center gap-2" @onclick='() => Nav.NavigateTo("dashboard")' style="cursor: pointer;">
+                        <img src="@AppState.Logo" class="rounded-2 shadow-sm flex-shrink-0" style="width: 28px; height: 28px; object-fit: contain;" alt="@AppState.SystemSettings.AppName" />
+                        <span class="fw-bold text-dark text-truncate" style="font-size: 0.95rem;">@AppState.SystemSettings.AppName</span>
+                    </div>
+                </div>
+            </header>
+        }
+
+        <main role="main">
+            @Body
+        </main>
+    </div>
+</div>
+
+@if (ShowSidebar)
+{
+    <!-- Mobile & Tablet Graphical Bottom Navigation Bar -->
+    <nav class="mobile-bottom-nav d-lg-none" aria-label="Bottom Navigation">
+        <NavLink href="dashboard" class="nav-item-link" Match="NavLinkMatch.All">
+            <div class="tab-icon-box">
+                <i class="bi bi-grid-1x2-fill"></i>
+            </div>
+            <span class="tab-label">@Lang["Dashboard"]</span>
+        </NavLink>
+        <NavLink href="rentals" class="nav-item-link">
+            <div class="tab-icon-box">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M19 16c0-1.66-1.34-3-3-3s-3 1.34-3 3 1.34 3 3 3 3-1.34 3-3zm-2 0c0 .55-.45 1-1 1s-1-.45-1-1 .45-1 1-1 1 .45 1 1zm-9 2c-2.21 0-4-1.79-4-4s1.79-4 4-4 4 1.79 4 4-1.79 4-4 4zm0-6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm14-1V9c0-1.1-.9-2-2-2h-3.5L15 4H9v3H4.5C3.12 7 2 8.12 2 9.5V13h2.18C4.64 11.27 6.18 10 8 10s3.36 1.27 3.82 3h1.36c.46-1.73 2-3 3.82-3 1.82 0 3.36 1.27 3.82 3H22v-2zM15 7h3.35l.86 2H15V7z" />
+                </svg>
+            </div>
+            <span class="tab-label">@Lang["Rentals"]</span>
+        </NavLink>
+        <NavLink href="weather" class="nav-item-link">
+            <div class="tab-icon-box">
+                <i class="bi bi-cloud-sun-fill text-primary"></i>
+            </div>
+            <span class="tab-label">@Lang["Weather"]</span>
+        </NavLink>
+        <NavLink href="advisory" class="nav-item-link">
+            <div class="tab-icon-box">
+                <i class="bi bi-shield-plus text-danger"></i>
+            </div>
+            <span class="tab-label">@Lang["CropAdvisory"]</span>
+        </NavLink>
+        <NavLink href="profile" class="nav-item-link">
+            <div class="tab-icon-box">
+                @if (!string.IsNullOrEmpty(AppState.User?.AvatarUrl))
+                {
+                    <img src="@AppState.User.AvatarUrl" class="rounded-circle border border-success" style="width: 20px; height: 20px; object-fit: cover;" alt="@AppState.User.FullName" />
+                }
+                else
+                {
+                    <i class="bi bi-person-fill text-success"></i>
+                }
+            </div>
+            <span class="tab-label">@Lang["Settings"]</span>
+        </NavLink>
+    </nav>
+}
+
+<div id="blazor-error-ui" data-nosnippet>
+    An unhandled error has occurred.
+    <a href="." class="reload">Reload</a>
+    <span class="dismiss">🗙</span>
+</div>
+
+@code {
+    private bool isSidebarCollapsed = false;
+    private bool isMobileMenuOpen = false;
+    private bool isLangMenuOpen = false;
+
+    private bool IsAuthRoute
+    {
+        get
+        {
+            var relativeUri = Nav.ToBaseRelativePath(Nav.Uri).TrimStart('/');
+            return string.IsNullOrEmpty(relativeUri) || 
+                   relativeUri.StartsWith("login", StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    private bool ShowSidebar => !IsAuthRoute && AppState.IsAuthenticated;
+
+    protected override void OnInitialized()
+    {
+        Lang.OnLanguageChanged += StateHasChanged;
+        AppState.OnStateChanged += StateHasChanged;
+        Nav.LocationChanged += OnLocationChanged;
+        EnforceAuthentication();
+    }
+
+    protected override void OnParametersSet()
+    {
+        EnforceAuthentication();
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        isMobileMenuOpen = false;
+        EnforceAuthentication();
+        StateHasChanged();
+    }
+
+    private void EnforceAuthentication()
+    {
+        if (!AppState.IsAuthenticated && !IsAuthRoute)
+        {
+            Nav.NavigateTo("login", replace: true);
+        }
+    }
+
+    private void ToggleSidebar()
+    {
+        isSidebarCollapsed = !isSidebarCollapsed;
+    }
+
+    private void ToggleMobileMenu()
+    {
+        isMobileMenuOpen = !isMobileMenuOpen;
+    }
+
+    private void CloseMobileMenu()
+    {
+        isMobileMenuOpen = false;
+    }
+
+    private void NavigateAndCloseMenu(string url)
+    {
+        isMobileMenuOpen = false;
+        Nav.NavigateTo(url);
+    }
+
+    private string GetActiveLangNativeName()
+    {
+        var match = Lang.SupportedLanguages.FirstOrDefault(l => l.Code == Lang.CurrentLanguage);
+        return match?.NativeName ?? "Language";
+    }
+
+    private void SetLanguage(string code)
+    {
+        Lang.SetLanguage(code);
+        if (AppState.User != null)
+        {
+            AppState.User.SelectedLanguage = code;
+        }
+        isLangMenuOpen = false;
+    }
+
+    private void OnMobileLangChange(ChangeEventArgs e)
+    {
+        var code = e.Value?.ToString();
+        if (!string.IsNullOrEmpty(code))
+        {
+            Lang.SetLanguage(code);
+            if (AppState.User != null)
+            {
+                AppState.User.SelectedLanguage = code;
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        Lang.OnLanguageChanged -= StateHasChanged;
+        AppState.OnStateChanged -= StateHasChanged;
+        Nav.LocationChanged -= OnLocationChanged;
+    }
+}

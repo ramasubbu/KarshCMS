@@ -1,0 +1,122 @@
+@implements IDisposable
+@inject UserSession Session
+
+@code {
+    [Parameter] public bool SidebarCollapsed { get; set; }
+    [Parameter] public EventCallback OnToggleSidebar { get; set; }
+    [Parameter] public EventCallback OnToggleTheme { get; set; }
+    [Parameter] public EventCallback OnSignOut { get; set; }
+    [Parameter] public EventCallback OnMenuItemClick { get; set; }
+    [Parameter] public bool IsDarkTheme { get; set; }
+
+    protected override void OnInitialized()
+    {
+        Session.Changed += OnSessionChanged;
+    }
+
+    private void OnSessionChanged()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private async Task HandleMenuItemClick()
+    {
+        if (OnMenuItemClick.HasDelegate)
+        {
+            await OnMenuItemClick.InvokeAsync();
+        }
+    }
+
+    public void Dispose()
+    {
+        Session.Changed -= OnSessionChanged;
+    }
+}
+
+<div class="brand-panel">
+    <a class="brand-mark" href="" title="Restaurant billing app" @onclick="HandleMenuItemClick">
+        <img class="brand-logo" src="_content/KarshResto.Shared/restaurant-mark.svg" alt="" />
+    </a>
+    <div>
+        <a class="brand-name" href="" @onclick="HandleMenuItemClick">KarshResto</a>
+        <span>Dining workflow</span>
+    </div>
+</div>
+
+<div class="nav-scrollable">
+    <nav class="nav flex-column">
+        @* <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
+            <span class="nav-ic nav-ic-home" aria-hidden="true"></span>
+            <span>Home</span>
+        </NavLink> *@
+        @if (!Session.IsAuthenticated)
+        {
+            <NavLink class="nav-link" href="login" @onclick="HandleMenuItemClick">
+                <span class="nav-ic nav-ic-login" aria-hidden="true"></span>
+                <span>Employee login</span>
+            </NavLink>
+        }
+
+        @if (Session.IsAuthenticated)
+        {
+            <NavLink class="nav-link" href="dashboard" @onclick="HandleMenuItemClick">
+                <span class="nav-ic nav-ic-dashboard" aria-hidden="true"></span>
+                <span>Dashboard</span>
+            </NavLink>
+
+            @if (Session.HasRole(RestoRoles.SuperAdmin))
+            {
+                <NavLink class="nav-link" href="admin" @onclick="HandleMenuItemClick">
+                    <span class="nav-ic nav-ic-admin" aria-hidden="true"></span>
+                    <span>Super admin</span>
+                </NavLink>
+            }
+
+            @if (Session.HasRole(RestoRoles.Manager))
+            {
+                <NavLink class="nav-link" href="manager" @onclick="HandleMenuItemClick">
+                    <span class="nav-ic nav-ic-manager" aria-hidden="true"></span>
+                    <span>Manager</span>
+                </NavLink>
+            }
+
+            @if (Session.HasRole(RestoRoles.Server))
+            {
+                <NavLink class="nav-link" href="server" @onclick="HandleMenuItemClick">
+                    <span class="nav-ic nav-ic-server" aria-hidden="true"></span>
+                    <span>Server order</span>
+                </NavLink>
+            }
+
+            @if (Session.HasRole(RestoRoles.KitchenChef))
+            {
+                <NavLink class="nav-link" href="kitchen" @onclick="HandleMenuItemClick">
+                    <span class="nav-ic nav-ic-kitchen" aria-hidden="true"></span>
+                    <span>Kitchen</span>
+                </NavLink>
+            }
+
+            @if (Session.HasRole(RestoRoles.Cashier))
+            {
+                <NavLink class="nav-link" href="cashier" @onclick="HandleMenuItemClick">
+                    <span class="nav-ic nav-ic-cashier" aria-hidden="true"></span>
+                    <span>Cashier</span>
+                </NavLink>
+            }
+        }
+    </nav>
+
+    @if (Session.IsAuthenticated)
+    {
+        <div class="sidebar-actions">
+            <button class="nav-link nav-action-btn" type="button" title="Toggle theme" @onclick="() => OnToggleTheme.InvokeAsync()">
+                <span class="nav-ic icon-theme" aria-hidden="true"></span>
+                <span>@(IsDarkTheme ? "Light mode" : "Dark mode")</span>
+            </button>
+            <button class="nav-link nav-action-btn nav-link-signout" type="button" title="Sign out" @onclick="() => OnSignOut.InvokeAsync()">
+                <span class="nav-ic icon-signout" aria-hidden="true"></span>
+                <span>Sign out</span>
+            </button>
+        </div>
+    }
+</div>

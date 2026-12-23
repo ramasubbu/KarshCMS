@@ -1,0 +1,160 @@
+@page "/inventory"
+@using KarshRetailer.Shared.Models
+@using KarshRetailer.Shared.Services
+@inject IProductService ProductService
+@inject IInventoryService InventoryService
+@inject JsInteropService JsInterop
+
+<PageTitle>Stock Management - Karsh Retailer</PageTitle>
+
+<div class="page-header">
+    <h1><span class="header-icon mdi mdi-warehouse"></span> Stock Management</h1>
+</div>
+
+<div class="page-content animate-fade-in">
+    <!-- Quick Add Stock -->
+    <div class="card mb-4">
+        <div class="card-header"><h3><span class="mdi mdi-plus-circle text-success"></span> Add / Remove Stock</h3></div>
+        <div class="card-body">
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label">Product *</label>
+                    <select class="form-control" @bind="selectedProductId">
+                        <option value="0">Select Product</option>
+                        @foreach (var p in products)
+                        {
+                            <option value="@p.Id">@p.Name (Stock: @p.CurrentStock)</option>
+                        }
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Type *</label>
+                    <select class="form-control" @bind="transactionType">
+                        <option value="IN">Stock In</option>
+                        <option value="OUT">Stock Out</option>
+                        <option value="ADJUSTMENT">Adjustment</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Quantity *</label>
+                    <input type="number" class="form-control" @bind="quantity" />
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label">Reference</label>
+                    <input type="text" class="form-control" @bind="reference" placeholder="Invoice/PO number" />
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Notes</label>
+                    <input type="text" class="form-control" @bind="notes" placeholder="Optional notes" />
+                </div>
+                <div class="form-group" style="display:flex;align-items:flex-end;">
+                    <button class="btn btn-success w-full" @onclick="ProcessStock">
+                        <span class="mdi mdi-check-circle"></span> Process
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filters -->
+    <div class="filters-bar">
+        <select class="form-control" @bind="filterType" @bind:after="LoadHistory">
+            <option value="">All Types</option>
+            <option value="IN">Stock In</option>
+            <option value="OUT">Stock Out</option>
+            <option value="ADJUSTMENT">Adjustment</option>
+        </select>
+        <input type="date" class="form-control" @bind="filterFromDate" @bind:after="LoadHistory" />
+        <input type="date" class="form-control" @bind="filterToDate" @bind:after="LoadHistory" />
+        <button class="btn btn-secondary btn-sm" @onclick="ExportPdf"><span class="mdi mdi-file-pdf-box"></span> Export PDF</button>
+    </div>
+
+    <!-- Transaction History -->
+    <div class="card">
+        <div class="card-header"><h3>Stock Transaction History</h3><span class="badge badge-info">@transactions.Count records</span></div>
+        <div class="card-body" style="padding:0;">
+            <div class="data-table-wrapper">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Product</th>
+                            <th>Type</th>
+                            <th>Quantity</th>
+                            <th>Reference</th>
+                            <th>Notes</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (!transactions.Any())
+                        {
+                            <tr><td colspan="6"><div class="empty-state"><div class="empty-state-icon mdi mdi-history"></div><div class="empty-state-text">No stock transactions yet.</div></div></td></tr>
+                        }
+                        @foreach (var t in transactions)
+                        {
+                            <tr>
+                                <td>@t.CreatedAt.ToString("dd MMM yyyy HH:mm")</td>
+                                <td style="color:var(--text-primary);font-weight:500;">@t.ProductName</td>
+                                <td>
+                                    @if (t.TransactionType == "IN") { <span class="badge badge-success">IN</span> }
+                                    else if (t.TransactionType == "OUT") { <span class="badge badge-danger">OUT</span> }
+                                    else { <span class="badge badge-info">ADJ</span> }
+                                </td>
+                                <td class="font-bold">@t.Quantity</td>
+                                <td>@(t.Reference ?? "—")</td>
+                                <td>@(t.Notes ?? "—")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private List<Product> products = new();
+    private List<StockTransaction> transactions = new();
+    private int selectedProductId;
+    private string transactionType = "IN";
+    private int quantity;
+    private string reference = "", notes = "";
+    private string filterType = "";
+    private DateTime? filterFromDate, filterToDate;
+
+    protected override async Task OnInitializedAsync()
+    {
+        products = (await ProductService.GetAllAsync(isActive: true)).ToList();
+        await LoadHistory();
+    }
+
+    private async Task LoadHistory()
+    {
+        transactions = (await InventoryService.GetHistoryAsync(
+            transactionType: string.IsNullOrEmpty(filterType) ? null : filterType,
+            fromDate: filterFromDate, toDate: filterToDate)).ToList();
+    }
+
+    private async Task ProcessStock()
+    {
+        if (selectedProductId == 0 || quantity <= 0) return;
+        switch (transactionType)
+        {
+            case "IN": await InventoryService.AddStockAsync(selectedProductId, quantity, reference, notes); break;
+            case "OUT": await InventoryService.RemoveStockAsync(selectedProductId, quantity, reference, notes); break;
+            case "ADJUSTMENT": await InventoryService.AdjustStockAsync(selectedProductId, quantity, notes); break;
+        }
+        quantity = 0; reference = ""; notes = "";
+        products = (await ProductService.GetAllAsync(isActive: true)).ToList();
+        await LoadHistory();
+    }
+
+    private async Task ExportPdf()
+    {
+        var headers = new[] { "Date", "Product", "Type", "Quantity", "Reference", "Notes" };
+        var rows = transactions.Select(t => new object[] { t.CreatedAt.ToString("dd/MM/yyyy HH:mm"), t.ProductName ?? "", t.TransactionType, t.Quantity, t.Reference ?? "", t.Notes ?? "" }).ToArray();
+        await JsInterop.ExportTableToPdfAsync("Stock Transactions Report", headers, rows, "stock-transactions.pdf");
+    }
+}

@@ -26,4 +26,5 @@ h1,h2,h3,.brand b{font-family:var(--head)}
 .row-footer{background:#1f0a11;color:#f0d592;border:0}
 .row-footer a,.row-footer .menu a{color:#f0d592}
 .row-footer .menu a[aria-current]{background:none;text-decoration:underline}
+.product>a{width:100%}
 .row-footer::before,body:not(.path-front) .row-header::after{content:"";display:block;height:16px;background:url(pattern.svg) 0 0/36px 16px repeat-x}

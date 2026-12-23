@@ -29,6 +29,14 @@ public sealed class CmsHost
 
     public Task Handle(HttpContext h) => FrontController.Handle(h, Sites, _log);
 
+    /// <summary>The site a request is for and who is signed in there, or null for a visitor. The applications in modules/apps use this.</summary>
+    public async Task<(Site Site, User User)?> Who(HttpContext h)
+    {
+        if (Sites.Resolve(h.Request.Host) is not { Config.Installed: true } site) return null;
+        var user = await Ctx.Visitor(site, h);
+        return user.Id > 0 ? (site, user) : null;
+    }
+
     /// <summary>Background work, once a minute, until stopped.</summary>
     public Task RunCron(CancellationToken stop) => CronService.Loop(Sites, _log, stop);
 

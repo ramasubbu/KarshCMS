@@ -1,0 +1,96 @@
+@page "/market-prices"
+@inject AppStateService AppState
+
+<div class="safe-area-container">
+    <div class="container py-2">
+        
+        <div class="d-flex align-items-center justify-content-between mb-4 pt-2">
+            <div>
+                <h3 class="fw-extrabold text-dark mb-1" style="color: #1e5e3a;">@Lang["MarketPrices"]</h3>
+                <p class="text-secondary mb-0 small">@Lang["PricesSub"]</p>
+            </div>
+            <span class="badge bg-success-subtle text-success border px-3 py-2">
+                🏛️ @Lang["AgmarknetLive"]
+            </span>
+        </div>
+
+        <div class="card border-0 shadow-sm rounded-4 mb-4 p-3 bg-white">
+            <div class="row g-2 align-items-center">
+                <div class="col-12 col-md-8">
+                    <div class="input-group">
+                        <span class="input-group-text bg-light border-end-0"><i class="bi bi-search text-muted"></i></span>
+                        <input type="text" class="form-control bg-light border-start-0" placeholder="@Lang["SearchCommodity"]" @bind="searchQuery" @bind:event="oninput" />
+                    </div>
+                </div>
+                <div class="col-12 col-md-4">
+                    <select class="form-select bg-light" @bind="selectedDistrict">
+                        <option value="All">@Lang["AllDistricts"]</option>
+                        <option value="Mandla">Mandla</option>
+                        <option value="Jabalpur">Jabalpur</option>
+                        <option value="Seoni">Seoni</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <div class="d-flex flex-column gap-3 mb-5">
+            @foreach (var m in FilteredMandiPrices)
+            {
+                <div class="card border-0 rounded-4 shadow-sm p-4 bg-white">
+                    <div class="d-flex align-items-center justify-content-between mb-3 border-bottom pb-3">
+                        <div>
+                            <span class="badge bg-success-subtle text-success border fw-bold mb-1">@m.State</span>
+                            <h5 class="fw-extrabold text-dark mb-0">@m.Commodity</h5>
+                            <div class="small text-muted">🏛️ @m.MarketName (@m.District)</div>
+                        </div>
+
+                        <div class="text-end">
+                            <span class="badge @(m.Trend == "Up" ? "bg-success" : m.Trend == "Down" ? "bg-danger" : "bg-secondary") rounded-pill px-3 py-2 fs-6">
+                                @if (m.Trend == "Up") { <i class="bi bi-arrow-up-right"></i> } else if (m.Trend == "Down") { <i class="bi bi-arrow-down-right"></i> } else { <i class="bi bi-dash-lg"></i> }
+                                @m.Trend (@(m.PriceChange >= 0 ? "+" : "")₹@m.PriceChange)
+                            </span>
+                            <div class="small text-muted mt-1">@Lang["UpdatedToday"]</div>
+                        </div>
+                    </div>
+
+                    <div class="row text-center g-2">
+                        <div class="col-4">
+                            <div class="p-2 bg-light rounded-3 border">
+                                <div class="small text-muted">@Lang["MinRate"]</div>
+                                <div class="fw-bold text-dark fs-6">₹@m.MinPricePerQuintal</div>
+                            </div>
+                        </div>
+                        <div class="col-4">
+                            <div class="p-2 bg-success-subtle text-success rounded-3 border border-success">
+                                <div class="small fw-bold">@Lang["ModalRate"]</div>
+                                <div class="fw-extrabold fs-5">₹@m.ModalPricePerQuintal</div>
+                            </div>
+                        </div>
+                        <div class="col-4">
+                            <div class="p-2 bg-light rounded-3 border">
+                                <div class="small text-muted">@Lang["MaxRate"]</div>
+                                <div class="fw-bold text-dark fs-6">₹@m.MaxPricePerQuintal</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+
+    </div>
+</div>
+
+@code {
+    private string searchQuery = "";
+    private string selectedDistrict = "All";
+
+    private IEnumerable<MandiPriceItem> FilteredMandiPrices => AppState.MandiPrices.Where(m =>
+        (selectedDistrict == "All" || m.District.Equals(selectedDistrict, StringComparison.OrdinalIgnoreCase)) &&
+        (string.IsNullOrWhiteSpace(searchQuery) || m.Commodity.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) || m.MarketName.Contains(searchQuery, StringComparison.OrdinalIgnoreCase))
+    );
+
+    protected override async Task OnInitializedAsync()
+    {
+        await AppState.LoadInitialDataAsync();
+    }
+}

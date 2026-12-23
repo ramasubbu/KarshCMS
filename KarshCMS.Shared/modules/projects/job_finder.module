@@ -1,0 +1,184 @@
+# Made from the project KarshJobFinder. Its own sign-in tables are not here: every person is a KarshCMS user.
+name: Karsh Job Finder
+package: Karsh projects
+description: Jobs, visa types, applications, candidate profiles, H-1B employers and subscription plans from the KarshJobFinder project.
+tagline: Find the job, and the visa that goes with it.
+
+entity kjobs_visa_types "Visa type" "Visa types" title=visa_name public path=visa-types publicwhere="is_active = 1" group="Setup"
+  visa_code text "Visa code" required
+  visa_name text "Visa name" required
+  description long "Description"
+  is_active bool "Active" default=1 private
+
+entity kjobs_subscription_plans "Subscription plan" "Subscription plans" title=plan_name group="Setup"
+  plan_name text "Plan name" required
+  description long "Description"
+  price money "Price" required
+  currency_code text "Currency code"
+  duration_days int "Duration days"
+  jobs_per_application int "Jobs per application" default=10
+  is_active bool "Active" default=1
+
+entity kjobs_plan_visa_types "Plan visa type" "Plan visa types" title=plan+visa_type group="Setup"
+  plan ref(kjobs_subscription_plans) "Plan" required
+  visa_type ref(kjobs_visa_types) "Visa type" required
+
+entity kjobs_jobs "Job" "Jobs" title=job_title date=walk_in_date public path=visa-jobs publicwhere="is_visible = 1"
+  job_title text "Job title" required
+  company_name text "Company name" required
+  job_description long "Job description"
+  location text "Location"
+  locations text "Locations"
+  min_experience_years int "Min experience years"
+  max_experience_years int "Max experience years"
+  salary money "Salary"
+  min_salary money "Min salary"
+  max_salary money "Max salary"
+  hide_salary bool "Hide salary"
+  currency_code text "Currency code"
+  department text "Department"
+  role_category text "Role category"
+  industry text "Industry"
+  functional_area text "Functional area"
+  employment_type text "Employment type"
+  work_mode select(Hybrid|Remote|Work from office) "Work mode"
+  key_skills text "Key skills"
+  preferred_skills text "Preferred skills"
+  educational_qualification text "Educational qualification"
+  role_responsibilities long "Role responsibilities"
+  candidate_profile text "Candidate profile"
+  number_of_vacancies int "Number of vacancies"
+  is_diversity_hiring bool "Diversity hiring"
+  is_walk_in bool "Walk in"
+  walk_in_venue text "Walk in venue"
+  walk_in_date date "Walk in date"
+  screening_questions text "Screening questions"
+  company_website url "Company website"
+  company_logo_url image "Company logo URL"
+  company_description long "Company description"
+  recruiter_name text "Recruiter name"
+  contact_email email "Contact email" private
+  visa_type ref(kjobs_visa_types) "Visa type"
+  plan ref(kjobs_subscription_plans) "Plan"
+  is_visible bool "Visible" default=1
+  is_free bool "Free"
+  expiry_date date "Expiry date"
+  external_source text "External source"
+  external_job_id text "External job"
+  apply_url url "Apply URL"
+  is_h1b_sponsor_verified bool "H1b sponsor verified" private
+  has_visa_sponsorship bool "Has visa sponsorship"
+  h1b_approval_count int "H1b approval count"
+
+entity kjobs_user_subscriptions "User subscription" "User subscriptions" title=user+start_date date=start_date owner=user
+  user user "User"
+  plan ref(kjobs_subscription_plans) "Plan" required
+  start_date date "Start date"
+  end_date date "End date"
+  payment_status select(Pending|Completed|Failed|Cancelled) "Payment status"
+  transaction_id text "Transaction"
+  payment_method select(Cash|UPI|Card|Bank transfer|Cheque|Online) "Payment method"
+  is_active bool "Active" default=1
+
+entity kjobs_job_applications "Job application" "Job applications" title=job+applied_date date=applied_date submit=authenticated cta="Send your application" thanks="Thank you. We have received it." owner=user
+  job ref(kjobs_jobs) "Job" required
+  user user "User"
+  application_text long "Application text"
+  application_status status(Applied|Reviewed|Shortlisted|Rejected) "Application status" private
+  applied_date date "Applied date"
+
+entity kjobs_application_files "Application file" "Application files" title=file_name date=uploaded_date
+  application ref(kjobs_job_applications) "Application" required
+  file_name text "File name" required
+  file_type text "File type"
+  file_content file "File content"
+  is_profile_document bool "Profile document"
+  is_profile_photo bool "Profile photo"
+  uploaded_date date "Uploaded date"
+
+entity kjobs_candidate_profiles "Candidate profile" "Candidate profiles" title=user submit=authenticated cta="Build your job profile" thanks="Thank you. We have received it." owner=user group="Setup"
+  user user "User"
+  photo_content image "Photo content"
+  resume_path file "Resume path"
+  resume_binary file "Resume binary"
+  resume_headline text "Resume headline"
+  profile_summary long "Profile summary"
+  key_skills text "Key skills"
+  current_designation text "Current designation"
+  current_company text "Current company"
+  total_experience_years int "Total experience years"
+  total_experience_months int "Total experience months"
+  current_salary money "Current salary"
+  expected_salary money "Expected salary"
+  notice_period text "Notice period"
+  preferred_job_title text "Preferred job title"
+  preferred_locations text "Preferred locations"
+  preferred_industry text "Preferred industry"
+  preferred_department text "Preferred department"
+  preferred_role text "Preferred role"
+  preferred_work_mode text "Preferred work mode"
+  preferred_employment_type text "Preferred employment type"
+  highest_education text "Highest education"
+  education_institute text "Education institute"
+  education_specialization text "Education specialization"
+  graduation_year int "Graduation year"
+  projects text "Projects"
+  certifications text "Certifications"
+  languages_known text "Languages known"
+  phone_number phone "Phone number"
+  address long "Address"
+  city text "City"
+  state text "State"
+  zip_code text "Zip code"
+
+entity kjobs_h1b_employers "H1b employer" "H1b employers" title=employer_name date=imported_date public path=h1b-employers
+  employer_name text "Employer name" required
+  city text "City"
+  state text "State"
+  naics_code text "Naics code"
+  tax_id text "Tax" private
+  initial_approvals int "Initial approvals"
+  continuing_approvals int "Continuing approvals"
+  total_approvals int "Total approvals"
+  fiscal_year int "Fiscal year"
+  imported_date date "Imported date"
+
+entity kjobs_settings "Settings" "Settings" title=setting_id group="Setup"
+  setting_id int "Setting"
+  setting_key text "Setting key"
+  setting_value long "Setting value"
+  setting_type text "Setting type"
+  is_active bool "Active" default=1
+
+# ---- rules
+
+# ---- figures and reports
+kpi "Jobs" count kjobs_jobs
+kpi "Job applications: applied" count kjobs_job_applications where application_status = 'Applied'
+chart "Job applications by application status" kjobs_job_applications by application_status
+kpi "User subscriptions" count kjobs_user_subscriptions
+kpi "Candidate profiles" count kjobs_candidate_profiles
+kpi "H1b employers" count kjobs_h1b_employers
+report "Jobs" kjobs_jobs columns job_title,company_name,location,locations,min_experience_years,max_experience_years,salary,min_salary,max_salary
+report "Jobs by work mode" kjobs_jobs by work_mode
+report "Jobs by visa type" kjobs_jobs by visa_type
+report "User subscriptions" kjobs_user_subscriptions columns user,start_date,plan,end_date,payment_status,transaction_id,payment_method
+report "User subscriptions by payment status" kjobs_user_subscriptions by payment_status
+report "User subscriptions by plan" kjobs_user_subscriptions by plan
+report "Job applications" kjobs_job_applications columns job,applied_date,user,application_status
+report "Job applications by application status" kjobs_job_applications by application_status
+report "Job applications by job" kjobs_job_applications by job
+report "Application files" kjobs_application_files columns file_name,application,file_type,uploaded_date
+report "Candidate profiles" kjobs_candidate_profiles columns user,resume_headline,key_skills,current_designation,current_company,total_experience_years,current_salary,expected_salary
+report "H1b employers" kjobs_h1b_employers columns employer_name,city,state,naics_code,tax_id,initial_approvals
+
+# ---- working screens
+screen "Job application board" flow of=kjobs_job_applications states="Applied>Reviewed>Shortlisted" skip="Rejected" show=job,user,applied_date about="Move each job application to its next step"
+screen "Jobs month by month" pivot of=kjobs_jobs rows=visa_type cols=walk_in_date about="Totals for each month"
+screen "Job applications month by month" pivot of=kjobs_job_applications rows=job cols=applied_date about="Totals for each month"
+screen "User subscriptions month by month" pivot of=kjobs_user_subscriptions rows=plan cols=start_date about="Totals for each month"
+
+# ---- people
+role "Karsh Job Finder manager" view,create,edit,delete: kjobs_visa_types, kjobs_subscription_plans, kjobs_plan_visa_types, kjobs_jobs, kjobs_user_subscriptions, kjobs_job_applications, kjobs_application_files, kjobs_candidate_profiles, kjobs_h1b_employers, kjobs_settings
+role "Karsh Job Finder staff" view,create,edit: kjobs_jobs, kjobs_user_subscriptions, kjobs_job_applications, kjobs_application_files, kjobs_h1b_employers; view: kjobs_visa_types, kjobs_subscription_plans, kjobs_plan_visa_types, kjobs_candidate_profiles, kjobs_settings
+ai "Summarise this job" on kjobs_jobs "Summarise this record in five short points for the person handling it, then suggest the next step. Use only what the record says."

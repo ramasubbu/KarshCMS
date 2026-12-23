@@ -1,0 +1,201 @@
+@page "/farm-diary"
+@inject NavigationManager Nav
+@inject AppStateService AppState
+
+<div class="safe-area-container">
+    <div class="container py-2">
+        
+        <div class="d-flex align-items-center justify-content-between mb-4 pt-2">
+            <div>
+                <h3 class="fw-extrabold text-dark mb-1" style="color: #1e5e3a;">📒 @Lang["FarmDiary"]</h3>
+                <p class="text-secondary mb-0 small">@Lang["FarmDiarySub"]</p>
+            </div>
+            <button class="btn btn-success rounded-pill px-3 py-2 fw-bold shadow-sm" @onclick="ToggleAddForm">
+                <i class="bi bi-plus-lg me-1"></i> @Lang["AddEntry"]
+            </button>
+        </div>
+
+        <!-- Summary Cards -->
+        <div class="row g-2 mb-4">
+            <div class="col-4">
+                <div class="card border-0 rounded-4 shadow-sm p-3 bg-white text-center">
+                    <div class="small text-muted mb-1">💰 @Lang["TotalIncome"]</div>
+                    <div class="fs-5 fw-extrabold text-success">₹@AppState.GetTotalIncome().ToString("N0")</div>
+                </div>
+            </div>
+            <div class="col-4">
+                <div class="card border-0 rounded-4 shadow-sm p-3 bg-white text-center">
+                    <div class="small text-muted mb-1">💸 @Lang["TotalExpense"]</div>
+                    <div class="fs-5 fw-extrabold text-danger">₹@AppState.GetTotalExpenses().ToString("N0")</div>
+                </div>
+            </div>
+            <div class="col-4">
+                <div class="card border-0 rounded-4 shadow-sm p-3 text-center @(AppState.GetNetProfitLoss() >= 0 ? "bg-success-subtle" : "bg-danger-subtle")">
+                    <div class="small text-muted mb-1">📊 @Lang["NetProfit"]</div>
+                    <div class="fs-5 fw-extrabold @(AppState.GetNetProfitLoss() >= 0 ? "text-success" : "text-danger")">
+                        @(AppState.GetNetProfitLoss() >= 0 ? "+" : "")₹@AppState.GetNetProfitLoss().ToString("N0")
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Expense Breakdown -->
+        <div class="card border-0 rounded-4 shadow-sm p-4 bg-white mb-4">
+            <h6 class="fw-bold text-dark mb-3">📊 @Lang["ExpenseBreakdown"]</h6>
+            <div class="d-flex flex-column gap-2">
+                @foreach (var group in ExpensesByCategory)
+                {
+                    var total = AppState.GetTotalExpenses();
+                    var percent = total > 0 ? (double)(group.Value / total * 100) : 0;
+                    <div>
+                        <div class="d-flex justify-content-between small mb-1">
+                            <span class="fw-bold text-dark">@GetCategoryIcon(group.Key) @group.Key</span>
+                            <span class="fw-bold">₹@group.Value.ToString("N0") <span class="text-muted">(@percent.ToString("F0")%)</span></span>
+                        </div>
+                        <div class="progress rounded-pill" style="height: 8px;">
+                            <div class="progress-bar bg-success rounded-pill" style="width: @percent%"></div>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <!-- Add Entry Form -->
+        @if (showAddForm)
+        {
+            <div class="card border-0 rounded-4 shadow-sm p-4 bg-white mb-4 border-success" style="border: 2px solid #10b981 !important;">
+                <h6 class="fw-bold text-dark mb-3">➕ @Lang["AddEntry"]</h6>
+                
+                <div class="d-flex gap-2 mb-3">
+                    <button class="@(newType == "Expense" ? "unit-pill active" : "unit-pill")" 
+                            style="padding: 8px 20px;" @onclick='() => newType = "Expense"'>
+                        💸 @Lang["TotalExpense"]
+                    </button>
+                    <button class="@(newType == "Income" ? "unit-pill active" : "unit-pill")" 
+                            style="padding: 8px 20px;" @onclick='() => newType = "Income"'>
+                        💰 @Lang["TotalIncome"]
+                    </button>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label small fw-bold text-secondary">@Lang["Category"]</label>
+                    <select class="form-select" @bind="newCategory">
+                        @if (newType == "Expense")
+                        {
+                            <option value="Seeds">🌾 @Lang["Seeds"]</option>
+                            <option value="Fertilizer">🧪 @Lang["Fertilizer"]</option>
+                            <option value="Pesticide">🧴 @Lang["Pesticide"]</option>
+                            <option value="Labour">👷 @Lang["Labour"]</option>
+                            <option value="Equipment">🚜 @Lang["Equipment"]</option>
+                            <option value="Fuel">⛽ @Lang["Fuel"]</option>
+                            <option value="Transport">🚛 @Lang["Transport"]</option>
+                            <option value="Other">📦 @Lang["Other"]</option>
+                        }
+                        else
+                        {
+                            <option value="Sales">💰 @Lang["CropSales"]</option>
+                            <option value="Subsidy">🏛️ @Lang["GovtSubsidy"]</option>
+                            <option value="Other">📦 @Lang["Other"]</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label small fw-bold text-secondary">@Lang["Description"]</label>
+                    <input type="text" class="form-control" @bind="newDescription" placeholder="e.g., DAP 2 Bags for Wheat" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label small fw-bold text-secondary">@Lang["TotalAmount"] (₹)</label>
+                    <input type="number" class="form-control" @bind="newAmount" />
+                </div>
+
+                <div class="d-flex gap-2">
+                    <button class="btn btn-success rounded-pill px-4 fw-bold flex-fill" @onclick="AddEntry">
+                        <i class="bi bi-check-lg me-1"></i> @Lang["SaveEntry"]
+                    </button>
+                    <button class="btn btn-outline-secondary rounded-pill px-3" @onclick="ToggleAddForm">
+                        @Lang["Cancel"]
+                    </button>
+                </div>
+            </div>
+        }
+
+        <!-- Recent Transactions -->
+        <h5 class="fw-bold text-dark mb-3">📋 @Lang["RecentTransactions"]</h5>
+        <div class="d-flex flex-column gap-2 mb-5">
+            @foreach (var expense in AppState.FarmExpenses.OrderByDescending(e => e.Date))
+            {
+                <div class="card border-0 rounded-4 shadow-sm p-3 bg-white">
+                    <div class="d-flex align-items-center justify-content-between">
+                        <div class="d-flex align-items-center gap-3">
+                            <div class="rounded-circle @(expense.TransactionType == "Income" ? "bg-success-subtle" : "bg-danger-subtle") p-2 text-center" style="width: 42px; height: 42px; display: flex; align-items: center; justify-content: center;">
+                                <span>@expense.Icon</span>
+                            </div>
+                            <div>
+                                <div class="small fw-bold text-dark">@expense.Description</div>
+                                <div style="font-size: 0.7rem;" class="text-muted">@expense.Category • @expense.Date.ToString("dd MMM yyyy")</div>
+                            </div>
+                        </div>
+                        <div class="text-end">
+                            <div class="fw-bold @(expense.TransactionType == "Income" ? "text-success" : "text-danger")">
+                                @(expense.TransactionType == "Income" ? "+" : "-")₹@expense.Amount.ToString("N0")
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    private bool showAddForm = false;
+    private string newType = "Expense";
+    private string newCategory = "Seeds";
+    private string newDescription = "";
+    private decimal newAmount = 0;
+
+    private Dictionary<string, decimal> ExpensesByCategory =>
+        AppState.FarmExpenses
+            .Where(e => e.TransactionType == "Expense")
+            .GroupBy(e => e.Category)
+            .ToDictionary(g => g.Key, g => g.Sum(e => e.Amount));
+
+    private void ToggleAddForm()
+    {
+        showAddForm = !showAddForm;
+    }
+
+    private void AddEntry()
+    {
+        if (string.IsNullOrEmpty(newDescription) || newAmount <= 0) return;
+
+        AppState.AddFarmExpense(new FarmExpenseItem
+        {
+            Date = DateTime.Today,
+            Category = newCategory,
+            Description = newDescription,
+            Amount = newAmount,
+            TransactionType = newType,
+            Icon = GetCategoryIcon(newCategory)
+        });
+
+        newDescription = "";
+        newAmount = 0;
+        showAddForm = false;
+    }
+
+    private string GetCategoryIcon(string category) => category switch
+    {
+        "Seeds" => "🌾",
+        "Fertilizer" => "🧪",
+        "Pesticide" => "🧴",
+        "Labour" => "👷",
+        "Equipment" => "🚜",
+        "Fuel" => "⛽",
+        "Transport" => "🚛",
+        "Sales" => "💰",
+        _ => "📦"
+    };
+}

@@ -1,0 +1,72 @@
+@using KarshCrm.Shared.Services
+@inject CrmWorkspace Workspace
+@implements IDisposable
+
+<aside class="sidebar">
+    <a class="brand" href="./">
+        <span class="brand-mark" aria-label="CRM">CRM</span>
+        <span><b>Karsh</b><small>CRM workspace</small></span>
+    </a>
+    <div class="workspace-switch-wrap">
+        <button class="workspace-switch" type="button" aria-label="Workspace menu" aria-expanded="@WorkspaceMenuOpen" @onclick="ToggleWorkspaceMenu">
+            <span class="workspace-icon">@WorkspaceInitials</span><span><b>@Workspace.Organization</b><small>Workspace</small></span><span class="switch-caret">⌄</span>
+        </button>
+        @if (WorkspaceMenuOpen)
+        {
+            <div class="workspace-dropdown"><div class="workspace-dropdown-title"><b>@Workspace.Organization</b><small>Current workspace</small></div><a href="settings" @onclick="CloseWorkspaceMenu">Workspace settings <span>↗</span></a></div>
+        }
+    </div>
+    <div class="nav-label">WORKSPACE</div>
+    <nav class="nav-groups">
+        <NavLink href="./" Match="NavLinkMatch.All" class="nav-item"><span class="nav-icon">▦</span>Dashboard</NavLink>
+        @foreach (var group in Groups)
+        {
+            <div class="nav-label">@group.Key</div>
+            @foreach (var module in group)
+            {
+                <NavLink href="@($"{module.Key}")" class="nav-item"><span class="nav-icon">@module.Icon</span>@module.Label@if (module.Key == "notifications") { <span class="nav-count">2</span> }</NavLink>
+            }
+        }
+    </nav>
+    <div class="sidebar-bottom">
+        <a class="help-card" href="tickets" title="Open support tickets" aria-label="Need a hand? Visit support tickets">
+            <span class="help-icon">?</span><span class="help-copy"><b>Need a hand?</b><small>Visit our help center</small></span><span class="help-arrow" aria-hidden="true">↗</span>
+        </a>
+        <div class="profile">
+            <div class="avatar">@Initials</div>
+            <div class="profile-info"><b>@Workspace.CurrentUser</b><small>@(Workspace.IsAuthenticated ? Workspace.CurrentRole : "Offline workspace")</small></div>
+            <div class="profile-menu-wrap">
+                <button class="profile-more" type="button" title="Account menu" aria-label="Account menu for @Workspace.CurrentUser" aria-haspopup="menu" aria-expanded="@ProfileMenuOpen" @onclick="ToggleProfileMenu" @onkeydown="HandleProfileMenuKey">
+                    <span aria-hidden="true">⌄</span>
+                </button>
+                @if (ProfileMenuOpen)
+                {
+                    <div class="profile-dropdown" role="menu">
+                        <div class="account-dropdown-user"><b>@Workspace.CurrentUser</b><span>@Workspace.CurrentRole</span><small>@Workspace.Organization</small></div>
+                        <a class="profile-menu-link" role="menuitem" href="profile" @onclick="CloseProfileMenu"><span class="profile-menu-icon" aria-hidden="true">♙</span><span>My profile</span><span class="profile-menu-arrow" aria-hidden="true">›</span></a>
+                        <a class="profile-menu-link" role="menuitem" href="users" @onclick="CloseProfileMenu"><span class="profile-menu-icon" aria-hidden="true">♙</span><span>Users &amp; access</span><span class="profile-menu-arrow" aria-hidden="true">›</span></a>
+                        <a class="profile-menu-link" role="menuitem" href="settings" @onclick="CloseProfileMenu"><span class="profile-menu-icon" aria-hidden="true">⚙</span><span>Workspace settings</span><span class="profile-menu-arrow" aria-hidden="true">›</span></a>
+                        <a class="profile-menu-link profile-menu-signout" role="menuitem" href="@(Workspace.IsAuthenticated ? "logout" : "login")" @onclick="CloseProfileMenu"><span class="profile-menu-icon" aria-hidden="true">↪</span><span>@(Workspace.IsAuthenticated ? "Sign out" : "Sign in")</span></a>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</aside>
+
+@code {
+    private IEnumerable<IGrouping<string, CrmModule>> Groups => ModuleCatalog.All.GroupBy(x => x.Group);
+    private string Initials => GetInitials(Workspace.CurrentUser);
+    private string WorkspaceInitials => GetInitials(Workspace.Organization);
+    private bool WorkspaceMenuOpen;
+    private bool ProfileMenuOpen;
+    protected override async Task OnInitializedAsync() { Workspace.Changed += Refresh; await Workspace.InitializeAsync(); }
+    private static string GetInitials(string value) => string.Join("", (value ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(x => x[0]));
+    private void ToggleWorkspaceMenu() => WorkspaceMenuOpen = !WorkspaceMenuOpen;
+    private void CloseWorkspaceMenu() => WorkspaceMenuOpen = false;
+    private void ToggleProfileMenu() => ProfileMenuOpen = !ProfileMenuOpen;
+    private void CloseProfileMenu() => ProfileMenuOpen = false;
+    private void HandleProfileMenuKey(KeyboardEventArgs args) { if (args.Key == "Escape") CloseProfileMenu(); }
+    private void Refresh() => InvokeAsync(StateHasChanged);
+    public void Dispose() => Workspace.Changed -= Refresh;
+}

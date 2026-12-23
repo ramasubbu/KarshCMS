@@ -1,0 +1,122 @@
+@page "/advisory"
+@inject NavigationManager Nav
+@inject AppStateService AppState
+
+<div class="safe-area-container">
+    <div class="container py-2">
+        
+        <div class="d-flex align-items-center justify-content-between mb-4 pt-2">
+            <div>
+                <h3 class="fw-extrabold text-dark mb-1" style="color: #1e5e3a;">Crop Advisory & Health</h3>
+                <p class="text-secondary mb-0 small">Expert agricultural recommendations, pest alerts & fertilizer calculators.</p>
+            </div>
+            <div class="d-flex gap-2">
+                <button class="btn btn-outline-success rounded-pill btn-sm" @onclick='() => Nav.NavigateTo("advisory/fertilizer")'>
+                    🧪 Fertilizer Calculator
+                </button>
+                <button class="btn btn-outline-primary rounded-pill btn-sm" @onclick='() => Nav.NavigateTo("advisory/seed-calculator")'>
+                    🌱 Seed Calculator
+                </button>
+            </div>
+        </div>
+
+        <div class="card border-0 rounded-4 shadow-sm p-4 mb-4 bg-white border-start border-success border-4">
+            <div class="d-flex align-items-center justify-content-between mb-3">
+                <div class="d-flex align-items-center gap-2">
+                    <div class="p-2 bg-success-subtle text-success rounded-circle">
+                        <i class="bi bi-calculator-fill fs-4"></i>
+                    </div>
+                    <div>
+                        <h6 class="fw-bold text-dark mb-0">Fertilizer Requirement Calculator</h6>
+                        <span class="small text-muted">Calculate exact fertilizer dosage based on your farm acreage</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row g-3 align-items-center mb-3">
+                <div class="col-6 col-md-4">
+                    <label class="form-label small fw-bold text-secondary">Farm Area (Acres)</label>
+                    <input type="number" step="0.5" class="form-control rounded-3" @bind="calcAcres" @bind:event="oninput" />
+                </div>
+                <div class="col-6 col-md-4">
+                    <label class="form-label small fw-bold text-secondary">Target Crop</label>
+                    <select class="form-select rounded-3" @bind="calcCrop">
+                        <option value="Wheat">Wheat (Rabi)</option>
+                        <option value="Paddy">Paddy / Rice (Kharif)</option>
+                        <option value="Soybean">Soybean</option>
+                    </select>
+                </div>
+                <div class="col-12 col-md-4">
+                    <label class="form-label small fw-bold text-secondary">Recommended Dose</label>
+                    <div class="p-2 bg-light rounded-3 text-success fw-bold text-center border">
+                        NPK 120:60:40 kg/ha
+                    </div>
+                </div>
+            </div>
+
+            <div class="row g-2 text-center">
+                <div class="col-4">
+                    <div class="p-3 bg-light rounded-3 border">
+                        <div class="small text-muted mb-1">Urea Needed</div>
+                        <div class="fs-4 fw-extrabold text-success">@(Math.Round(calcAcres * 95, 1)) kg</div>
+                        <div class="small text-secondary">~@(Math.Ceiling(calcAcres * 95 / 45)) Bags (45kg)</div>
+                    </div>
+                </div>
+                <div class="col-4">
+                    <div class="p-3 bg-light rounded-3 border">
+                        <div class="small text-muted mb-1">DAP Needed</div>
+                        <div class="fs-4 fw-extrabold text-primary">@(Math.Round(calcAcres * 50, 1)) kg</div>
+                        <div class="small text-secondary">~@(Math.Ceiling(calcAcres * 50 / 50)) Bags (50kg)</div>
+                    </div>
+                </div>
+                <div class="col-4">
+                    <div class="p-3 bg-light rounded-3 border">
+                        <div class="small text-muted mb-1">MOP Needed</div>
+                        <div class="fs-4 fw-extrabold text-warning-emphasis">@(Math.Round(calcAcres * 25, 1)) kg</div>
+                        <div class="small text-secondary">~@(Math.Ceiling(calcAcres * 25 / 50)) Bags (50kg)</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <h5 class="fw-bold text-dark mb-3">Pest Alerts & Disease Protection</h5>
+        <div class="d-flex flex-column gap-3 mb-5">
+            @foreach (var adv in AppState.Advisories)
+            {
+                <div class="card border-0 rounded-4 shadow-sm p-4 bg-white">
+                    <div class="d-flex align-items-center justify-content-between mb-2">
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="badge bg-light text-dark border fw-bold">@adv.CropName</span>
+                            <span class="badge bg-secondary-subtle text-secondary">@adv.CropStage</span>
+                        </div>
+                        <span class="badge @(adv.Severity == "High" ? "bg-danger text-white" : "bg-warning text-dark") rounded-pill px-3">
+                            @adv.Severity Priority
+                        </span>
+                    </div>
+
+                    <h5 class="fw-bold text-dark mb-2">@adv.Title</h5>
+                    <p class="text-secondary small mb-3">@adv.Description</p>
+
+                    <div class="p-3 bg-success-subtle text-success-emphasis rounded-3 border border-success-subtle">
+                        <div class="fw-bold small mb-1">💡 Recommended Solution:</div>
+                        <div class="small">@adv.RecommendedAction</div>
+                    </div>
+                </div>
+            }
+        </div>
+
+    </div>
+</div>
+
+@code {
+    private double calcAcres = 2.5;
+    private string calcCrop = "Wheat";
+
+    protected override void OnInitialized()
+    {
+        if (AppState.ActiveParcel != null)
+        {
+            calcAcres = AppState.ActiveParcel.AreaSize;
+        }
+    }
+}

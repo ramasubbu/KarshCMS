@@ -17,4 +17,5 @@ a.tile:hover{border-color:#4fe0a8}
 .row-footer{background:#0e1f3d;color:#cfdcf4;border:0}
 .row-footer a,.row-footer .menu a{color:#cfdcf4}
 .row-footer .menu a[aria-current]{background:none;text-decoration:underline}
+.product .price{color:#fff}
 .row-footer::before,body:not(.path-front) .row-header::after{content:"";display:block;height:12px;background:url(pattern.svg) 0 0/48px 12px repeat-x}

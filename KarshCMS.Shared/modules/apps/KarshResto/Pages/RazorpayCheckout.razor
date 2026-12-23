@@ -1,0 +1,291 @@
+@page "/razorpay-checkout/{OrderId:int}"
+@using Microsoft.Extensions.Logging
+@implements IAsyncDisposable
+@inject RazorpayPaymentService PaymentService
+@inject KarshRestoDataService DataService
+@inject IJSRuntime Js
+@inject ILogger<RazorpayCheckout> Logger
+
+<PageTitle>Complete your order</PageTitle>
+
+<div class="delicious-site razorpay-checkout-site">
+    <header class="delicious-header">
+        <div class="delicious-topbar">
+            <span>☎ <a href="tel:@_config.ContactPhone">@_config.ContactPhone</a></span>
+            <span>◷ @_currentDateTime.ToString("dd MMM yyyy, hh:mm:ss tt")</span>
+        </div>
+        <div class="delicious-brandbar">
+            <a class="delicious-brand" href="#hero">
+                <img class="delicious-brand-logo" src="_content/KarshResto.Shared/restaurant-mark.svg" alt="" />
+                <span>@_config.AppName</span>
+            </a>
+            <nav aria-label="Main navigation">
+                <a href="#hero">Home</a>
+                <a href="#about">About</a>
+                <a href="#menu">Menu</a>
+                <a href="#specials">Specials</a>
+                <a href="#gallery">Gallery</a>
+                <a href="#book-table">Reservations</a>
+            </nav>
+            <a class="delicious-login delicious-book" href="login">Employee Login</a>
+        </div>
+    </header>
+
+    <main class="guest-checkout-page">
+        <section class="guest-checkout-card">
+            <span class="delicious-kicker">Secure checkout</span>
+            <h1>Complete your order</h1>
+            @if (_loading)
+            {
+                <p>Preparing secure payment...</p>
+            }
+            else if (_paymentComplete)
+            {
+                <p class="guest-checkout-status guest-checkout-success" role="status">@_message</p>
+                <p>Order @_checkout?.Description is confirmed. Our cashier has received it.</p>
+                <a class="delicious-button" href="./">Back to menu</a>
+            }
+            else if (!string.IsNullOrWhiteSpace(_error))
+            {
+                <p class="guest-checkout-error" role="alert">@_error</p>
+                <a class="delicious-button" href="./">Return to menu</a>
+            }
+            else if (_checkout is not null)
+            {
+                <p>Order @_checkout.Description</p>
+                <p class="guest-checkout-total">Total: ₹@((_checkout.Amount / 100m).ToString("0.00"))</p>
+                <p>Your payment is verified securely before the order is sent to the cashier.</p>
+                @if (!_paymentNeedsReview)
+                {
+                    <button class="delicious-button" type="button" disabled="@_busy" @onclick="OpenCheckoutAsync">
+                        @(_busy ? "Opening payment..." : _checkoutOpen ? "Reopen Razorpay Checkout" : "Pay securely with Razorpay")
+                    </button>
+                }
+                @if (!string.IsNullOrWhiteSpace(_message))
+                {
+                    <p class="guest-checkout-status @(_paymentFailed ? "guest-checkout-error" : "")" role="@(_paymentFailed ? "alert" : "status")">@_message</p>
+                }
+            }
+        </section>
+    </main>
+
+    <footer class="delicious-footer">
+        <div class="delicious-footer-grid">
+            <div>
+                <span class="delicious-footer-icon">⌖</span>
+                <h4>Address</h4>
+                <p>@_config.Address</p>
+            </div>
+            <div>
+                <span class="delicious-footer-icon">☎</span>
+                <h4>Contact</h4>
+                <p><strong>Phone:</strong> <a href="tel:@_config.ContactPhone">@_config.ContactPhone</a><br />
+                    <strong>Email:</strong> <a href="mailto:@_config.ContactEmail">@_config.ContactEmail</a></p>
+            </div>
+            <div>
+                <span class="delicious-footer-icon">◷</span>
+                <h4>Opening Hours</h4>
+                <p><strong>Mon-Sat:</strong> 11AM - 23PM<br />
+                    <strong>Sunday:</strong> Closed</p>
+            </div>
+            <div>
+                <h4>Follow Us</h4>
+                <div class="delicious-social-links">
+                    <a href="#" aria-label="Twitter">𝕏</a>
+                    <a href="#" aria-label="Facebook">f</a>
+                    <a href="#" aria-label="Instagram">◎</a>
+                    <a href="#" aria-label="LinkedIn">in</a>
+                </div>
+            </div>
+        </div>
+        <div class="delicious-copyright">
+            © @DateTime.Now.Year <strong>@_config.AppName</strong> All Rights Reserved
+        </div>
+    </footer>
+</div>
+
+@code {
+    [Parameter]
+    public int OrderId { get; set; }
+
+    private RazorpayCheckoutOrder? _checkout;
+    private DotNetObjectReference<RazorpayCheckout>? _dotNetReference;
+    private bool _loading = true;
+    private bool _busy;
+    private bool _checkoutOpen;
+    private bool _paymentComplete;
+    private bool _paymentFailed;
+    private bool _paymentNeedsReview;
+    private bool _failureReported;
+    private bool _autoOpenAttempted;
+    private string _message = "";
+    private string _error = "";
+    private AppConfig _config = new();
+    private DateTime _currentDateTime = DateTime.Now;
+    private System.Threading.Timer? _clockTimer;
+
+    protected override void OnInitialized()
+    {
+        _clockTimer = new System.Threading.Timer(_ =>
+        {
+            _currentDateTime = DateTime.Now;
+            _ = InvokeAsync(StateHasChanged);
+        }, null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_loading && _checkout is not null && !_autoOpenAttempted)
+        {
+            _autoOpenAttempted = true;
+            await OpenCheckoutAsync();
+        }
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _loading = true;
+        _error = "";
+        _checkout = null;
+        _message = "";
+        _paymentComplete = false;
+        _paymentFailed = false;
+        _paymentNeedsReview = false;
+        _failureReported = false;
+        _autoOpenAttempted = false;
+        try
+        {
+            _config = await DataService.GetAppConfigAsync();
+        }
+        catch (Exception exception)
+        {
+            Logger.LogWarning(exception, "Could not load restaurant details for the Razorpay checkout page.");
+        }
+
+        try
+        {
+            _checkout = await PaymentService.CreateCheckoutOrderAsync(OrderId);
+        }
+        catch (Exception exception)
+        {
+            _error = exception.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task OpenCheckoutAsync()
+    {
+        if (_checkout is null || _busy)
+        {
+            return;
+        }
+
+        _busy = true;
+        _checkoutOpen = true;
+        _message = "";
+        _paymentFailed = false;
+        _failureReported = false;
+        _dotNetReference ??= DotNetObjectReference.Create(this);
+        try
+        {
+            await Js.InvokeVoidAsync("karshRazorpayCheckout.open", _checkout, _dotNetReference);
+        }
+        catch (JSException exception)
+        {
+            _checkoutOpen = false;
+            _paymentFailed = true;
+            _message = $"Could not open Razorpay Checkout. Check your internet connection and try again. {exception.Message}";
+        }
+        catch (InvalidOperationException exception)
+        {
+            _checkoutOpen = false;
+            _paymentFailed = true;
+            _message = exception.Message;
+        }
+        finally
+        {
+            _busy = false;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    [JSInvokable]
+    public async Task HandlePaymentSucceeded(string razorpayOrderId, string paymentId, string signature)
+    {
+        _busy = true;
+        _paymentFailed = false;
+        _message = "Verifying payment...";
+        try
+        {
+            var result = await PaymentService.VerifyPaymentAsync(OrderId, razorpayOrderId, paymentId, signature);
+            _paymentComplete = result.Success;
+            _paymentFailed = !result.Success;
+            _message = result.Success
+                ? $"Payment successful. {result.Message}"
+                : $"Payment could not be confirmed. {result.Message}";
+            _checkoutOpen = false;
+        }
+        catch (Exception exception)
+        {
+            _paymentFailed = true;
+            _paymentNeedsReview = true;
+            _message = $"Payment was received, but verification could not be completed: {exception.Message} Please contact the restaurant before retrying.";
+        }
+        finally
+        {
+            _busy = false;
+            _checkoutOpen = false;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    [JSInvokable]
+    public Task HandlePaymentFailed(string message)
+    {
+        _failureReported = true;
+        _paymentFailed = true;
+        _paymentNeedsReview = message.StartsWith("Razorpay completed the payment", StringComparison.OrdinalIgnoreCase);
+        _message = _paymentNeedsReview
+            ? message
+            : string.IsNullOrWhiteSpace(message)
+                ? "Payment failed or was declined. You can try again."
+                : $"Payment failed: {message}";
+        _busy = false;
+        _checkoutOpen = false;
+        return InvokeAsync(StateHasChanged);
+    }
+
+    [JSInvokable]
+    public Task HandleCheckoutDismissed()
+    {
+        if (!_paymentComplete && !_failureReported)
+        {
+            _paymentFailed = false;
+            _message = "Checkout was closed. Your order is not marked paid; reopen checkout to try again.";
+        }
+
+        _busy = false;
+        _checkoutOpen = false;
+        return InvokeAsync(StateHasChanged);
+    }
+
+    [JSInvokable]
+    public Task HandlePaymentVerificationCallbackError(string message)
+    {
+        _paymentFailed = true;
+        _paymentNeedsReview = true;
+        _checkoutOpen = false;
+        _message = message;
+        return InvokeAsync(StateHasChanged);
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        _clockTimer?.Dispose();
+        _dotNetReference?.Dispose();
+        return ValueTask.CompletedTask;
+    }
+}

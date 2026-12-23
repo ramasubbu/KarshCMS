@@ -1,0 +1,210 @@
+@page "/kitchen"
+@implements IAsyncDisposable
+@inject KarshRestoDataService DataService
+@inject UserSession Session
+@inject NavigationManager Navigation
+@inject IJSRuntime Js
+@inject ToastService Toast
+
+<PageTitle>Kitchen</PageTitle>
+
+@if (_loading)
+{
+    <div class="loader-overlay"><div class="spinner"></div></div>
+}
+
+@if (Session.HasRole(RestoRoles.KitchenChef))
+{
+    <section class="page-heading">
+        <div>
+            <span class="eyebrow">Kitchen chef</span>
+            <h4>Kitchen preparation queue</h4>
+            <p>Prepare each order, then route parcel orders to the cashier or dine-in orders to the server.</p>
+        </div>
+        <button class="btn btn-outline" type="button" @onclick="LoadAsync">Refresh</button>
+    </section>
+
+    <section class="order-grid">
+        @if (_orders.Count == 0)
+        {
+            <div class="empty-state">No kitchen orders waiting.</div>
+        }
+        @foreach (var order in _orders)
+        {
+            <article @key="order.Id" class="order-card">
+                <div class="order-card-head">
+                    <div>
+                        <strong>@order.OrderNumber</strong>
+                        <span>@order.TableName - Server: @order.ServerName</span>
+                    </div>
+                    <span class="status-badge">@order.Status</span>
+                </div>
+                <ul class="item-list">
+                    @foreach (var item in order.Items)
+                    {
+                        <li @key="item.Id">
+                            <strong>@item.Quantity x @item.ProductName</strong>
+                            @if (!string.IsNullOrWhiteSpace(item.Notes))
+                            {
+                                <span>@item.Notes</span>
+                            }
+                        </li>
+                    }
+                </ul>
+                <div class="button-row">
+                    @if (order.Status == OrderStatuses.Confirmed || order.Status == OrderStatuses.PaymentSubmitted)
+                    {
+                        <button class="btn btn-primary" type="button" @onclick="() => UpdateStatusAsync(order.Id, OrderStatuses.FoodPreparing)">Food preparing</button>
+                    }
+                    @if (order.Status == OrderStatuses.FoodPreparing)
+                    {
+                        @if (IsParcelOrder(order))
+                        {
+                            <button class="btn btn-primary" type="button" @onclick="() => UpdateStatusAsync(order.Id, OrderStatuses.ReadyToBill)">Move to cashier</button>
+                        }
+                        else
+                        {
+                            <button class="btn btn-primary" type="button" @onclick="() => UpdateStatusAsync(order.Id, OrderStatuses.ReadyToServe)">Ready to serve</button>
+                        }
+                    }
+                </div>
+            </article>
+        }
+    </section>
+}
+
+@code {
+    private List<RestaurantOrder> _orders = [];
+    private string _message = "";
+    private string _messageClass = "status-message";
+    private OrderNotificationTicker? _ticker;
+    private int _lastConfirmedCount;
+    private bool _loading;
+    private bool _initializedForSession;
+
+    private static bool IsParcelOrder(RestaurantOrder order) =>
+        string.Equals(order.TableName, "Parcel Counter", StringComparison.OrdinalIgnoreCase);
+
+    protected override void OnInitialized()
+    {
+        Session.Changed += OnSessionChanged;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await InitializeForSessionAsync();
+    }
+
+    private void OnSessionChanged()
+    {
+        if (Session.IsRestorationComplete && !_initializedForSession)
+        {
+            _ = InvokeAsync(InitializeForSessionAsync);
+        }
+    }
+
+    private async Task InitializeForSessionAsync()
+    {
+        if (!Session.IsRestorationComplete || _initializedForSession)
+        {
+            return;
+        }
+
+        _initializedForSession = true;
+        if (!Session.HasRole(RestoRoles.KitchenChef))
+        {
+            Navigation.NavigateTo(Session.IsAuthenticated ? "dashboard" : "login");
+            return;
+        }
+
+        _loading = true;
+        try
+        {
+            await LoadAsync();
+        }
+        finally
+        {
+            _loading = false;
+        }
+        _lastConfirmedCount = _orders.Count(order => order.Status == OrderStatuses.Confirmed || order.Status == OrderStatuses.PaymentSubmitted);
+        _ticker = new OrderNotificationTicker(TimeSpan.FromSeconds(5));
+        _ticker.Start(PollAsync);
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _message = "";
+            _loading = true;
+            _orders = await DataService.GetOrdersAsync([OrderStatuses.Confirmed, OrderStatuses.FoodPreparing, OrderStatuses.PaymentSubmitted]);
+        }
+        catch (Exception exception)
+        {
+            ShowError(exception.Message);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task PollAsync()
+    {
+        try
+        {
+            var refreshed = await DataService.GetOrdersAsync([OrderStatuses.Confirmed, OrderStatuses.FoodPreparing, OrderStatuses.PaymentSubmitted]);
+            _orders = refreshed;
+
+            var confirmedNow = refreshed.Count(order => order.Status == OrderStatuses.Confirmed || order.Status == OrderStatuses.PaymentSubmitted);
+            if (confirmedNow > _lastConfirmedCount)
+            {
+                ShowSuccess($"New order received! {confirmedNow} order(s) waiting to prepare.");
+                await Js.InvokeVoidAsync("restoApp.playNotificationSound");
+            }
+
+            _lastConfirmedCount = confirmedNow;
+            await InvokeAsync(StateHasChanged);
+        }
+        catch
+        {
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Session.Changed -= OnSessionChanged;
+        if (_ticker is not null)
+        {
+            await _ticker.DisposeAsync();
+        }
+    }
+
+    private async Task UpdateStatusAsync(int orderId, string status)
+    {
+        try
+        {
+            await DataService.UpdateOrderStatusAsync(orderId, status, Session.CurrentUser!.Id, status);
+            await LoadAsync();
+            ShowSuccess($"Order status changed to {status}.");
+        }
+        catch (Exception exception)
+        {
+            ShowError(exception.Message);
+        }
+    }
+
+    private void ShowSuccess(string message)
+    {
+        _messageClass = "status-message success";
+        _message = message;
+        Toast.ShowSuccess(message);
+    }
+
+    private void ShowError(string message)
+    {
+        _messageClass = "status-message danger";
+        _message = message;
+        Toast.ShowError(message);
+    }
+}

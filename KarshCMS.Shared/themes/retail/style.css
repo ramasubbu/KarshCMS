@@ -16,4 +16,5 @@ h1,h2{font-weight:800;letter-spacing:-.03em}
 .row-footer{background:#1a2562;color:#dfe5ff;border:0}
 .row-footer a,.row-footer .menu a{color:#dfe5ff}
 .row-footer .menu a[aria-current]{background:none;text-decoration:underline}
+.price strong{display:inline-block}
 .row-footer::before,body:not(.path-front) .row-header::after{content:"";display:block;height:26px;background:url(pattern.svg) 0 0/56px 26px repeat-x}

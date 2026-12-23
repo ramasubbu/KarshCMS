@@ -1,0 +1,1073 @@
+# Made from the project KarshRetail360. Its own sign-in tables are not here: every person is a KarshCMS user.
+name: Karsh Retail 360
+package: Karsh projects
+description: Products and variants, stock, purchasing, production, point of sale, online orders, GST, accounts, staff and assets from the KarshRetail360 project.
+tagline: Shop floor, web shop and back office together.
+
+entity kr360_companies "Company" "Companies" title=legal_name group="Setup"
+  legal_name text "Legal name"
+  trade_name text "Trade name"
+  tax_registration_number text "Tax registration number"
+  country_code text "Country code"
+  currency_code text "Currency code"
+  is_active bool "Active" default=1
+
+entity kr360_branches "Branch" "Branches" title=name group="Setup"
+  company ref(kr360_companies) "Company"
+  code text "Code"
+  name text "Name"
+  branch_type text "Branch type"
+  time_zone_id text "Time zone"
+  address_line1 text "Address line1"
+  city text "City"
+  state_code text "State code"
+  postal_code text "Postal code"
+  is_active bool "Active" default=1
+
+entity kr360_stores "Store" "Stores" title=store_name group="Stock"
+  branch ref(kr360_branches) "Branch"
+  store_name text "Store name"
+  store_code auto(STO-) "Store code"
+  is_online_enabled bool "Online enabled" default=1
+  is_active bool "Active" default=1
+
+entity kr360_products "Product" "Products" title=name group="Products"
+  sku text "SKU"
+  name text "Name"
+  category text "Category"
+  category_record ref(kr360_product_categories) "Category record"
+  description long "Description"
+  barcode text "Barcode"
+  tax_category ref(kr360_tax_categories) "Tax category"
+  price money "Price"
+  is_active bool "Active" default=1
+
+entity kr360_product_categories "Product category" "Product categories" title=name group="Products"
+  parent_category ref(kr360_product_categories) "Parent category"
+  name text "Name"
+  slug text "Slug"
+  display_order int "Display order"
+  is_published bool "Published" default=1
+
+entity kr360_product_attributes "Product attribute" "Product attributes" title=name group="Products"
+  code text "Code"
+  name text "Name"
+  value_type text "Value type"
+
+entity kr360_product_variant_attribute_values "Product variant attribute value" "Product variant attribute values" title=product+variant group="Products"
+  product ref(kr360_products) "Product"
+  variant ref(kr360_product_variants) "Variant"
+  attribute ref(kr360_product_attributes) "Attribute"
+  value text "Value"
+
+entity kr360_product_images "Product image" "Product images" title=image_url parent=kr360_products
+  image_url image "Image URL"
+  base64_data image "Base64 data"
+  alt_text long "Alt text"
+  display_order int "Display order"
+  is_primary bool "Primary"
+
+entity kr360_product_variants "Product variant" "Product variants" title=product group="Products"
+  product ref(kr360_products) "Product"
+  sku text "SKU"
+  size text "Size"
+  color color "Color"
+  price money "Price"
+  is_active bool "Active" default=1
+
+entity kr360_stock_balances "Stock balance" "Stock balances" title=branch+product group="Stock"
+  branch ref(kr360_branches) "Branch"
+  product ref(kr360_products) "Product"
+  variant ref(kr360_product_variants) "Variant"
+  quantity decimal "Quantity"
+  version int "Version"
+
+entity kr360_inventory_movements "Inventory movement" "Inventory movements" title=branch+entry_date date=entry_date group="Stock"
+  branch ref(kr360_branches) "Branch"
+  product ref(kr360_products) "Product"
+  variant ref(kr360_product_variants) "Variant"
+  movement_type select(Sale|Production issue|Production receipt|Receipt|Purchase receipt|Transfer out|Transfer in) "Movement type"
+  quantity_delta decimal "Quantity delta"
+  quantity_before decimal "Quantity before"
+  quantity_after decimal "Quantity after"
+  reason long "Reason"
+  actor_id text "Actor"
+  entry_date date "Date" default=today
+
+entity kr360_stock_transfers "Stock transfer" "Stock transfers" title=transfer_number date=approved_at group="Stock"
+  transfer_number auto(ST-) "Transfer number"
+  from_branch ref(kr360_branches) "From branch"
+  to_branch ref(kr360_branches) "To branch"
+  status status(Requested|Draft|In transit|Received|Cancelled) "Status"
+  reason long "Reason"
+  approved_by text "Approved by"
+  approved_at datetime "Approved at"
+  completed_at datetime "Completed at"
+  dispatched_by text "Dispatched by"
+  dispatched_at datetime "Dispatched at"
+  received_by text "Received by"
+  received_at datetime "Received at"
+  cancelled_by text "Cancelled by"
+  cancelled_at datetime "Cancelled at"
+  version int "Version"
+
+entity kr360_stock_transfer_lines "Stock transfer line" "Stock transfer lines" title=product+variant parent=kr360_stock_transfers
+  product ref(kr360_products) "Product"
+  variant ref(kr360_product_variants) "Variant"
+  quantity_requested decimal "Quantity requested"
+  quantity_received decimal "Quantity received"
+
+entity kr360_suppliers "Supplier" "Suppliers" title=name group="Purchasing"
+  supplier_code auto(SUP-) "Supplier code"
+  name text "Name"
+  email email "Email"
+  phone phone "Phone"
+  tax_registration_number text "Tax registration number"
+  payment_terms_days text "Payment terms days"
+  is_active bool "Active" default=1
+
+entity kr360_tax_categories "Tax category" "Tax categories" title=name date=effective_from group="Setup"
+  code text "Code"
+  name text "Name"
+  rate_percent percent "Rate percent"
+  prices_include_tax bool "Prices include tax" default=1
+  effective_from datetime "Effective from"
+  effective_to date "Effective to"
+  is_active bool "Active"
+
+entity kr360_gst_registrations "GST registration" "GST registrations" title=company+effective_from date=effective_from group="GST"
+  company ref(kr360_companies) "Company"
+  gstin text "GSTIN"
+  state_code text "State code"
+  registration_type text "Registration type"
+  effective_from datetime "Effective from"
+  effective_to date "Effective to"
+  is_active bool "Active" default=1
+
+entity kr360_purchase_orders "Purchase order" "Purchase orders" title=order_number date=order_date group="Purchasing" printtitle="Purchase order"
+  branch ref(kr360_branches) "Branch"
+  supplier ref(kr360_suppliers) "Supplier"
+  order_number auto(PO-) "Order number"
+  status status(Draft|Approved|Ordered|Received|Cancelled) "Status"
+  version int "Version"
+  order_date date "Order date"
+  expected_date date "Expected date"
+  currency_code text "Currency code"
+  subtotal money "Subtotal"
+  tax_total money "Tax total"
+  grand_total money "Grand total"
+
+entity kr360_purchase_order_lines "Purchase order line" "Purchase order lines" title=product+variant parent=kr360_purchase_orders
+  product ref(kr360_products) "Product"
+  variant ref(kr360_product_variants) "Variant"
+  quantity_ordered decimal "Quantity ordered"
+  quantity_received decimal "Quantity received"
+  quantity_invoiced decimal "Quantity invoiced"
+  unit_cost money "Unit cost"
+  tax_rate decimal "Tax rate"
+
+entity kr360_goods_receipts "Goods receipt" "Goods receipts" title=receipt_number date=received_at group="Purchasing" printtitle="Goods receipt"
+  purchase_order ref(kr360_purchase_orders) "Purchase order"
+  receipt_number auto(GR-) "Receipt number"
+  received_at datetime "Received at"
+  received_by text "Received by"
+  status status(Posted|Pending|Paid|Failed|Refunded) "Status"
+
+entity kr360_goods_receipt_lines "Goods receipt line" "Goods receipt lines" title=purchase_order_line+product parent=kr360_goods_receipts
+  purchase_order_line ref(kr360_purchase_order_lines) "Purchase order line"
+  product ref(kr360_products) "Product"
+  quantity_received decimal "Quantity received"
+  quantity_accepted decimal "Quantity accepted"
+  quantity_rejected decimal "Quantity rejected"
+  rejection_reason long "Rejection reason"
+  unit_cost money "Unit cost"
+
+entity kr360_supplier_invoices "Supplier invoice" "Supplier invoices" title=invoice_number date=invoice_date group="Purchasing" printtitle="Supplier invoice"
+  supplier ref(kr360_suppliers) "Supplier"
+  purchase_order ref(kr360_purchase_orders) "Purchase order"
+  invoice_number auto(SI-) "Invoice number"
+  invoice_date date "Invoice date"
+  due_date date "Due date"
+  subtotal sum(kr360_supplier_invoice_lines.line_total) "Subtotal" money
+  tax_amount money "Tax amount"
+  total_amount formula(subtotal + tax_amount) "Total amount" money
+  status status(Matched|Draft|Sent|Part paid|Paid|Overdue|Cancelled) "Status"
+  version int "Version"
+  approved_by text "Approved by"
+  approved_at datetime "Approved at"
+
+entity kr360_supplier_invoice_lines "Supplier invoice line" "Supplier invoice lines" title=purchase_order_line+product parent=kr360_supplier_invoices
+  purchase_order_line ref(kr360_purchase_order_lines) "Purchase order line"
+  product ref(kr360_products) "Product"
+  variant ref(kr360_product_variants) "Variant"
+  quantity decimal "Quantity"
+  unit_price money "Unit price"
+  tax_rate decimal "Tax rate"
+  tax_amount formula(round((quantity * unit_price) * tax_rate / 100, 2)) "Tax amount" money
+  line_total formula(round(quantity * unit_price + tax_amount, 2)) "Line total" money
+
+entity kr360_accounts_payables "Accounts payable" "Accounts payables" title=supplier_invoice+due_date date=due_date group="Money"
+  supplier_invoice ref(kr360_supplier_invoices) "Supplier invoice"
+  amount_due decimal "Amount due"
+  amount_paid money "Amount paid"
+  due_date date "Due date"
+  status status(Open|Active|Inactive) "Status"
+  version int "Version"
+
+entity kr360_supplier_payments "Supplier payment" "Supplier payments" title=payment_number date=payment_date group="Purchasing"
+  supplier ref(kr360_suppliers) "Supplier"
+  payment_number auto(SP-) "Payment number"
+  method text "Method"
+  payment_reference text "Payment reference"
+  amount money "Amount"
+  payment_date date "Payment date"
+  status status(Recorded|Pending|Paid|Failed|Refunded) "Status"
+  bank_reference text "Bank reference"
+  reconciled_by text "Reconciled by"
+  reconciled_at datetime "Reconciled at"
+  version int "Version"
+
+entity kr360_supplier_payment_allocations "Supplier payment allocation" "Supplier payment allocations" title=accounts_payable parent=kr360_supplier_payments
+  accounts_payable ref(kr360_accounts_payables) "Accounts payable"
+  amount money "Amount"
+
+entity kr360_product_bill_of_materials "Product bill of material" "Product bill of materials" title=name group="Production"
+  finished_product ref(kr360_products) "Finished product"
+  finished_variant ref(kr360_product_variants) "Finished variant"
+  name text "Name"
+  revision int "Revision"
+  status status(Draft|Sent|Part paid|Paid|Overdue|Cancelled) "Status"
+  labor_cost_per_unit decimal "Labor cost per unit"
+  overhead_cost_per_unit decimal "Overhead cost per unit"
+  version int "Version"
+
+entity kr360_product_bill_of_material_lines "Product bill of material line" "Product bill of material lines" title=component_variant parent=kr360_products
+  bill_of_materials_id int "Bill of materials"
+  component_variant ref(kr360_product_variants) "Component variant"
+  quantity_per_unit decimal "Quantity per unit"
+  unit_cost money "Unit cost"
+
+entity kr360_production_orders "Production order" "Production orders" title=manufacturer_name date=started_at group="Production"
+  branch_code text "Branch code"
+  bill_of_materials_id int "Bill of materials"
+  finished_product ref(kr360_products) "Finished product"
+  finished_variant ref(kr360_product_variants) "Finished variant"
+  production_number text "Production number"
+  status status(Planned|Pending|Confirmed|Processing|Completed|Cancelled) "Status"
+  mode text "Mode"
+  manufacturer_name text "Manufacturer name"
+  planned_quantity decimal "Planned quantity"
+  quantity_accepted decimal "Quantity accepted"
+  quantity_rejected decimal "Quantity rejected"
+  estimated_material_cost money "Estimated material cost"
+  estimated_labor_cost money "Estimated labor cost"
+  estimated_overhead_cost money "Estimated overhead cost"
+  estimated_total_cost money "Estimated total cost"
+  actual_total_cost money "Actual total cost"
+  version int "Version"
+  started_at datetime "Started at"
+  completed_at datetime "Completed at"
+
+entity kr360_production_material_issues "Production material issue" "Production material issues" title=production_order+entry_date date=entry_date group="Production"
+  production_order ref(kr360_production_orders) "Production order"
+  bill_of_material_line ref(kr360_product_bill_of_material_lines) "Bill of material line"
+  product ref(kr360_products) "Product"
+  variant ref(kr360_product_variants) "Variant"
+  quantity_issued decimal "Quantity issued"
+  unit_cost money "Unit cost"
+  entry_date date "Date" default=today
+
+entity kr360_production_receipts "Production receipt" "Production receipts" title=receipt_number date=received_at group="Production"
+  production_order ref(kr360_production_orders) "Production order"
+  receipt_number auto(PR-) "Receipt number"
+  quantity_accepted decimal "Quantity accepted"
+  quantity_rejected decimal "Quantity rejected"
+  rejection_reason long "Rejection reason"
+  received_by text "Received by"
+  received_at datetime "Received at"
+
+entity kr360_pos_sales "POS sale" "POS sales" title=branch+entry_date date=entry_date group="Point of sale" printtitle="POS sale"
+  branch ref(kr360_branches) "Branch"
+  receipt_number text "Receipt number"
+  subtotal sum(kr360_pos_sale_lines.line_total) "Subtotal" money
+  total formula(subtotal) "Total" money
+  cash_received decimal "Cash received"
+  change_due decimal "Change due"
+  actor_id text "Actor"
+  selling_employee ref(kr360_employees) "Selling employee"
+  floor text "Floor"
+  counter text "Counter"
+  cashier ref(kr360_employees) "Cashier"
+  entry_date date "Date" default=today
+
+entity kr360_pos_sale_lines "POS sale line" "POS sale lines" title=product_name parent=kr360_pos_sales
+  product ref(kr360_products) "Product"
+  variant ref(kr360_product_variants) "Variant"
+  sku text "SKU"
+  product_name text "Product name"
+  quantity decimal "Quantity"
+  unit_price money "Unit price"
+  line_total formula(round(quantity * unit_price, 2)) "Line total" money
+
+entity kr360_pos_payments "POS payment" "POS payments" title=reference date=entry_date group="Point of sale"
+  sale ref(kr360_pos_sales) "Sale"
+  method text "Method"
+  amount money "Amount"
+  reference text "Reference"
+  entry_date date "Date" default=today
+
+entity kr360_online_orders "Online order" "Online orders" title=order_number date=placed_at group="Online shop" printtitle="Online order"
+  customer ref(kr360_customers) "Customer"
+  branch ref(kr360_branches) "Branch"
+  order_number auto(OO-) "Order number"
+  status status(Pending payment|Pending|Confirmed|Processing|Completed|Cancelled) "Status"
+  fulfillment_type select(Delivery|Pickup) "Fulfillment type"
+  currency_code text "Currency code"
+  subtotal sum(kr360_online_order_lines.line_total) "Subtotal" money
+  discount_total money "Discount total"
+  tax_total money "Tax total"
+  shipping_total money "Shipping total"
+  grand_total formula(subtotal + tax_total + shipping_total - discount_total) "Grand total" money
+  shipping_address_json long "Shipping address json"
+  placed_at datetime "Placed at"
+
+entity kr360_online_order_lines "Online order line" "Online order lines" title=product+variant parent=kr360_online_orders
+  product ref(kr360_products) "Product"
+  variant ref(kr360_product_variants) "Variant"
+  sku_snapshot text "SKU snapshot"
+  product_name_snapshot text "Product name snapshot"
+  quantity decimal "Quantity"
+  unit_price money "Unit price"
+  discount_amount money "Discount amount"
+  tax_amount money "Tax amount"
+  line_total formula(round(quantity * unit_price - discount_amount + tax_amount, 2)) "Line total" money
+
+entity kr360_payment_transactions "Payment transaction" "Payment transactions" title=online_order+entry_date date=entry_date group="Money"
+  online_order ref(kr360_online_orders) "Online order"
+  pos_sale ref(kr360_pos_sales) "POS sale"
+  provider text "Provider"
+  provider_order_id text "Provider order"
+  provider_payment_id text "Provider payment"
+  amount money "Amount"
+  currency_code text "Currency code"
+  status status(Pending|Open|In progress|On hold|Completed|Closed) "Status"
+  idempotency_key text "Idempotency key"
+  entry_date date "Date" default=today
+
+entity kr360_shipments "Shipment" "Shipments" title=online_order+shipped_at date=shipped_at group="Online shop"
+  online_order ref(kr360_online_orders) "Online order"
+  courier_code text "Courier code"
+  tracking_number text "Tracking number"
+  status status(Picking|Draft|In transit|Received|Cancelled) "Status"
+  shipping_amount money "Shipping amount"
+  package_reference text "Package reference"
+  package_weight_kg decimal "Package weight kg"
+  version int "Version"
+  shipped_at datetime "Shipped at"
+  delivered_at datetime "Delivered at"
+
+entity kr360_shipment_lines "Shipment line" "Shipment lines" title=online_order+online_order_line parent=kr360_shipments
+  online_order ref(kr360_online_orders) "Online order"
+  online_order_line ref(kr360_online_order_lines) "Online order line"
+  quantity decimal "Quantity"
+
+entity kr360_delivery_trackings "Delivery tracking" "Delivery trackings" title=message date=occurred_at group="Online shop"
+  shipment ref(kr360_shipments) "Shipment"
+  actor_user user "Actor user"
+  status status(Draft|In transit|Received|Cancelled) "Status"
+  location text "Location"
+  message long "Message"
+  occurred_at datetime "Occurred at"
+
+entity kr360_departments "Department" "Departments" title=name group="Setup"
+  code text "Code"
+  name text "Name"
+  parent_department ref(kr360_departments) "Parent department"
+  is_active bool "Active" default=1
+
+entity kr360_counters "Counter" "Counters" title=name group="Point of sale"
+  branch ref(kr360_branches) "Branch" required
+  code text "Code"
+  name text "Name"
+  is_active bool "Active" default=1
+
+entity kr360_warehouses "Warehouse" "Warehouses" title=name group="Stock"
+  branch ref(kr360_branches) "Branch"
+  code text "Code"
+  name text "Name"
+  is_distribution_center bool "Distribution center"
+  is_active bool "Active" default=1
+
+entity kr360_warehouse_zones "Warehouse zone" "Warehouse zones" title=name group="Stock"
+  warehouse ref(kr360_warehouses) "Warehouse" required
+  code text "Code"
+  name text "Name"
+
+entity kr360_warehouse_bins "Warehouse bin" "Warehouse bins" title=code group="Stock"
+  warehouse ref(kr360_warehouses) "Warehouse" required
+  zone ref(kr360_warehouse_zones) "Zone"
+  code text "Code"
+  is_active bool "Active" default=1
+
+entity kr360_cost_centers "Cost center" "Cost centers" title=name
+  code text "Code"
+  name text "Name"
+  branch ref(kr360_branches) "Branch"
+  is_active bool "Active" default=1
+
+entity kr360_brands "Brand" "Brands" title=name group="Setup"
+  name text "Name"
+  slug text "Slug"
+  is_active bool "Active" default=1
+
+entity kr360_hsn_codes "HSN code" "HSN codes" title=code
+  code text "Code"
+  description long "Description"
+  is_active bool "Active" default=1
+
+entity kr360_product_attribute_values "Product attribute value" "Product attribute values" title=product+attribute group="Products"
+  product ref(kr360_products) "Product" required
+  attribute ref(kr360_product_attributes) "Attribute" required
+  value text "Value"
+
+entity kr360_barcodes "Barcode" "Barcodes" title=product+variant group="Products"
+  product ref(kr360_products) "Product" required
+  variant ref(kr360_product_variants) "Variant"
+  barcode text "Barcode"
+  barcode_type text "Barcode type"
+
+entity kr360_price_lists "Price list" "Price lists" title=name date=starts_at group="Products"
+  code text "Code"
+  name text "Name"
+  currency_code text "Currency code"
+  starts_at datetime "Starts at"
+  ends_at datetime "Ends at"
+  is_default bool "Default"
+
+entity kr360_product_prices "Product price" "Product prices" title=price_list+starts_at date=starts_at group="Products"
+  price_list ref(kr360_price_lists) "Price list" required
+  product ref(kr360_products) "Product" required
+  variant ref(kr360_product_variants) "Variant"
+  price money "Price"
+  starts_at datetime "Starts at"
+  ends_at datetime "Ends at"
+
+entity kr360_inventory_reservations "Inventory reservation" "Inventory reservations" title=branch+expires_at group="Stock"
+  branch ref(kr360_branches) "Branch" required
+  product ref(kr360_products) "Product" required
+  reference_type text "Reference type"
+  reference_id text "Reference"
+  quantity decimal "Quantity"
+  status status(Active|Pending|Confirmed|Completed|Cancelled) "Status"
+  expires_at datetime "Expires at"
+
+entity kr360_stock_adjustments "Stock adjustment" "Stock adjustments" title=adjustment_number date=posted_at group="Stock"
+  branch ref(kr360_branches) "Branch" required
+  adjustment_number auto(SA-) "Adjustment number"
+  reason_code text "Reason code"
+  status status(Draft|Active|Inactive) "Status"
+  approved_by text "Approved by"
+  posted_at datetime "Posted at"
+
+entity kr360_stock_adjustment_lines "Stock adjustment line" "Stock adjustment lines" title=product parent=kr360_stock_adjustments
+  product ref(kr360_products) "Product" required
+  quantity_delta decimal "Quantity delta"
+  unit_cost money "Unit cost"
+  notes long "Notes"
+
+entity kr360_stock_counts "Stock count" "Stock counts" title=count_number date=started_at group="Stock"
+  branch ref(kr360_branches) "Branch" required
+  count_number auto(SC-) "Count number"
+  status status(Open|Active|Inactive) "Status"
+  started_at datetime "Started at"
+  completed_at datetime "Completed at"
+
+entity kr360_stock_count_lines "Stock count line" "Stock count lines" title=product+counted_at parent=kr360_stock_counts
+  product ref(kr360_products) "Product" required
+  system_quantity decimal "System quantity"
+  counted_quantity decimal "Counted quantity"
+  counted_by text "Counted by"
+  counted_at datetime "Counted at"
+
+entity kr360_stock_valuations "Stock valuation" "Stock valuations" title=branch+as_of date=as_of group="Stock"
+  branch ref(kr360_branches) "Branch" required
+  product ref(kr360_products) "Product" required
+  valuation_method text "Valuation method"
+  quantity decimal "Quantity"
+  unit_cost money "Unit cost"
+  value money "Value"
+  as_of date "As of"
+
+entity kr360_purchase_requisitions "Purchase requisition" "Purchase requisitions" title=requisition_number date=requested_at group="Purchasing"
+  branch ref(kr360_branches) "Branch" required
+  requisition_number auto(PR-) "Requisition number"
+  status status(Draft|Approved|Ordered|Received|Cancelled) "Status"
+  requested_by text "Requested by"
+  requested_at datetime "Requested at"
+
+entity kr360_supplier_returns "Supplier return" "Supplier returns" title=return_number date=entry_date group="Purchasing"
+  supplier ref(kr360_suppliers) "Supplier" required
+  return_number auto(SR-) "Return number"
+  status status(Draft|Active|Inactive) "Status"
+  entry_date date "Date" default=today
+
+entity kr360_supplier_return_lines "Supplier return line" "Supplier return lines" title=product parent=kr360_supplier_returns
+  product ref(kr360_products) "Product" required
+  quantity decimal "Quantity"
+  reason long "Reason"
+
+entity kr360_customers "Customer" "Customers" title=first_name group="Customers"
+  customer_number auto(CUS-) "Customer number"
+  first_name text "First name"
+  last_name text "Last name"
+  email email "Email"
+  phone phone "Phone"
+  date_of_birth date "Date of birth"
+  marketing_consent bool "Marketing consent"
+  is_active bool "Active" default=1
+
+entity kr360_customer_addresses "Customer address" "Customer addresses" title=recipient_name group="Customers"
+  customer ref(kr360_customers) "Customer" required
+  address_type text "Address type"
+  recipient_name text "Recipient name"
+  address_line1 text "Address line1"
+  address_line2 text "Address line2"
+  city text "City"
+  state_code text "State code"
+  postal_code text "Postal code"
+  country_code text "Country code"
+  is_default bool "Default"
+
+entity kr360_customer_groups "Customer group" "Customer groups" title=name group="Customers"
+  code text "Code"
+  name text "Name"
+  discount_percent percent "Discount percent"
+
+entity kr360_customer_preferences "Customer preference" "Customer preferences" title=customer group="Customers"
+  customer ref(kr360_customers) "Customer" required
+  preference_key text "Preference key"
+  preference_value text "Preference value"
+
+entity kr360_loyalty_accounts "Loyalty account" "Loyalty accounts" title=customer group="Customers"
+  customer ref(kr360_customers) "Customer" required
+  account_number text "Account number"
+  points_balance int "Points balance"
+  tier_code text "Tier code"
+
+entity kr360_loyalty_transactions "Loyalty transaction" "Loyalty transactions" title=loyalty_account+entry_date date=entry_date group="Customers"
+  loyalty_account ref(kr360_loyalty_accounts) "Loyalty account" required
+  transaction_type text "Transaction type"
+  points_delta int "Points delta"
+  reference_type text "Reference type"
+  reference_id text "Reference"
+  entry_date date "Date" default=today
+
+entity kr360_gift_cards "Gift card" "Gift cards" title=initial_value group="Customers"
+  initial_value money "Initial value"
+  remaining_value money "Remaining value"
+  currency_code text "Currency code"
+  status status(Active|Inactive) "Status"
+  expires_at datetime "Expires at"
+
+entity kr360_customer_complaints "Customer complaint" "Customer complaints" title=subject date=resolved_at submit=authenticated cta="Send a complaint" thanks="Thank you. We have received it." owner group="Customers"
+  customer ref(kr360_customers) "Customer"
+  case_number text "Case number"
+  subject text "Subject"
+  description long "Description"
+  priority select(Normal|Low|High|Urgent) "Priority"
+  status status(Open|In progress|On hold|Completed|Closed) "Status" private
+  resolved_at datetime "Resolved at" private
+
+entity kr360_marketing_campaigns "Marketing campaign" "Marketing campaigns" title=name date=starts_at group="Customers"
+  name text "Name"
+  channel text "Channel"
+  status status(Draft|Active|Inactive) "Status"
+  starts_at datetime "Starts at"
+  ends_at datetime "Ends at"
+
+entity kr360_wishlists "Wishlist" "Wishlists" title=name group="Online shop"
+  customer ref(kr360_customers) "Customer" required
+  name text "Name"
+
+entity kr360_wishlist_items "Wishlist item" "Wishlist items" title=product+added_at parent=kr360_wishlists
+  product ref(kr360_products) "Product" required
+  added_at datetime "Added at"
+
+entity kr360_coupons "Coupon" "Coupons" title=code date=starts_at group="Online shop"
+  code text "Code"
+  discount_type text "Discount type"
+  discount_value money "Discount value"
+  minimum_order_value money "Minimum order value"
+  maximum_discount money "Maximum discount"
+  starts_at datetime "Starts at"
+  ends_at datetime "Ends at"
+  usage_limit int "Usage limit"
+  usage_count int "Usage count"
+  is_active bool "Active" default=1
+
+entity kr360_coupon_redemptions "Coupon redemption" "Coupon redemptions" title=coupon+redeemed_at date=redeemed_at group="Online shop"
+  coupon ref(kr360_coupons) "Coupon" required
+  customer ref(kr360_customers) "Customer"
+  online_order ref(kr360_online_orders) "Online order" required
+  discount_amount money "Discount amount"
+  redeemed_at datetime "Redeemed at"
+
+entity kr360_customer_reviews "Customer review" "Customer reviews" title=title group="Online shop"
+  customer ref(kr360_customers) "Customer" required
+  product ref(kr360_products) "Product" required
+  online_order ref(kr360_online_orders) "Online order"
+  rating bool "Rating"
+  title text "Title"
+  review_text long "Review text"
+  moderation_status status(Pending|Active|Inactive) "Moderation status"
+
+entity kr360_sales_orders "Sales order" "Sales orders" title=order_number date=entry_date group="Sales" printtitle="Sales order"
+  branch ref(kr360_branches) "Branch" required
+  customer ref(kr360_customers) "Customer"
+  order_number auto(SO-) "Order number"
+  source text "Source"
+  status status(Draft|Pending|Confirmed|Processing|Completed|Cancelled) "Status"
+  subtotal sum(kr360_sales_order_lines.line_total) "Subtotal" money
+  tax_total money "Tax total"
+  discount_total money "Discount total"
+  grand_total formula(subtotal + tax_total - discount_total) "Grand total" money
+  entry_date date "Date" default=today
+
+entity kr360_sales_order_lines "Sales order line" "Sales order lines" title=product+variant parent=kr360_sales_orders
+  product ref(kr360_products) "Product" required
+  variant ref(kr360_product_variants) "Variant"
+  sku_snapshot text "SKU snapshot"
+  product_name_snapshot text "Product name snapshot"
+  quantity decimal "Quantity"
+  unit_price money "Unit price"
+  tax_amount money "Tax amount"
+  discount_amount money "Discount amount"
+  line_total formula(round(quantity * unit_price - discount_amount + tax_amount, 2)) "Line total" money
+
+entity kr360_sales_invoices "Sales invoice" "Sales invoices" title=invoice_number date=invoice_date group="Sales" printtitle="Sales invoice"
+  branch ref(kr360_branches) "Branch" required
+  sales_order ref(kr360_sales_orders) "Sales order" required
+  invoice_number auto(SI-) "Invoice number"
+  invoice_date date "Invoice date"
+  taxable_amount money "Taxable amount"
+  tax_amount money "Tax amount"
+  grand_total money "Grand total"
+  status status(Posted|Draft|Sent|Part paid|Paid|Overdue|Cancelled) "Status"
+
+entity kr360_sales_invoice_lines "Sales invoice line" "Sales invoice lines" title=product+hsn_code parent=kr360_sales_invoices
+  product ref(kr360_products) "Product" required
+  hsn_code ref(kr360_hsn_codes) "HSN code"
+  quantity decimal "Quantity"
+  taxable_amount money "Taxable amount"
+  tax_rate decimal "Tax rate"
+  tax_amount money "Tax amount"
+
+entity kr360_gst_returns "GST return" "GST returns" title=gst_registration+filed_at date=filed_at group="GST"
+  gst_registration ref(kr360_gst_registrations) "GST registration" required
+  return_type text "Return type"
+  tax_period text "Tax period"
+  status status(Draft|Active|Inactive) "Status"
+  taxable_value money "Taxable value"
+  igst_amount money "IGST amount"
+  cgst_amount money "CGST amount"
+  sgst_amount money "SGST amount"
+  cess_amount money "Cess amount"
+  arn text "Arn"
+  filed_at datetime "Filed at"
+
+entity kr360_gst_return_lines "GST return line" "GST return lines" title=hsn_code parent=kr360_gst_returns
+  supply_type text "Supply type"
+  hsn_code ref(kr360_hsn_codes) "HSN code"
+  tax_rate decimal "Tax rate"
+  taxable_value money "Taxable value"
+  igst_amount money "IGST amount"
+  cgst_amount money "CGST amount"
+  sgst_amount money "SGST amount"
+  cess_amount money "Cess amount"
+  document_count int "Document count"
+
+entity kr360_e_invoice_records "E invoice record" "E invoice records" title=sales_invoice+acknowledged_at date=acknowledged_at group="GST"
+  sales_invoice ref(kr360_sales_invoices) "Sales invoice" required
+  gst_registration ref(kr360_gst_registrations) "GST registration" required
+  irn text "IRN"
+  acknowledgement_number text "Acknowledgement number"
+  acknowledged_at datetime "Acknowledged at"
+  status status(Pending|Draft|Sent|Part paid|Paid|Overdue|Cancelled) "Status"
+  signed_invoice_json long "Signed invoice json"
+  signed_qr_code long "Signed QR code"
+
+entity kr360_e_way_bills "E way bill" "E way bills" title=e_way_bill_number date=valid_until group="GST"
+  sales_invoice ref(kr360_sales_invoices) "Sales invoice" required
+  e_way_bill_number auto(EWB-) "E way bill number"
+  distance_km decimal "Distance km"
+  transporter_id text "Transporter"
+  vehicle_number text "Vehicle number"
+  status status(Pending|Draft|Sent|Part paid|Paid|Overdue|Cancelled) "Status"
+  valid_until datetime "Valid until"
+
+entity kr360_gst_payments "GST payment" "GST payments" title=gst_return+paid_at date=paid_at group="GST"
+  gst_return ref(kr360_gst_returns) "GST return" required
+  payment_reference text "Payment reference"
+  payment_method select(Cash|UPI|Card|Bank transfer|Cheque|Online) "Payment method"
+  amount money "Amount"
+  paid_at datetime "Paid at"
+  challan_json long "Challan json"
+
+entity kr360_sales_payments "Sales payment" "Sales payments" title=sales_order+paid_at date=paid_at group="Sales"
+  sales_order ref(kr360_sales_orders) "Sales order" required
+  method text "Method"
+  amount money "Amount"
+  reference_number text "Reference number"
+  status status(Captured|Pending|Paid|Failed|Refunded) "Status"
+  paid_at datetime "Paid at"
+
+entity kr360_sales_returns "Sales return" "Sales returns" title=return_number date=entry_date group="Sales"
+  branch ref(kr360_branches) "Branch" required
+  sales_order ref(kr360_sales_orders) "Sales order" required
+  return_number auto(SR-) "Return number"
+  reason long "Reason"
+  status status(Requested|Active|Inactive) "Status"
+  entry_date date "Date" default=today
+
+entity kr360_sales_return_lines "Sales return line" "Sales return lines" title=product parent=kr360_sales_returns
+  product ref(kr360_products) "Product" required
+  quantity decimal "Quantity"
+  refund_amount money "Refund amount"
+  restock bool "Restock" default=1
+
+entity kr360_refunds "Refund" "Refunds" title=refund_number date=processed_at group="Sales"
+  sales_return ref(kr360_sales_returns) "Sales return" required
+  refund_number auto(REF-) "Refund number"
+  method text "Method"
+  amount money "Amount"
+  provider_reference text "Provider reference"
+  status status(Pending|Active|Inactive) "Status"
+  processed_at datetime "Processed at"
+
+entity kr360_pos_registers "POS register" "POS registers" title=name group="Point of sale"
+  branch ref(kr360_branches) "Branch" required
+  counter ref(kr360_counters) "Counter"
+  register_code auto(PR-) "Register code"
+  name text "Name"
+  is_active bool "Active" default=1
+
+entity kr360_pos_sessions "POS session" "POS sessions" title=register+opened_at date=opened_at group="Point of sale"
+  register ref(kr360_pos_registers) "Register" required
+  opened_at datetime "Opened at"
+  closed_at datetime "Closed at"
+  opening_cash decimal "Opening cash"
+  closing_cash decimal "Closing cash"
+  status status(Open|Pending|Confirmed|Completed|Cancelled) "Status"
+
+entity kr360_cashier_shifts "Cashier shift" "Cashier shifts" title=shift_code date=starts_at group="Point of sale"
+  branch ref(kr360_branches) "Branch" required
+  shift_code auto(CS-) "Shift code"
+  starts_at datetime "Starts at"
+  ends_at datetime "Ends at"
+  status status(Scheduled|Active|Inactive) "Status"
+
+entity kr360_chart_of_accounts "Chart of account" "Chart of accounts" title=account_name group="Money"
+  account_code text "Account code"
+  account_name text "Account name"
+  account_type text "Account type"
+  parent_account ref(kr360_chart_of_accounts) "Parent account"
+  is_control_account bool "Control account"
+  is_active bool "Active" default=1
+
+entity kr360_financial_periods "Financial period" "Financial periods" title=fiscal_year date=starts_on
+  fiscal_year text "Fiscal year"
+  period_number int "Period number"
+  starts_on date "Starts on"
+  ends_on date "Ends on"
+  status status(Open|Active|Inactive) "Status"
+
+entity kr360_journal_entries "Journal entry" "Journal entries" title=description date=posted_at group="Money"
+  branch ref(kr360_branches) "Branch"
+  financial_period ref(kr360_financial_periods) "Financial period" required
+  journal_number text "Journal number"
+  source_type text "Source type"
+  source_id text "Source"
+  description long "Description"
+  status status(Draft|Active|Inactive) "Status"
+  posted_at datetime "Posted at"
+
+entity kr360_journal_lines "Journal line" "Journal lines" title=description group="Money"
+  journal_entry ref(kr360_journal_entries) "Journal entry" required
+  account_id text "Account"
+  line_number int "Line number"
+  debit money "Debit"
+  credit money "Credit"
+  description long "Description"
+
+entity kr360_accounts_receivables "Accounts receivable" "Accounts receivables" title=sales_invoice+due_date date=due_date group="Money"
+  sales_invoice ref(kr360_sales_invoices) "Sales invoice" required
+  customer ref(kr360_customers) "Customer"
+  amount_due decimal "Amount due"
+  amount_received decimal "Amount received"
+  due_date date "Due date"
+  status status(Open|Active|Inactive) "Status"
+
+entity kr360_bank_accounts "Bank account" "Bank accounts" title=bank_name group="Money"
+  account_code text "Account code"
+  bank_name text "Bank name"
+  account_name text "Account name"
+  account_number_encrypted text "Account number encrypted"
+  currency_code text "Currency code"
+  is_active bool "Active" default=1
+
+entity kr360_bank_transactions "Bank transaction" "Bank transactions" title=description date=transaction_date group="Money"
+  bank_account ref(kr360_bank_accounts) "Bank account" required
+  transaction_date date "Transaction date"
+  reference_number text "Reference number"
+  description long "Description"
+  amount money "Amount"
+  reconciled bool "Reconciled"
+
+entity kr360_expenses "Expense" "Expenses" title=expense_number date=expense_date group="Money"
+  branch ref(kr360_branches) "Branch"
+  expense_number auto(EXP-) "Expense number"
+  account_id text "Account"
+  amount money "Amount"
+  tax_amount money "Tax amount"
+  expense_date date "Expense date"
+  description long "Description"
+  status status(Pending|Approved|Rejected|Cancelled) "Status"
+
+entity kr360_receipts "Receipt" "Receipts" title=receipt_number date=received_at group="Money"
+  receipt_number auto(REC-) "Receipt number"
+  customer ref(kr360_customers) "Customer"
+  amount money "Amount"
+  method text "Method"
+  reference_number text "Reference number"
+  received_at datetime "Received at"
+
+entity kr360_designations "Designation" "Designations" title=name group="Setup"
+  code text "Code"
+  name text "Name"
+
+entity kr360_employees "Employee" "Employees" title=first_name date=hire_date group="People and pay"
+  branch ref(kr360_branches) "Branch"
+  department ref(kr360_departments) "Department"
+  designation ref(kr360_designations) "Designation"
+  employee_number auto(EMP-) "Employee number"
+  first_name text "First name"
+  last_name text "Last name"
+  email email "Email"
+  phone phone "Phone"
+  hire_date date "Hire date"
+  employment_status status(Active|Inactive) "Employment status"
+
+entity kr360_employee_documents "Employee document" "Employee documents" title=document_type parent=kr360_employees
+  document_type text "Document type"
+  storage_key text "Storage key"
+  uploaded_at datetime "Uploaded at"
+  expires_on date "Expires on"
+
+entity kr360_shifts "Shift" "Shifts" title=name group="People and pay"
+  shift_code auto(SHI-) "Shift code"
+  name text "Name"
+  starts_at_local time "Starts at local"
+  ends_at_local time "Ends at local"
+
+entity kr360_attendance "Attendance" "Attendance" title=employee+work_date date=work_date group="People and pay"
+  employee ref(kr360_employees) "Employee" required
+  shift ref(kr360_shifts) "Shift"
+  work_date date "Work date"
+  clock_in date "Clock in"
+  clock_out date "Clock out"
+  status status(Present|Absent|Late|Half day|On leave) "Status"
+  source text "Source"
+
+entity kr360_leave_requests "Leave request" "Leave requests" title=employee+starts_on date=starts_on group="People and pay"
+  employee ref(kr360_employees) "Employee" required
+  leave_type text "Leave type"
+  starts_on date "Starts on"
+  ends_on date "Ends on"
+  reason long "Reason"
+  status status(Pending|Open|In progress|On hold|Completed|Closed) "Status"
+  approved_by text "Approved by"
+
+entity kr360_payroll_runs "Payroll run" "Payroll runs" title=period_start date=period_start group="People and pay"
+  period_start date "Period start"
+  period_end date "Period end"
+  status status(Draft|Approved|Paid) "Status"
+  posted_at datetime "Posted at"
+
+entity kr360_payroll_details "Payroll detail" "Payroll details" title=payroll_run+employee group="People and pay"
+  payroll_run ref(kr360_payroll_runs) "Payroll run" required
+  employee ref(kr360_employees) "Employee" required
+  gross_pay money "Gross pay"
+  deductions money "Deductions"
+  net_pay money "Net pay"
+  calculation_json long "Calculation json"
+
+entity kr360_employee_payments "Employee payment" "Employee payments" title=payroll_detail+paid_at date=paid_at group="People and pay"
+  payroll_detail ref(kr360_payroll_details) "Payroll detail" required
+  amount money "Amount"
+  method text "Method"
+  reference_number text "Reference number"
+  paid_at datetime "Paid at"
+
+entity kr360_asset_categories "Asset category" "Asset categories" title=name group="Assets"
+  code text "Code"
+  name text "Name"
+  useful_life_months int "Useful life months"
+  depreciation_method text "Depreciation method"
+
+entity kr360_assets "Asset" "Assets" title=name date=purchase_date group="Assets"
+  asset_category ref(kr360_asset_categories) "Asset category" required
+  branch ref(kr360_branches) "Branch"
+  asset_number auto(ASS-) "Asset number"
+  name text "Name"
+  purchase_date date "Purchase date"
+  purchase_cost money "Purchase cost"
+  current_value money "Current value"
+  status status(In service|Active|Inactive) "Status"
+
+entity kr360_asset_allocations "Asset allocation" "Asset allocations" title=employee+allocated_at parent=kr360_assets
+  employee ref(kr360_employees) "Employee"
+  branch ref(kr360_branches) "Branch"
+  allocated_at datetime "Allocated at"
+  returned_at datetime "Returned at"
+  notes long "Notes"
+
+entity kr360_asset_transfers "Asset transfer" "Asset transfers" title=asset+transferred_at date=transferred_at group="Assets"
+  asset ref(kr360_assets) "Asset" required
+  from_branch ref(kr360_branches) "From branch"
+  to_branch ref(kr360_branches) "To branch" required
+  transferred_at datetime "Transferred at"
+  approved_by text "Approved by"
+  notes long "Notes"
+
+entity kr360_asset_maintenance "Asset maintenance" "Asset maintenance" title=description date=scheduled_at group="Assets"
+  asset ref(kr360_assets) "Asset" required
+  maintenance_type text "Maintenance type"
+  description long "Description"
+  cost money "Cost"
+  scheduled_at datetime "Scheduled at"
+  completed_at datetime "Completed at"
+  status status(Scheduled|Open|In progress|On hold|Completed|Closed) "Status"
+
+entity kr360_asset_warranties "Asset warranty" "Asset warranties" title=asset+starts_on date=starts_on group="Assets"
+  asset ref(kr360_assets) "Asset" required
+  provider text "Provider"
+  policy_number text "Policy number"
+  starts_on date "Starts on"
+  ends_on date "Ends on"
+
+entity kr360_asset_insurances "Asset insurance" "Asset insurances" title=asset+starts_on date=starts_on group="Assets"
+  asset ref(kr360_assets) "Asset" required
+  insurer text "Insurer"
+  policy_number text "Policy number"
+  coverage_amount money "Coverage amount"
+  starts_on date "Starts on"
+  ends_on date "Ends on"
+
+entity kr360_asset_depreciations "Asset depreciation" "Asset depreciations" title=asset+period_start date=period_start group="Assets"
+  asset ref(kr360_assets) "Asset" required
+  period_start date "Period start"
+  period_end date "Period end"
+  amount money "Amount"
+  book_value_after decimal "Book value after"
+  journal_entry ref(kr360_journal_entries) "Journal entry"
+
+entity kr360_asset_disposals "Asset disposal" "Asset disposals" title=asset+disposal_date date=disposal_date group="Assets"
+  asset ref(kr360_assets) "Asset" required
+  disposal_date date "Disposal date"
+  disposal_method text "Disposal method"
+  proceeds decimal "Proceeds"
+  gain_loss decimal "Gain loss"
+  approved_by text "Approved by"
+  journal_entry ref(kr360_journal_entries) "Journal entry"
+
+entity kr360_documents "Document" "Documents" title=file_name
+  document_type text "Document type"
+  document_number auto(DOC-) "Document number"
+  file_name text "File name"
+  storage_key text "Storage key"
+  size_bytes int "Size bytes"
+  checksum_sha256 text "Checksum sha256"
+  uploaded_by text "Uploaded by"
+
+entity kr360_approval_workflows "Approval workflow" "Approval workflows" title=name
+  code text "Code"
+  name text "Name"
+  entity_type text "Entity type"
+  is_active bool "Active" default=1
+  configuration_json long "Configuration json"
+
+entity kr360_approval_requests "Approval request" "Approval requests" title=workflow+requested_at date=requested_at
+  workflow ref(kr360_approval_workflows) "Workflow" required
+  entity_type text "Entity type"
+  entity_id text "Entity"
+  requested_by text "Requested by"
+  status status(Pending|Open|In progress|On hold|Completed|Closed) "Status"
+  requested_at datetime "Requested at"
+  resolved_at datetime "Resolved at"
+  resolved_by text "Resolved by"
+  comment long "Comment"
+
+# ---- rules
+rule "Post to accounts: Sales invoice" on kr360_sales_invoices when becomes('status','Paid') do post "Receipt" dr "Cash" grand_total cr "Sales" grand_total
+rule "Post to accounts: Sales payment" on kr360_sales_payments when becomes('status','Paid') do post "Receipt" dr "Cash" amount cr "Sales" amount
+
+# ---- figures and reports
+kpi "POS sales this month" sum kr360_pos_sales.total where entry_date >= monthstart
+chart "Total by date: POS sales" kr360_pos_sales by entry_date sum total
+kpi "Online orders this month" sum kr360_online_orders.grand_total where placed_at >= monthstart
+chart "Online orders by status" kr360_online_orders by status
+chart "Grand total by date: Online orders" kr360_online_orders by placed_at sum grand_total
+kpi "Purchase orders this month" sum kr360_purchase_orders.grand_total where order_date >= monthstart
+chart "Purchase orders by status" kr360_purchase_orders by status
+chart "Grand total by date: Purchase orders" kr360_purchase_orders by order_date sum grand_total
+kpi "Sales invoices this month" sum kr360_sales_invoices.grand_total where invoice_date >= monthstart
+chart "Sales invoices by status" kr360_sales_invoices by status
+kpi "Production orders: planned" count kr360_production_orders where status = 'Planned'
+kpi "Stock transfers: requested" count kr360_stock_transfers where status = 'Requested'
+kpi "Customers" count kr360_customers
+kpi "Sales returns: requested" count kr360_sales_returns where status = 'Requested'
+report "Stores" kr360_stores columns store_code,store_name,branch
+report "Products" kr360_products columns name,sku,category,category_record,barcode,tax_category,price
+report "Product categories" kr360_product_categories columns name,parent_category,slug,display_order
+report "Product attributes" kr360_product_attributes columns name,code,value_type
+report "Product variant attribute values" kr360_product_variant_attribute_values columns product,variant,attribute,value
+report "Product variants" kr360_product_variants columns product,sku,size,price
+report "Stock balances" kr360_stock_balances columns branch,product,variant,quantity,version
+report "Inventory movements" kr360_inventory_movements columns branch,entry_date,product,variant,movement_type,quantity_delta,quantity_before
+report "Stock transfers" kr360_stock_transfers columns transfer_number,from_branch,to_branch,status,approved_by,approved_at
+report "Stock transfers by status" kr360_stock_transfers by status
+report "Stock transfers by from branch" kr360_stock_transfers by from_branch
+report "Suppliers" kr360_suppliers columns supplier_code,name,phone,tax_registration_number,payment_terms_days
+report "GST registrations" kr360_gst_registrations columns company,effective_from,gstin,state_code,registration_type,effective_to
+report "Purchase orders" kr360_purchase_orders columns order_number,branch,supplier,status,version,order_date,subtotal,tax_total,grand_total sum subtotal,tax_total,grand_total
+report "Purchase orders by status" kr360_purchase_orders by status sum grand_total
+report "Purchase orders by branch" kr360_purchase_orders by branch sum grand_total
+report "Goods receipts" kr360_goods_receipts columns receipt_number,purchase_order,received_at,received_by,status
+report "Supplier invoices" kr360_supplier_invoices columns invoice_number,supplier,purchase_order,invoice_date,due_date,status,subtotal,tax_amount,total_amount sum subtotal,tax_amount,total_amount
+report "Accounts payables" kr360_accounts_payables columns supplier_invoice,due_date,amount_due,status,version,amount_paid sum amount_paid
+report "Supplier payments" kr360_supplier_payments columns payment_number,supplier,method,payment_reference,payment_date,status,amount sum amount
+report "Product bill of materials" kr360_product_bill_of_materials columns name,finished_product,finished_variant,revision,status,labor_cost_per_unit
+report "Production orders" kr360_production_orders columns manufacturer_name,branch_code,bill_of_materials_id,finished_product,finished_variant,production_number,estimated_material_cost,estimated_labor_cost,estimated_overhead_cost sum estimated_material_cost,estimated_labor_cost,estimated_overhead_cost
+report "Production orders by status" kr360_production_orders by status
+report "Production orders by finished product" kr360_production_orders by finished_product
+report "Production material issues" kr360_production_material_issues columns production_order,entry_date,bill_of_material_line,product,variant,quantity_issued,unit_cost
+report "Production receipts" kr360_production_receipts columns receipt_number,production_order,quantity_accepted,quantity_rejected,received_by,received_at
+report "POS sales" kr360_pos_sales columns branch,entry_date,receipt_number,cash_received,change_due,actor_id,selling_employee,subtotal,total sum subtotal,total
+report "POS sales by branch" kr360_pos_sales by branch sum total
+
+# ---- working screens
+screen "Today" todo items="Online orders: kr360_online_orders where status = 'Pending'; Purchase orders: kr360_purchase_orders where status = 'Draft'; Sales invoices: kr360_sales_invoices where status = 'Draft'; Production orders: kr360_production_orders where status = 'Planned'; Stock transfers: kr360_stock_transfers where status = 'Requested'; Sales returns: kr360_sales_returns where status = 'Requested'; Goods receipts: kr360_goods_receipts where status = 'Pending'; Supplier invoices: kr360_supplier_invoices where status = 'Draft'; Accounts payables: kr360_accounts_payables where status = 'Open'" about="Everything waiting for you"
+screen "Online order board" flow of=kr360_online_orders states="Pending payment>Pending>Confirmed>Processing>Completed" skip="Cancelled" show=customer,branch,subtotal,discount_total lines=kr360_online_order_lines about="Move each online order to its next step"
+screen "Purchase order board" flow of=kr360_purchase_orders states="Draft>Approved>Ordered>Received" skip="Cancelled" show=branch,supplier,order_date,expected_date lines=kr360_purchase_order_lines about="Move each purchase order to its next step"
+screen "Sales invoice board" flow of=kr360_sales_invoices states="Posted>Draft>Sent>Part paid>Paid>Overdue" skip="Cancelled" show=branch,sales_order,invoice_date,taxable_amount lines=kr360_sales_invoice_lines about="Move each sales invoice to its next step"
+screen "Customer file" profile of=kr360_customers show=first_name,last_name,email,phone,date_of_birth about="Everything about one customer, in order of time"
+screen "Supplier file" profile of=kr360_suppliers show=name,email,phone,tax_registration_number,payment_terms_days about="Everything about one supplier, in order of time"
+screen "Employee file" profile of=kr360_employees show=branch,department,designation,first_name,last_name,email about="Everything about one employee, in order of time"
+screen "POS sales month by month" pivot of=kr360_pos_sales rows=branch cols=entry_date sum=total about="Totals for each month"
+screen "Online orders month by month" pivot of=kr360_online_orders rows=customer cols=placed_at sum=grand_total about="Totals for each month"
+screen "Purchase orders month by month" pivot of=kr360_purchase_orders rows=branch cols=order_date sum=grand_total about="Totals for each month"
+
+# ---- people
+role "Karsh Retail 360 manager" view,create,edit,delete: kr360_companies, kr360_branches, kr360_stores, kr360_products, kr360_product_categories, kr360_product_attributes, kr360_product_variant_attribute_values, kr360_product_images, kr360_product_variants, kr360_stock_balances, kr360_inventory_movements, kr360_stock_transfers, kr360_stock_transfer_lines, kr360_suppliers, kr360_tax_categories, kr360_gst_registrations, kr360_purchase_orders, kr360_purchase_order_lines, kr360_goods_receipts, kr360_goods_receipt_lines, kr360_supplier_invoices, kr360_supplier_invoice_lines, kr360_accounts_payables, kr360_supplier_payments, kr360_supplier_payment_allocations, kr360_product_bill_of_materials, kr360_product_bill_of_material_lines, kr360_production_orders, kr360_production_material_issues, kr360_production_receipts, kr360_pos_sales, kr360_pos_sale_lines, kr360_pos_payments, kr360_online_orders, kr360_online_order_lines, kr360_payment_transactions, kr360_shipments, kr360_shipment_lines, kr360_delivery_trackings, kr360_departments, kr360_counters, kr360_warehouses, kr360_warehouse_zones, kr360_warehouse_bins, kr360_cost_centers, kr360_brands, kr360_hsn_codes, kr360_product_attribute_values, kr360_barcodes, kr360_price_lists, kr360_product_prices, kr360_inventory_reservations, kr360_stock_adjustments, kr360_stock_adjustment_lines, kr360_stock_counts, kr360_stock_count_lines, kr360_stock_valuations, kr360_purchase_requisitions, kr360_supplier_returns, kr360_supplier_return_lines, kr360_customers, kr360_customer_addresses, kr360_customer_groups, kr360_customer_preferences, kr360_loyalty_accounts, kr360_loyalty_transactions, kr360_gift_cards, kr360_customer_complaints, kr360_marketing_campaigns, kr360_wishlists, kr360_wishlist_items, kr360_coupons, kr360_coupon_redemptions, kr360_customer_reviews, kr360_sales_orders, kr360_sales_order_lines, kr360_sales_invoices, kr360_sales_invoice_lines, kr360_gst_returns, kr360_gst_return_lines, kr360_e_invoice_records, kr360_e_way_bills, kr360_gst_payments, kr360_sales_payments, kr360_sales_returns, kr360_sales_return_lines, kr360_refunds, kr360_pos_registers, kr360_pos_sessions, kr360_cashier_shifts, kr360_chart_of_accounts, kr360_financial_periods, kr360_journal_entries, kr360_journal_lines, kr360_accounts_receivables, kr360_bank_accounts, kr360_bank_transactions, kr360_expenses, kr360_receipts, kr360_designations, kr360_employees, kr360_employee_documents, kr360_shifts, kr360_attendance, kr360_leave_requests, kr360_payroll_runs, kr360_payroll_details, kr360_employee_payments, kr360_asset_categories, kr360_assets, kr360_asset_allocations, kr360_asset_transfers, kr360_asset_maintenance, kr360_asset_warranties, kr360_asset_insurances, kr360_asset_depreciations, kr360_asset_disposals, kr360_documents, kr360_approval_workflows, kr360_approval_requests
+role "Karsh Retail 360 staff" view,create,edit: kr360_stores, kr360_products, kr360_product_categories, kr360_product_attributes, kr360_product_variant_attribute_values, kr360_product_images, kr360_product_variants, kr360_stock_balances, kr360_inventory_movements, kr360_stock_transfers, kr360_stock_transfer_lines, kr360_suppliers, kr360_gst_registrations, kr360_purchase_orders, kr360_purchase_order_lines, kr360_goods_receipts, kr360_goods_receipt_lines, kr360_supplier_invoices, kr360_supplier_invoice_lines, kr360_accounts_payables, kr360_supplier_payments, kr360_supplier_payment_allocations, kr360_product_bill_of_materials, kr360_product_bill_of_material_lines, kr360_production_orders, kr360_production_material_issues, kr360_production_receipts, kr360_pos_sales, kr360_pos_sale_lines, kr360_pos_payments, kr360_online_orders, kr360_online_order_lines, kr360_payment_transactions, kr360_shipments, kr360_shipment_lines, kr360_delivery_trackings, kr360_counters, kr360_warehouses, kr360_warehouse_zones, kr360_warehouse_bins, kr360_cost_centers, kr360_hsn_codes, kr360_product_attribute_values, kr360_barcodes, kr360_price_lists, kr360_product_prices, kr360_inventory_reservations, kr360_stock_adjustments, kr360_stock_adjustment_lines, kr360_stock_counts, kr360_stock_count_lines, kr360_stock_valuations, kr360_purchase_requisitions, kr360_supplier_returns, kr360_supplier_return_lines, kr360_customers, kr360_customer_addresses, kr360_customer_groups, kr360_customer_preferences, kr360_loyalty_accounts, kr360_loyalty_transactions, kr360_gift_cards, kr360_customer_complaints, kr360_marketing_campaigns, kr360_wishlists, kr360_wishlist_items, kr360_coupons, kr360_coupon_redemptions, kr360_customer_reviews, kr360_sales_orders, kr360_sales_order_lines, kr360_sales_invoices, kr360_sales_invoice_lines, kr360_gst_returns, kr360_gst_return_lines, kr360_e_invoice_records, kr360_e_way_bills, kr360_gst_payments, kr360_sales_payments, kr360_sales_returns, kr360_sales_return_lines, kr360_refunds, kr360_pos_registers, kr360_pos_sessions, kr360_cashier_shifts, kr360_chart_of_accounts, kr360_financial_periods, kr360_journal_entries, kr360_journal_lines, kr360_accounts_receivables, kr360_bank_accounts, kr360_bank_transactions, kr360_expenses, kr360_receipts, kr360_employees, kr360_employee_documents, kr360_shifts, kr360_attendance, kr360_leave_requests, kr360_payroll_runs, kr360_payroll_details, kr360_employee_payments, kr360_asset_categories, kr360_assets, kr360_asset_allocations, kr360_asset_transfers, kr360_asset_maintenance, kr360_asset_warranties, kr360_asset_insurances, kr360_asset_depreciations, kr360_asset_disposals, kr360_documents, kr360_approval_workflows, kr360_approval_requests; view: kr360_companies, kr360_branches, kr360_tax_categories, kr360_departments, kr360_brands, kr360_designations
+ai "Summarise this pos sale" on kr360_pos_sales "Summarise this record in five short points for the person handling it, then suggest the next step. Use only what the record says."

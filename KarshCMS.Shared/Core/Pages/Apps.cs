@@ -62,6 +62,8 @@ public static partial class Apps
     private static async Task<Page?> Dashboard(Ctx c)
     {
         var m = await Mod(c); if (m.Core) return c.Redirect("admin/content");
+        // A product with its own application opens it. The CMS's lists and reports of the same records stay at ?view=records.
+        if (m.Home.StartsWith("/apps/") && c.Query("view") != "records") { c.Http.Response.Redirect(m.Home); return null; }
         var sb = new StringBuilder(); var cards = ""; var charts = ""; var recent = "";
         var kpis = m.Kpis.Concat(ModuleLibrary.WithDependencies(c.Site.Library, [m.Name]).Where(x => x.Name != m.Name).Reverse().SelectMany(x => x.Kpis)).Take(8);
         foreach (var k in kpis)
@@ -72,7 +74,7 @@ public static partial class Apps
         }
         sb.Append(await SetupBanner(c, m)); if (cards != "") sb.Append($"<div class=\"kpis\">{cards}</div>");
         var work = await ScreensFor(c, m); if (m.Home != "" && m.Home != "app/" + m.Name) work = [new ScreenDef("Open " + m.Title, "home", new() { ["url"] = m.Home, ["about"] = m.Tagline }), .. work];
-        if (work.Count > 0) sb.Append($"<nav class=\"launch\" aria-label=\"{H(c.T("Work"))}\">{Join(work, w => $"<a href=\"{c.U(w["url"] != "" ? w["url"] : $"app/{m.Name}/do/{w.Slug}")}\">{Icon(KindIcon(w.Kind))}<span><b>{H(c.T(w.Title))}</b><small>{H(c.T(w["about"]))}</small></span></a>")}</nav>");
+        if (work.Count > 0) sb.Append($"<nav class=\"launch\" aria-label=\"{H(c.T("Work"))}\">{Join(work, w => $"<a href=\"{(w["url"].StartsWith("/apps/") ? w["url"] : c.U(w["url"] != "" ? w["url"] : $"app/{m.Name}/do/{w.Slug}"))}\">{Icon(KindIcon(w.Kind))}<span><b>{H(c.T(w.Title))}</b><small>{H(c.T(w["about"]))}</small></span></a>")}</nav>");
         foreach (var td in m.Screens.Where(x => x.Kind == "todo").Take(1)) if (await TodoHtml(c, td, m, 6) is { Length: > 0 } todo) sb.Append($"<h2 class=\"section\">{H(c.T("Needs you now"))}</h2>" + todo);
         foreach (var ch in m.Charts)
         {

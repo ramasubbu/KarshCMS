@@ -1,0 +1,68 @@
+# Made from the project Portfolio. Its own sign-in tables are not here: every person is a KarshCMS user.
+name: Portfolio
+package: Karsh projects
+description: Your work, experience, skills, education and awards as a personal website, from the Portfolio project.
+home: /apps/portfolio
+tagline: Show what you have built.
+
+entity rport_expertises "Expertise" "Expertises" title=name public path=expertise
+  name text "Area" required
+  about long "About"
+  tags tags "Topics"
+  position int "Order"
+
+entity rport_experiences "Experience" "Experiences" title=role+organisation public path=experience
+  role text "Role" required
+  organisation text "Organisation" required
+  starts text "From"
+  ends text "To"
+  about long "What you did"
+  tags tags "Topics"
+
+entity rport_educations "Education" "Educations" title=name public path=education
+  name text "Qualification" required
+  institute text "Institute"
+  year int "Year"
+  score text "Score"
+
+entity rport_awards "Award" "Awards" title=name public path=awards
+  name text "Award" required
+  given_by text "Given by"
+  year text "Year"
+
+entity rport_projects "Project" "Projects" title=name public path=work
+  name text "Project" required
+  photo image "Picture"
+  about html "About"
+  link url "Address"
+  tags tags "Topics"
+
+entity rport_enquiries "Enquiry" "Enquiries" title=name submit=anonymous cta="Start a conversation" thanks="Thank you. We have received it." owner
+  name text "Your name" required
+  email email "Email" required
+  message long "Message" required
+  status status(New|Answered|Closed) "Status" private
+
+# ---- rules
+
+# ---- figures and reports
+kpi "Experiences" count rport_experiences
+kpi "Enquiries: new" count rport_enquiries where status = 'New'
+chart "Enquiries by status" rport_enquiries by status
+report "Expertises" rport_expertises columns name,position
+report "Experiences" rport_experiences columns role,organisation,starts,ends
+report "Educations" rport_educations columns name,institute,year,score
+report "Awards" rport_awards columns name,given_by,year
+report "Projects" rport_projects columns name
+report "Enquiries" rport_enquiries columns name,status
+report "Enquiries by status" rport_enquiries by status
+
+# ---- working screens
+screen "Today" todo items="Enquiries: rport_enquiries where status = 'New'" about="Everything waiting for you"
+screen "Enquiry board" flow of=rport_enquiries states="New>Answered>Closed" about="Move each enquiry to its next step"
+
+# ---- people
+role "Portfolio manager" view,create,edit,delete: rport_expertises, rport_experiences, rport_educations, rport_awards, rport_projects, rport_enquiries
+role "Portfolio staff" view,create,edit: rport_expertises, rport_experiences, rport_educations, rport_awards, rport_projects, rport_enquiries
+ai "Summarise this experience" on rport_experiences "Summarise this record in five short points for the person handling it, then suggest the next step. Use only what the record says."
+seed rport_expertises name=AI engineering and automation|about="AI solutions for automation, with RAG, LLM and agentic AI."|tags="Agentic AI, RAG, LLMs"|position=1 ; name=Forward deployed engineering|about="Customer-facing engineering: understand the context, adapt the design and stay accountable for delivery."|tags="Solution design, Integration"|position=2 ; name=Architecture and cloud|about="Secure, scalable platforms on Azure and AWS, with APIs and microservices."|tags="Azure, AWS, .NET"|position=3 ; name=Governance and engineering leadership|about="Architecture reviews, governance and leading global teams."|tags="ARB, Security"|position=4

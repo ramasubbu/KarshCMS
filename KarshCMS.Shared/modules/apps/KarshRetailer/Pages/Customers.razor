@@ -1,0 +1,360 @@
+@page "/customers"
+@using KarshRetailer.Shared.Models
+@using KarshRetailer.Shared.Services
+@inject ICustomerService CustomerService
+@inject IPaymentService PaymentService
+@inject IBillingService BillingService
+@inject JsInteropService JsInterop
+
+<PageTitle>Customers - Karsh Retailer</PageTitle>
+
+<div class="page-header">
+    <h1><span class="header-icon mdi mdi-account-group"></span> Customers</h1>
+    <button class="btn btn-primary" @onclick="ShowAdd"><span class="mdi mdi-plus"></span> Add Customer</button>
+</div>
+
+<div class="page-content animate-fade-in">
+    <div class="filters-bar">
+        <div class="search-wrapper">
+            <span class="search-icon mdi mdi-magnify"></span>
+            <input type="text" class="form-control" placeholder="Search customers..." @bind="searchTerm" @bind:after="Load" />
+        </div>
+        <button class="btn btn-secondary btn-sm" @onclick="ExportPdf"><span class="mdi mdi-file-pdf-box"></span> Export PDF</button>
+    </div>
+
+    <div class="card">
+        <div class="card-body" style="padding:0;">
+            <div class="data-table-wrapper">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Phone</th>
+                            <th>Reference</th>
+                            <th>Borrowed (Current)</th>
+                            <th>Paid</th>
+                            <th style="color:var(--accent-danger);">Customer Owes (Debt)</th>
+                            <th style="color:var(--accent-warning);">Shop Owes Customer (Change Due)</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (!customers.Any())
+                        {
+                            <tr><td colspan="8"><div class="empty-state"><div class="empty-state-icon mdi mdi-account-off"></div><div class="empty-state-text">No customers found.</div></div></td></tr>
+                        }
+                        @foreach (var c in customers)
+                        {
+                            <tr>
+                                <td style="color:var(--text-primary);font-weight:500;">@c.Name</td>
+                                <td><span class="font-mono">@c.Phone</span></td>
+                                <td>@(c.ReferenceName ?? "—")</td>
+                                <td>₹@c.CustomerOwesAmount.ToString("N2")</td>
+                                <td class="text-success">₹@c.TotalPaid.ToString("N2")</td>
+                                <td>
+                                    @if (c.CustomerOwesAmount > 0)
+                                    {
+                                        <span class="badge badge-danger font-mono" style="font-size:12px;" title="Customer owes shop owner">
+                                            ₹@c.CustomerOwesAmount.ToString("N2")
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted font-mono" style="font-size:11px;">₹0.00</span>
+                                    }
+                                </td>
+                                <td>
+                                    @if (c.ShopOwesAmount > 0)
+                                    {
+                                        <span class="badge badge-warning font-mono" style="font-size:12px;background:rgba(245,158,11,0.18);color:var(--accent-warning);border:1px solid rgba(245,158,11,0.35);" title="Shop owner needs to pay/return remaining change amount to customer">
+                                            <span class="mdi mdi-cash-refund"></span> ₹@c.ShopOwesAmount.ToString("N2")
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted font-mono" style="font-size:11px;">₹0.00</span>
+                                    }
+                                </td>
+                                <td>
+                                    <div class="flex gap-2">
+                                        <button class="btn btn-ghost btn-sm" title="View Details" @onclick="() => ShowDetail(c)"><span class="mdi mdi-eye"></span></button>
+                                        <button class="btn btn-ghost btn-sm" title="Edit" @onclick="() => ShowEdit(c)"><span class="mdi mdi-pencil"></span></button>
+                                        @if (c.CustomerOwesAmount > 0)
+                                        {
+                                            <button class="btn btn-ghost btn-sm" title="Collect Customer Debt" @onclick="() => ShowPayment(c)"><span class="mdi mdi-cash-plus text-success"></span></button>
+                                        }
+                                        @if (c.ShopOwesAmount > 0)
+                                        {
+                                            <button class="btn btn-ghost btn-sm" title="Pay Pending Change to Customer" @onclick="() => ShowRefundChange(c)"><span class="mdi mdi-cash-refund text-warning"></span></button>
+                                        }
+                                        <button class="btn btn-ghost btn-sm" title="Delete" @onclick="() => Delete(c.Id)"><span class="mdi mdi-delete text-danger"></span></button>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add/Edit Customer Modal -->
+@if (showModal)
+{
+    <div class="modal-overlay" @onclick="() => showModal = false">
+        <div class="modal-container" @onclick:stopPropagation>
+            <div class="modal-header">
+                <h3>@(editCustomer.Id == 0 ? "Add Customer" : "Edit Customer")</h3>
+                <button class="modal-close" @onclick="() => showModal = false"><span class="mdi mdi-close"></span></button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label">Customer Name *</label>
+                    <input type="text" class="form-control" @bind="editCustomer.Name" placeholder="Enter customer name" />
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Phone Number *</label>
+                    <input type="tel" class="form-control" @bind="editCustomer.Phone" placeholder="Enter phone number" />
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Reference Name (Optional)</label>
+                    <input type="text" class="form-control" @bind="editCustomer.ReferenceName" placeholder="Who referred this customer?" />
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Address (Optional)</label>
+                    <textarea class="form-control" @bind="editCustomer.Address" placeholder="Customer address..."></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" @onclick="() => showModal = false">Cancel</button>
+                <button class="btn btn-primary" @onclick="Save"><span class="mdi mdi-check"></span> Save</button>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- Record Payment Modal -->
+@if (showPaymentModal)
+{
+    <div class="modal-overlay" @onclick="() => showPaymentModal = false">
+        <div class="modal-container" @onclick:stopPropagation>
+            <div class="modal-header">
+                <h3>Record Payment - @paymentCustomer?.Name</h3>
+                <button class="modal-close" @onclick="() => showPaymentModal = false"><span class="mdi mdi-close"></span></button>
+            </div>
+            <div class="modal-body">
+                <div class="stat-card mb-4" style="border-left:3px solid var(--accent-danger);">
+                    <div class="stat-card-label">Outstanding Amount</div>
+                    <div class="stat-card-value text-danger">₹@paymentCustomer?.OutstandingAmount.ToString("N2")</div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Payment Amount (₹) *</label>
+                    <input type="number" step="0.01" class="form-control" @bind="paymentAmount" />
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Payment Method</label>
+                    <select class="form-control" @bind="paymentMethod">
+                        <option value="Cash">Cash</option>
+                        <option value="UPI">UPI</option>
+                        <option value="Card">Card</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Notes</label>
+                    <input type="text" class="form-control" @bind="paymentNotes" placeholder="Payment notes..." />
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" @onclick="() => showPaymentModal = false">Cancel</button>
+                <button class="btn btn-success" @onclick="RecordPayment"><span class="mdi mdi-cash-check"></span> Record Payment</button>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- Customer Detail Modal -->
+@if (showDetailModal && detailCustomer != null)
+{
+    <div class="modal-overlay" @onclick="() => showDetailModal = false">
+        <div class="modal-container modal-xl" @onclick:stopPropagation>
+            <div class="modal-header">
+                <h3><span class="mdi mdi-account-circle"></span> @detailCustomer.Name</h3>
+                <button class="modal-close" @onclick="() => showDetailModal = false"><span class="mdi mdi-close"></span></button>
+            </div>
+            <div class="modal-body">
+                <div class="grid-3 mb-4">
+                    <div class="stat-card">
+                        <div class="stat-card-label">Total Borrowed</div>
+                        <div class="stat-card-value">₹@detailCustomer.TotalBorrowed.ToString("N2")</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-card-label">Total Paid</div>
+                        <div class="stat-card-value text-success">₹@detailCustomer.TotalPaid.ToString("N2")</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-card-label">Outstanding</div>
+                        <div class="stat-card-value text-danger">₹@detailCustomer.OutstandingAmount.ToString("N2")</div>
+                    </div>
+                </div>
+
+                <h4 class="mb-2" style="color:var(--text-primary);">Bill History</h4>
+                <div class="data-table-wrapper mb-4">
+                    <table class="data-table">
+                        <thead><tr><th>Bill #</th><th>Date</th><th>Total</th><th>Paid</th><th>Status</th></tr></thead>
+                        <tbody>
+                            @foreach (var bill in customerBills)
+                            {
+                                <tr>
+                                    <td class="font-mono">@bill.BillNumber</td>
+                                    <td>@bill.BillDate.ToString("dd MMM yyyy")</td>
+                                    <td>₹@bill.TotalAmount.ToString("N2")</td>
+                                    <td>₹@bill.PaidAmount.ToString("N2")</td>
+                                    <td>
+                                        @if (bill.PaymentStatus == "PAID") { <span class="badge badge-success">Paid</span> }
+                                        else if (bill.PaymentStatus == "PARTIAL") { <span class="badge badge-warning">Partial</span> }
+                                        else { <span class="badge badge-danger">Borrow</span> }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+
+                <h4 class="mb-2" style="color:var(--text-primary);">Payment History</h4>
+                <div class="data-table-wrapper">
+                    <table class="data-table">
+                        <thead><tr><th>Date</th><th>Amount</th><th>Method</th><th>Notes</th></tr></thead>
+                        <tbody>
+                            @foreach (var pay in customerPayments)
+                            {
+                                <tr>
+                                    <td>@pay.PaymentDate.ToString("dd MMM yyyy")</td>
+                                    <td class="text-success font-bold">₹@pay.Amount.ToString("N2")</td>
+                                    <td><span class="badge badge-info">@pay.PaymentMethod</span></td>
+                                    <td>@(pay.Notes ?? "—")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- Pay Pending Change / Refund Credit Modal -->
+@if (showRefundModal && refundCustomer != null)
+{
+    <div class="modal-overlay" @onclick="() => showRefundModal = false">
+        <div class="modal-container" style="max-width:460px;" @onclick:stopPropagation>
+            <div class="modal-header">
+                <h3><span class="mdi mdi-cash-refund text-warning"></span> Pay Pending Change - @refundCustomer.Name</h3>
+                <button class="modal-close" @onclick="() => showRefundModal = false"><span class="mdi mdi-close"></span></button>
+            </div>
+            <div class="modal-body">
+                <div class="card mb-3" style="background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.2);padding:12px;">
+                    <div class="flex justify-between mb-1" style="font-size:13px;">
+                        <span class="text-muted">Shop Debt to Customer</span>
+                        <strong class="text-warning">₹@Math.Abs(refundCustomer.OutstandingAmount).ToString("N2")</strong>
+                    </div>
+                    <div style="font-size:11px;color:var(--text-secondary);" class="mt-1">
+                        Recorded change balance remaining to return to the customer.
+                    </div>
+                </div>
+
+                <div class="form-group mb-3">
+                    <label class="form-label">Change Amount Returned (₹) *</label>
+                    <input type="number" step="0.01" class="form-control" @bind="refundAmount" max="@Math.Abs(refundCustomer.OutstandingAmount)" />
+                </div>
+                <div class="form-group mb-0">
+                    <label class="form-label">Notes</label>
+                    <input type="text" class="form-control" @bind="refundNotes" placeholder="Optional notes..." />
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" @onclick="() => showRefundModal = false">Cancel</button>
+                <button class="btn btn-warning" @onclick="ExecuteRefundChange" disabled="@(refundAmount <= 0)">
+                    <span class="mdi mdi-check"></span> Record Change Paid (₹@refundAmount.ToString("N2"))
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<Customer> customers = new();
+    private Customer editCustomer = new();
+    private Customer? paymentCustomer, detailCustomer, refundCustomer;
+    private List<Bill> customerBills = new();
+    private List<CustomerPayment> customerPayments = new();
+    private bool showModal, showPaymentModal, showDetailModal, showRefundModal;
+    private string searchTerm = "";
+    private decimal paymentAmount, refundAmount;
+    private string paymentMethod = "Cash", paymentNotes = "", refundNotes = "";
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    private async Task Load() => customers = (await CustomerService.GetAllAsync(string.IsNullOrWhiteSpace(searchTerm) ? null : searchTerm)).ToList();
+
+    private void ShowAdd() { editCustomer = new(); showModal = true; }
+    private void ShowEdit(Customer c) { editCustomer = new() { Id = c.Id, Name = c.Name, Phone = c.Phone, ReferenceName = c.ReferenceName, Address = c.Address }; showModal = true; }
+    private void ShowPayment(Customer c) { paymentCustomer = c; paymentAmount = 0; paymentNotes = ""; showPaymentModal = true; }
+    
+    private void ShowRefundChange(Customer c)
+    {
+        refundCustomer = c;
+        refundAmount = Math.Abs(c.OutstandingAmount);
+        refundNotes = "Returned pending change to customer";
+        showRefundModal = true;
+    }
+
+    private async Task ExecuteRefundChange()
+    {
+        if (refundCustomer == null || refundAmount <= 0) return;
+        await CustomerService.UpdateBorrowTotalsAsync(refundCustomer.Id, 0, -refundAmount);
+        showRefundModal = false;
+        await Load();
+    }
+
+    private async Task ShowDetail(Customer c)
+    {
+        detailCustomer = c;
+        customerBills = (await BillingService.GetBillsByCustomerAsync(c.Id)).ToList();
+        customerPayments = (await PaymentService.GetPaymentsByCustomerAsync(c.Id)).ToList();
+        showDetailModal = true;
+    }
+
+    private async Task Save()
+    {
+        if (string.IsNullOrWhiteSpace(editCustomer.Name) || string.IsNullOrWhiteSpace(editCustomer.Phone)) return;
+        if (editCustomer.Id == 0) await CustomerService.CreateAsync(editCustomer);
+        else await CustomerService.UpdateAsync(editCustomer);
+        showModal = false;
+        await Load();
+    }
+
+    private async Task RecordPayment()
+    {
+        if (paymentCustomer == null || paymentAmount <= 0) return;
+        await PaymentService.RecordPaymentAsync(new CustomerPayment
+        {
+            CustomerId = paymentCustomer.Id,
+            Amount = paymentAmount,
+            PaymentMethod = paymentMethod,
+            Notes = paymentNotes,
+            PaymentDate = DateTime.Now
+        });
+        showPaymentModal = false;
+        await Load();
+    }
+
+    private async Task Delete(int id) { await CustomerService.DeleteAsync(id); await Load(); }
+
+    private async Task ExportPdf()
+    {
+        var headers = new[] { "Name", "Phone", "Reference", "Borrowed", "Paid", "Customer Owes", "Shop Owes Customer" };
+        var rows = customers.Select(c => new object[] { c.Name, c.Phone, c.ReferenceName ?? "", $"₹{c.CustomerOwesAmount:N2}", $"₹{c.TotalPaid:N2}", $"₹{c.CustomerOwesAmount:N2}", $"₹{c.ShopOwesAmount:N2}" }).ToArray();
+        await JsInterop.ExportTableToPdfAsync("Customers Ledger Report", headers, rows, "customers-report.pdf");
+    }
+}

@@ -7,12 +7,17 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <!-- Built for speed when published. While developing it stays easy to debug. -->
     <Optimize Condition="'$(Configuration)' == 'Release'">true</Optimize>
+    <!-- The complete applications are projects of their own, listed in modules/apps/apps.props. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);modules\apps\**</DefaultItemExcludes>
     <ErrorLog>$(MSBuildProjectDirectory)\obj\build.sarif,version=2.1</ErrorLog>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="AngleSharp" Version="1.11.3" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.Authorization" Version="10.0.16" />
     <PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Configuration" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Binder" Version="10.0.16" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
     <PackageReference Include="MySqlConnector" Version="2.6.2" />
     <PackageReference Include="Npgsql" Version="10.0.4" />
@@ -22,7 +27,7 @@
   <ItemGroup>
     <Content Remove="modules\**;themes\**;docs\**" />
     <None Remove="modules\**;themes\**;docs\**" />
-    <EmbeddedResource Include="modules\**" LogicalName="cms/modules/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
+    <EmbeddedResource Include="modules\**\*.module" LogicalName="cms/modules/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
     <EmbeddedResource Include="themes\**" LogicalName="cms/themes/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
     <EmbeddedResource Include="docs\**" LogicalName="cms/docs/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
   </ItemGroup>

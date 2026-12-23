@@ -1,0 +1,261 @@
+@page "/{moduleKey}"
+@implements IDisposable
+@using System.Text
+@inject CrmWorkspace Workspace
+@inject NavigationManager Navigation
+
+@if (Module is null)
+{
+    <PageTitle>Workspace · Karsh CRM</PageTitle>
+    <div class="not-found-card"><span class="not-found-mark">⌕</span><h1>We couldn’t find that page</h1><p>The workspace you’re looking for isn’t available.</p><a href="./" class="btn btn-primary">Back to dashboard</a></div>
+}
+else if (!Workspace.CanReadModule(Module.Key))
+{
+    <PageTitle>Access restricted · Karsh CRM</PageTitle>
+    <div class="not-found-card"><span class="not-found-mark">⌕</span><h1>Access restricted</h1><p>Your account does not have access to this workspace.</p><a href="./" class="btn btn-primary">Back to dashboard</a></div>
+}
+else
+{
+    <PageTitle>@Module.Label · Karsh CRM</PageTitle>
+    @if (!Workspace.IsAuthenticated) { <div class="sync-banner"><span><b>Offline workspace</b> — records are local to this device.</span><a href="login">Sign in to sync ↗</a></div> } else if (!string.IsNullOrWhiteSpace(ActionError) || !string.IsNullOrWhiteSpace(Workspace.LastApiError)) { <div class="sync-banner sync-error"><span>@(ActionError ?? Workspace.LastApiError)</span><a href="login">Reconnect ↗</a></div> }
+    <div class="module-heading"><div><div class="eyebrow">@Module.Group.ToUpperInvariant() <span class="eyebrow-dot">•</span> WORKSPACE</div><h1>@Module.Label</h1><p class="page-lede">@Module.Description</p></div><div class="module-heading-actions">@if (Module.Key == "users" && Workspace.IsSuperAdmin) { <button class="btn btn-secondary" @onclick="OpenPasswordReset">Reset a password</button> }<button class="btn btn-primary" @onclick="() => NewRecord()" disabled="@(!CanEdit)"><span>＋</span> Add @AddLabel</button></div></div>
+    @if (Module.Key == "settings" && Workspace.CanManageAdmin)
+    {
+        <div class="settings-template-link"><div><b>User invitation email</b><span>Edit the HTML email sent when a user is invited.</span></div><a class="btn btn-secondary" href="settings/email-template">Edit template ↗</a></div>
+    }
+    <div class="module-stats"><div><span class="stat-dot purple"></span><b>@Records.Count</b><span>total @Module.Plural.ToLowerInvariant()</span></div><div><span class="stat-dot green"></span><b>@ActiveCount</b><span>active records</span></div><div><span class="stat-dot blue"></span><b>@FilteredRecords.Count()</b><span>showing now</span></div><div class="module-stat-spacer"></div><a class="subtle-link" href="reports">View insights ↗</a></div>
+
+    @if (Module.Key == "opportunities")
+    {
+        <section class="panel kanban-panel"><div class="kanban-title"><div><h2>Pipeline board</h2><p>Move opportunities through your sales stages</p></div><span class="kanban-value">Total value <b>₹@((Workspace.PipelineValue / 100000m).ToString("0.0"))L</b></span></div><div class="kanban-board">@foreach (var stage in Module.Statuses.Where(s => s != "Lost")) { var stageRecords = Records.Where(r => r["Stage"] == stage).ToList(); <div class="kanban-column"><div class="kanban-column-head"><span class="stage-dot dot-@(Module.Statuses.ToList().IndexOf(stage) + 1)"></span><b>@stage</b><span class="column-count">@stageRecords.Count</span><span class="column-total">₹@((stageRecords.Sum(r => Workspace.ParseAmount(r["Amount"])) / 100000m).ToString("0.0"))L</span></div>@foreach (var record in stageRecords) { <div class="deal-card"><div class="deal-card-top"><b>@record["Name"]</b><button class="record-more" title="Edit opportunity" @onclick="() => EditRecord(record)">•••</button></div><span>@record["Company"]</span><div class="deal-card-foot"><b>@record["Amount"]</b><span>@record["Probability"]% probability</span></div><div class="deal-owner"><i class="mini-avatar">@Initials(record["Owner"])</i>@record["Owner"]</div></div> }<button class="add-to-stage" @onclick="() => NewRecord(stage)">＋ Add opportunity</button></div> }</div></section>
+    }
+
+    <section class="panel data-panel"><div class="data-toolbar"><div class="table-search"><span>⌕</span><input placeholder="Search @Module.Plural.ToLowerInvariant()..." @bind="SearchText" @bind:event="oninput" /></div><div class="toolbar-controls"><select class="filter-select" @bind="StatusFilter"><option value="">All statuses</option>@foreach (var status in Module.Statuses) { <option value="@status">@status</option> }</select><button class="filter-button" @onclick="ToggleSort">↕ Sort @if (SortDescending) { <span>↓</span> }</button><a class="filter-button export-button" download="@($"karsh-crm-{Module.Key}.csv")" href="@ExportHref">↧ Export CSV</a></div></div>
+        <div class="selection-bar" style="display:@(SelectedIds.Count > 0 ? "flex" : "none")"><span>@SelectedIds.Count selected</span><button class="filter-button" @onclick="ClearSelection">Clear</button><button class="filter-button danger-action" @onclick="BulkDelete" disabled="@(!CanEdit)">Delete selected</button></div><div class="table-wrap"><table class="crm-table"><thead><tr><th><input type="checkbox" aria-label="Select current page" checked="@AllPageSelected" @onchange="TogglePageSelection" /></th>@foreach (var field in DisplayFields) { <th>@field.Label</th> }<th>Updated</th><th></th></tr></thead><tbody>@foreach (var record in FilteredRecords) { <tr><td><input type="checkbox" aria-label="Select record" checked="@SelectedIds.Contains(record.Id)" @onchange="e => ToggleSelection(record.Id, e)" /></td>@foreach (var field in DisplayFields) { <td>@if (field.Name.Equals(StatusField, StringComparison.OrdinalIgnoreCase)) { <select disabled="@(!CanEdit)" class="status-pill @StatusClass(record[field.Name])" value="@record[field.Name]" @onchange="e => OnStatusChanged(record, e)"><option value="@record[field.Name]">@record[field.Name]</option>@foreach (var status in Module.Statuses.Where(s => s != record[field.Name])) { <option value="@status">@status</option> }</select> } else if (field.Name.Equals("Name", StringComparison.OrdinalIgnoreCase)) { <button class="record-title" @onclick="() => EditRecord(record)">@record[field.Name]</button> } else { <span class="@(field.Name.Equals("Amount", StringComparison.OrdinalIgnoreCase) || field.Name.Equals("Value", StringComparison.OrdinalIgnoreCase) || field.Name.Equals("Price", StringComparison.OrdinalIgnoreCase) ? "money-cell" : "")">@record[field.Name]</span> }</td> }<td class="muted-cell">@record.UpdatedAtUtc.ToLocalTime().ToString("dd MMM yyyy, HH:mm")</td><td><div class="row-actions"><button title="Edit" disabled="@(!CanEdit)" @onclick="() => EditRecord(record)">✎</button><button title="Delete" disabled="@(!CanEdit)" @onclick="() => DeleteRecord(record)">×</button></div></td></tr> }</tbody></table>
+            @if (!FilteredRecords.Any()) { <div class="empty-state"><span>⌕</span><b>No @Module.Plural.ToLowerInvariant() found</b><p>Try changing your filters or add a new record.</p><button class="btn btn-secondary" @onclick="() => NewRecord()">＋ Add @Module.Key</button></div> }
+        </div><div class="table-footer"><span>Showing <b>@RecordRangeStart–@RecordRangeEnd</b> of <b>@AllFilteredRecords.Count()</b> @Module.Plural.ToLowerInvariant()</span><div class="pagination"><button @onclick="PreviousPage" disabled="@(CurrentPage <= 1)">‹</button><span class="pagination-label">@CurrentPage / @PageCount</span><button @onclick="NextPage" disabled="@(CurrentPage >= PageCount)">›</button></div></div>
+    </section>
+}
+
+@if (IsEditing && Module is not null)
+{
+    <div class="modal-backdrop" @onclick="CancelEdit"><div class="modal-card record-modal" @onclick:stopPropagation><div class="modal-heading"><div><span class="eyebrow">@Module.Group.ToUpperInvariant()</span><h2>@(EditingId == 0 ? "Add " + Module.Key : "Edit record")</h2></div><button class="close-button" @onclick="CancelEdit" disabled="@Saving">×</button></div><p class="form-hint">Add the details below. You can update this record at any time.</p>@if (!string.IsNullOrWhiteSpace(SaveError)) { <div class="auth-alert" role="alert">@SaveError</div> }<form @onsubmit="SaveRecord" @onsubmit:preventDefault><div class="form-grid">@foreach (var field in Module.Fields) { <label class="form-field"><span>@field.Label</span>@if (field.Name.Equals(StatusField, StringComparison.OrdinalIgnoreCase)) { <select @bind="EditValues[field.Name]"><option value="">Select status</option>@foreach (var status in Module.Statuses) { <option value="@status">@status</option> }</select> } else { <input type="@InputType(field.Type)" placeholder="@(field.Placeholder ?? "Enter " + field.Label.ToLowerInvariant())" @bind="EditValues[field.Name]" required="@field.Name.Equals("Name", StringComparison.OrdinalIgnoreCase)" /> }</label> }</div><div class="modal-actions"><button class="btn btn-secondary" type="button" @onclick="CancelEdit" disabled="@Saving">Cancel</button><button class="btn btn-primary" type="submit" disabled="@Saving">@if (Saving) { <span class="button-spinner" aria-hidden="true"></span><span>Loading...</span> } else { <span>@(EditingId == 0 ? "Create record" : "Save changes")</span> }</button></div></form></div></div>
+}
+
+@if (IsResettingPassword)
+{
+    <div class="modal-backdrop" @onclick="ClosePasswordReset">
+        <div class="modal-card" @onclick:stopPropagation>
+            <div class="modal-heading"><div><span class="eyebrow">SUPER ADMIN</span><h2>Reset a user's password</h2></div><button class="close-button" @onclick="ClosePasswordReset" disabled="@ResettingPassword">×</button></div>
+            <p class="form-hint">The selected user will need the new password to sign in.</p>
+            @if (!string.IsNullOrWhiteSpace(PasswordResetError)) { <div class="auth-alert" role="alert">@PasswordResetError</div> }
+            @if (!string.IsNullOrWhiteSpace(PasswordResetMessage)) { <div class="auth-success" role="status">@PasswordResetMessage</div> }
+            <form @onsubmit="ResetUserPasswordAsync" @onsubmit:preventDefault>
+                <div class="form-grid">
+                    <label class="form-field"><span>User</span><select @bind="PasswordResetUserId" required><option value="">Select a user</option>@foreach (var user in Workspace.PasswordResetTargets) { <option value="@user.Id">@user["Name"] · @user["Email"] · @user["Tenant"] (@user["Status"])</option> }</select></label>
+                    <label class="form-field"><span>New password</span><input type="password" autocomplete="new-password" minlength="12" required @bind="PasswordResetValue" /></label>
+                    <label class="form-field"><span>Confirm new password</span><input type="password" autocomplete="new-password" minlength="12" required @bind="PasswordResetConfirmation" /></label>
+                </div>
+                <div class="modal-actions"><button class="btn btn-secondary" type="button" @onclick="ClosePasswordReset" disabled="@ResettingPassword">Cancel</button><button class="btn btn-primary" type="submit" disabled="@ResettingPassword">@if (ResettingPassword) { <span class="button-spinner" aria-hidden="true"></span><span>Loading...</span> } else { <span>Reset password</span> }</button></div>
+            </form>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public string moduleKey { get; set; } = "";
+    private CrmModule? Module;
+    private List<CrmRecord> Records = [];
+    private readonly HashSet<long> SelectedIds = [];
+    private const int PageSize = 10;
+    private int CurrentPage = 1;
+    private string SearchText = "";
+    private string StatusFilter = "";
+    private bool SortDescending;
+    private bool IsEditing;
+    private bool Saving;
+    private bool IsResettingPassword;
+    private bool ResettingPassword;
+    private string? SaveError;
+    private string? ActionError;
+    private string? PasswordResetError;
+    private string? PasswordResetMessage;
+    private string PasswordResetUserId = "";
+    private string PasswordResetValue = "";
+    private string PasswordResetConfirmation = "";
+    private long EditingId;
+    private Dictionary<string, string> EditValues = new(StringComparer.OrdinalIgnoreCase);
+    private IEnumerable<CrmRecord> AllFilteredRecords => Records
+        .Where(r => string.IsNullOrWhiteSpace(StatusFilter) || r[StatusField].Equals(StatusFilter, StringComparison.OrdinalIgnoreCase))
+        .Where(r => string.IsNullOrWhiteSpace(SearchText) || Module?.Fields.Any(f => r[f.Name].Contains(SearchText, StringComparison.OrdinalIgnoreCase)) == true)
+        .OrderBy(r => SortDescending ? -r.UpdatedAtUtc.Ticks : r.UpdatedAtUtc.Ticks);
+    private int PageCount => Math.Max(1, (int)Math.Ceiling(AllFilteredRecords.Count() / (double)PageSize));
+    private IEnumerable<CrmRecord> FilteredRecords => AllFilteredRecords.Skip((CurrentPage - 1) * PageSize).Take(PageSize);
+    private bool AllPageSelected => FilteredRecords.Any() && FilteredRecords.All(r => SelectedIds.Contains(r.Id));
+    private int ActiveCount => Records.Count(r => !new[] { "inactive", "closed", "lost", "expired", "suspended", "cancelled", "archived" }.Contains(r[StatusField], StringComparer.OrdinalIgnoreCase));
+    private int RecordRangeStart => AllFilteredRecords.Any() ? (CurrentPage - 1) * PageSize + 1 : 0;
+    private int RecordRangeEnd => Math.Min(CurrentPage * PageSize, AllFilteredRecords.Count());
+    private string ExportHref
+    {
+        get
+        {
+            if (Module is null) return "#";
+            var header = string.Join(",", DisplayFields.Select(f => Csv(f.Label)));
+            var rows = AllFilteredRecords.Select(r => string.Join(",", DisplayFields.Select(f => Csv(r[f.Name]))));
+            return "data:text/csv;charset=utf-8," + Uri.EscapeDataString(string.Join("\r\n", new[] { header }.Concat(rows)));
+        }
+    }
+    private bool CanEdit => Module is not null && Workspace.CanEditModule(Module.Key);
+    private string StatusField => Module?.Fields.FirstOrDefault(f => f.Name.Equals("Status", StringComparison.OrdinalIgnoreCase) || f.Name.Equals("Stage", StringComparison.OrdinalIgnoreCase))?.Name ?? "Status";
+    private IEnumerable<CrmField> DisplayFields => Module?.Fields.Where(f => !f.Name.Equals("Password", StringComparison.OrdinalIgnoreCase)) ?? [];
+    private string AddLabel => Module?.Key switch { "customers" => "customer", "contacts" => "contact", "opportunities" => "opportunity", "activities" => "activity", "campaigns" => "campaign", "products" => "product", "quotations" => "quotation", "orders" => "order", "tickets" => "ticket", "contracts" => "contract", "users" => "user", "roles" => "role", "workflows" => "workflow", "documents" => "document", "branches" => "branch", "companies" => "company", "segments" => "segment", "reports" => "report", "integrations" => "integration", "settings" => "setting", "communications" => "message", "portal" => "portal user", "commissions" => "commission", "taxation" => "tax profile", "audit" => "audit event", "tenants" => "tenant", _ => "lead" };
+    protected override async Task OnInitializedAsync() { Workspace.Changed += OnWorkspaceChanged; await Workspace.InitializeAsync(); }
+    protected override void OnParametersSet()
+    {
+        IsEditing = false;
+        EditValues.Clear();
+        Module = ModuleCatalog.Find(moduleKey);
+        CurrentPage = 1;
+        SearchText = "";
+        StatusFilter = "";
+        SelectedIds.Clear();
+        Refresh();
+    }
+    private void NewRecord(string? status = null)
+    {
+        if (Module is null || !CanEdit) { Navigation.NavigateTo("login"); return; }
+        SaveError = null;
+        EditingId = 0;
+        EditValues = Module.Fields.ToDictionary(f => f.Name, f => f.Name.Equals(StatusField, StringComparison.OrdinalIgnoreCase) ? (status ?? Module.Statuses.FirstOrDefault() ?? "") : "", StringComparer.OrdinalIgnoreCase);
+        IsEditing = true;
+    }
+    private void EditRecord(CrmRecord record)
+    {
+        if (Module is null || !CanEdit) return;
+        SaveError = null;
+        EditingId = record.Id;
+        EditValues = Module.Fields.ToDictionary(f => f.Name, f => PrepareInputValue(f, record[f.Name]), StringComparer.OrdinalIgnoreCase);
+        IsEditing = true;
+    }
+    private void CancelEdit() { if (Saving) return; IsEditing = false; EditingId = 0; EditValues.Clear(); SaveError = null; }
+    private void OpenPasswordReset()
+    {
+        if (!Workspace.IsSuperAdmin) return;
+        PasswordResetUserId = "";
+        PasswordResetValue = "";
+        PasswordResetConfirmation = "";
+        PasswordResetError = null;
+        PasswordResetMessage = null;
+        IsResettingPassword = true;
+    }
+    private void ClosePasswordReset()
+    {
+        if (ResettingPassword) return;
+        IsResettingPassword = false;
+        PasswordResetError = null;
+        PasswordResetMessage = null;
+    }
+    private async Task ResetUserPasswordAsync()
+    {
+        if (!Workspace.IsSuperAdmin || ResettingPassword || !long.TryParse(PasswordResetUserId, out var userId)) return;
+        PasswordResetError = null;
+        PasswordResetMessage = null;
+        if (!string.Equals(PasswordResetValue, PasswordResetConfirmation, StringComparison.Ordinal))
+        {
+            PasswordResetError = "The new password and confirmation do not match.";
+            return;
+        }
+
+        ResettingPassword = true;
+        try
+        {
+            await Workspace.AdminResetPasswordAsync(userId, PasswordResetValue);
+            PasswordResetMessage = "The user's password was reset.";
+            PasswordResetValue = PasswordResetConfirmation = "";
+        }
+        catch (InvalidOperationException)
+        {
+            PasswordResetError = Workspace.LastApiError ?? "The user's password could not be reset.";
+        }
+        finally { ResettingPassword = false; }
+    }
+    private async Task SaveRecord()
+    {
+        if (Module is null || !CanEdit || Saving) return;
+        if (Module.Fields.Any(f => f.Name.Equals("Name", StringComparison.OrdinalIgnoreCase)) && string.IsNullOrWhiteSpace(EditValues.GetValueOrDefault("Name")))
+        {
+            SaveError = "A record name is required.";
+            return;
+        }
+        Saving = true;
+        SaveError = null;
+        try
+        {
+            if (EditingId == 0) await Workspace.CreateAsync(Module.Key, new(EditValues, StringComparer.OrdinalIgnoreCase));
+            else await Workspace.UpdateAsync(Module.Key, EditingId, new(EditValues, StringComparer.OrdinalIgnoreCase));
+            Saving = false;
+            CancelEdit();
+        }
+        catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException or System.Text.Json.JsonException or NotSupportedException)
+        {
+            SaveError = Workspace.LastApiError ?? "The record could not be saved.";
+        }
+        finally { Saving = false; }
+    }
+    private async Task DeleteRecord(CrmRecord record)
+    {
+        if (Module is null || !CanEdit) return;
+        if (!await TryWriteAsync(() => Workspace.DeleteAsync(Module.Key, record.Id))) return;
+        SelectedIds.Remove(record.Id);
+        Refresh();
+    }
+    private async Task OnStatusChanged(CrmRecord record, Microsoft.AspNetCore.Components.ChangeEventArgs args)
+    {
+        if (Module is null || !CanEdit || args.Value is not string value) return;
+        await TryWriteAsync(() => Workspace.SetAsync(Module.Key, record.Id, StatusField, value));
+    }
+    private void ToggleSort() { SortDescending = !SortDescending; CurrentPage = 1; }
+    private void ResetPage() => CurrentPage = 1;
+    private void PreviousPage() { if (CurrentPage > 1) CurrentPage--; }
+    private void NextPage() { if (CurrentPage < PageCount) CurrentPage++; }
+    private void ToggleSelection(long id, Microsoft.AspNetCore.Components.ChangeEventArgs args) { var selected = args.Value is true || string.Equals(args.Value?.ToString(), "true", StringComparison.OrdinalIgnoreCase); if (selected) SelectedIds.Add(id); else SelectedIds.Remove(id); }
+    private void TogglePageSelection(Microsoft.AspNetCore.Components.ChangeEventArgs args) { var selected = args.Value is true || string.Equals(args.Value?.ToString(), "true", StringComparison.OrdinalIgnoreCase); foreach (var record in FilteredRecords.ToArray()) { if (selected) SelectedIds.Add(record.Id); else SelectedIds.Remove(record.Id); } }
+    private void ClearSelection() => SelectedIds.Clear();
+    private async Task BulkDelete()
+    {
+        if (Module is null || !CanEdit) return;
+        foreach (var id in SelectedIds.ToArray())
+            if (!await TryWriteAsync(() => Workspace.DeleteAsync(Module.Key, id))) return;
+        SelectedIds.Clear();
+        Refresh();
+    }
+    private async Task<bool> TryWriteAsync(Func<Task> write)
+    {
+        ActionError = null;
+        try
+        {
+            await write();
+            return true;
+        }
+        catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException or System.Text.Json.JsonException or NotSupportedException)
+        {
+            ActionError = Workspace.LastApiError ?? "The database request could not be completed.";
+            return false;
+        }
+    }
+    private void Refresh() { if (Module is not null) Records = Workspace.Get(Module.Key).ToList(); SelectedIds.RemoveWhere(id => !Records.Any(x => x.Id == id)); if (CurrentPage > PageCount) CurrentPage = PageCount; }
+    private string StatusClass(string status) => status.ToLowerInvariant() switch { "active" or "won" or "completed" or "resolved" or "accepted" or "approved" or "connected" or "confirmed" => "status-green", "new" or "draft" or "open" or "unread" or "discovery" => "status-blue", "proposal" or "qualified" or "in progress" or "processing" or "renewal due" or "pending approval" => "status-violet", "lost" or "inactive" or "rejected" or "expired" or "suspended" => "status-gray", "overdue" or "high" or "disqualified" => "status-red", _ => "status-amber" };
+    private string InputType(string type) => type is "email" or "tel" or "number" or "date" or "datetime-local" or "password" ? type : "text";
+    private static string PrepareInputValue(CrmField field, string value)
+    {
+        if (field.Type == "date" && DateOnly.TryParse(value, System.Globalization.CultureInfo.InvariantCulture, out var date))
+            return date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        if (field.Type == "datetime-local" && DateTime.TryParse(value, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AllowWhiteSpaces, out var dateTime))
+            return dateTime.ToString("yyyy-MM-ddTHH:mm", System.Globalization.CultureInfo.InvariantCulture);
+        return value;
+    }
+    private static string Csv(string value) => "\"" + (value ?? "").Replace("\"", "\"\"") + "\"";
+    private static string Initials(string name) => string.Join("", name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(x => x[0]));
+    private void OnWorkspaceChanged() => InvokeAsync(() => { Refresh(); StateHasChanged(); });
+    public void Dispose() => Workspace.Changed -= OnWorkspaceChanged;
+}

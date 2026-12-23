@@ -1,0 +1,159 @@
+@page "/onboarding/farm"
+@inject NavigationManager Nav
+@inject LanguageService Lang
+@inject AppStateService AppState
+
+<div class="safe-area-container">
+    <div class="container px-3 py-2" style="max-width: 480px; margin: 0 auto;">
+        <div class="d-flex align-items-center justify-content-between pt-2">
+            <button class="btn btn-link p-0 text-dark" @onclick="GoBack">
+                <i class="bi bi-arrow-left fs-3"></i>
+            </button>
+            
+            <span class="fs-5 fw-bold text-dark">Add Your Farm</span>
+            <div style="width: 32px;"></div>
+        </div>
+
+        <div class="step-bar-container mt-3 mb-4">
+            <div class="step-bar-segment active"></div>
+            <div class="step-bar-segment active"></div>
+            <div class="step-bar-segment active"></div>
+            <div class="step-bar-segment"></div>
+        </div>
+
+        <div class="mb-4">
+            <h2 class="fw-bold mb-2" style="color: #0f172a;">@Lang.Get("HowBigFarm")</h2>
+            <p class="text-secondary fs-6 mb-0">@Lang.Get("FarmDesc")</p>
+        </div>
+
+        <div class="mb-4">
+            <label class="form-label text-secondary fw-semibold small mb-2">@Lang.Get("PreferredUnit")</label>
+            <div class="unit-pills-container">
+                @foreach (var unit in availableUnits)
+                {
+                    var isSelected = selectedUnit == unit;
+                    <button class="unit-pill @(isSelected ? "active" : "")" @onclick="() => selectedUnit = unit">
+                        @unit
+                    </button>
+                }
+            </div>
+        </div>
+
+        <div class="mb-4">
+            <label class="form-label text-secondary fw-semibold small mb-2">@Lang.Get("FarmArea")</label>
+            <input type="number" 
+                   step="0.1" 
+                   class="km-form-control py-3 fs-5" 
+                   placeholder="0" 
+                   @bind="farmArea" 
+                   @bind:event="oninput" />
+        </div>
+
+        <div class="add-parcel-box" @onclick="AddParcelModal">
+            <div class="add-parcel-icon">
+                <i class="bi bi-plus-lg"></i>
+            </div>
+            <div>
+                <div class="fw-bold text-dark fs-6">@Lang.Get("AddParcel")</div>
+                <div class="text-muted small">@Lang.Get("ManagePlots")</div>
+            </div>
+        </div>
+
+        @if (parcelsList.Count > 1)
+        {
+            <div class="mb-4">
+                <div class="small fw-bold text-secondary mb-2">Added Land Parcels (@parcelsList.Count):</div>
+                @foreach (var p in parcelsList)
+                {
+                    <div class="d-flex align-items-center justify-content-between p-3 bg-white border rounded-3 mb-2 shadow-sm">
+                        <div class="d-flex align-items-center gap-2">
+                            <i class="bi bi-geo-alt-fill text-success fs-5"></i>
+                            <div>
+                                <div class="fw-semibold text-dark">@p.ParcelName</div>
+                                <div class="small text-muted">@p.AreaSize @p.Unit • @p.Village, @p.District</div>
+                            </div>
+                        </div>
+                        <span class="badge bg-success-subtle text-success border">Primary</span>
+                    </div>
+                }
+            </div>
+        }
+
+        <div class="mt-4 pt-2 text-center">
+            <button class="btn btn-green-primary py-2 px-4 shadow-sm fw-bold d-inline-flex align-items-center gap-2" 
+                    style="min-width: 180px; justify-content: center;"
+                    disabled="@(farmArea <= 0)" 
+                    @onclick="ContinueToReady">
+                <span>@Lang.Get("Continue")</span>
+                <i class="bi bi-arrow-right"></i>
+            </button>
+        </div>
+    </div>
+</div>
+
+@code {
+    private string selectedUnit = "Acres";
+    private double farmArea = 2.50;
+    private List<string> availableUnits = new() { "Acres", "Hectares", "Guntas", "Cents" };
+
+    private List<LandParcel> parcelsList = new();
+
+    protected override void OnInitialized()
+    {
+        parcelsList = AppState.Parcels;
+        if (parcelsList.Any())
+        {
+            farmArea = parcelsList[0].AreaSize;
+            selectedUnit = parcelsList[0].Unit;
+        }
+    }
+
+    private void GoBack()
+    {
+        Nav.NavigateTo("onboarding/phone");
+    }
+
+    private void AddParcelModal()
+    {
+        var count = parcelsList.Count + 1;
+        parcelsList.Add(new LandParcel
+        {
+            Id = Guid.NewGuid().ToString(),
+            UserId = AppState.User.Id,
+            ParcelName = $"Plot #{count} - Mandla Field",
+            AreaSize = 1.80,
+            Unit = selectedUnit,
+            Village = "Bijadandi",
+            District = "Mandla",
+            State = "MP"
+        });
+    }
+
+    private async Task ContinueToReady()
+    {
+        if (parcelsList.Count == 0)
+        {
+            var p = new LandParcel
+            {
+                Id = "p-1",
+                UserId = AppState.User.Id,
+                ParcelName = "Bijadandi Farm",
+                AreaSize = farmArea,
+                Unit = selectedUnit,
+                Village = "Bijadandi",
+                District = "Mandla",
+                State = "MP",
+                IsPrimary = true
+            };
+            await AppState.AddLandParcelAsync(p);
+        }
+        else
+        {
+            parcelsList[0].AreaSize = farmArea;
+            parcelsList[0].Unit = selectedUnit;
+        }
+
+        AppState.OnboardingStep = 4;
+        Nav.NavigateTo("onboarding/ready");
+    }
+}

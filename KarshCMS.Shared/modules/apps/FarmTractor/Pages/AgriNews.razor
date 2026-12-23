@@ -1,0 +1,42 @@
+@page "/agri-news"
+@inject AppStateService AppState
+
+<div class="safe-area-container">
+    <div class="container py-2">
+        
+        <div class="d-flex align-items-center justify-content-between mb-4 pt-2">
+            <div>
+                <h3 class="fw-extrabold text-dark mb-1" style="color: #1e5e3a;">@Lang["AgriNews"]</h3>
+                <p class="text-secondary mb-0 small">@Lang["AgriNewsSub"]</p>
+            </div>
+            <span class="badge bg-success-subtle text-success border px-3 py-2">
+                📰 @Lang["VerifiedNews"]
+            </span>
+        </div>
+
+        <div class="d-flex flex-column gap-3 mb-5">
+            @foreach (var news in AppState.AgriNews)
+            {
+                <div class="card border-0 rounded-4 shadow-sm overflow-hidden bg-white">
+                    <div class="row g-0">
+                        <div class="col-12 col-md-4">
+                            <img src="@news.ImageUrl" class="img-fluid w-100 h-100" style="object-fit: cover; min-height: 160px;" alt="@news.Title" />
+                        </div>
+                        <div class="col-12 col-md-8 p-4">
+                            <div class="d-flex align-items-center justify-content-between mb-2">
+                                <span class="badge bg-success-subtle text-success border fw-bold">@news.Category</span>
+                                <span class="small text-muted">@news.DateText</span>
+                            </div>
+                            <h5 class="fw-bold text-dark mb-2">@news.Title</h5>
+                            <p class="text-secondary small mb-3">@news.Summary</p>
+                            <button class="btn btn-sm btn-outline-success rounded-pill px-3">
+                                @Lang["ReadFullArticle"] <i class="bi bi-box-arrow-up-right ms-1"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+
+    </div>
+</div>

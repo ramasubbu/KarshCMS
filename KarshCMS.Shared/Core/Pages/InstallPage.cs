@@ -45,7 +45,7 @@ public static class InstallPage
                     }
                     case "configure":
                         if (st.Site == null || st.At < st.Jobs.Count) { Go("database"); return; } if (form["admin_password"].ToString() != form["admin_password2"].ToString()) throw new UserError("The specified passwords do not match.");
-                        await Installer.Finish(st.Site, new InstallRequest(G("site_name"), G("admin_name"), G("admin_email"), form["admin_password"].ToString(), form["m"].OfType<string>().Where(x => x != "").ToList(), G("currency") == "" ? "INR" : G("currency"), st.Lang, G("demo") == "1", "meridian", st.Profile, G("zone"), G("country") == "" ? "IN" : G("country"), G("site_mail"))); States.TryRemove(id, out _);
+                        await Installer.Finish(st.Site, new InstallRequest(G("site_name"), G("admin_name"), G("admin_email"), form["admin_password"].ToString(), form["m"].OfType<string>().Where(x => x != "").ToList(), G("currency") == "" ? "INR" : G("currency"), st.Lang, G("demo") == "1", "meridian", st.Profile, G("zone"), G("country") == "" ? "IN" : G("country"), G("site_mail"), true, Person(form))); States.TryRemove(id, out _);
                         var c = new Ctx(h, st.Site); c.SignIn(1, (await st.Site.LoadUser(1)).Stamp); h.Response.Cookies.Delete("kc_install"); c.Msg($"Congratulations, you installed KarshCMS! {st.Tables} database tables were created."); h.Response.Redirect("/"); return;
                 }
             }
@@ -91,9 +91,18 @@ public static class InstallPage
 
     private static string Configure(Ctx c, SiteManager m, State st, Func<string, string> get, HashSet<string> picked)
     {
-        string V(string k, string d = "") => get(k) == "" ? d : get(k); return "<fieldset><legend>Site information</legend>" + Ui.Text(c, "site_name", "Site name", V("site_name"), "", "text", true) + Ui.Text(c, "site_mail", "Site e-mail address", V("site_mail"), "Automated e-mails, such as registration information, will be sent from this address. Leave empty to use the one below.", "email") + "</fieldset><fieldset><legend>Site maintenance account</legend>" + Ui.Text(c, "admin_name", "Username", V("admin_name"), "Spaces are allowed; punctuation is not allowed except for periods, hyphens, and underscores.", "text", true) + Ui.Text(c, "admin_email", "E-mail address", V("admin_email"), "", "email", true) + Ui.Text(c, "admin_password", "Password", "", "At least 8 characters.", "password", true) + Ui.Text(c, "admin_password2", "Confirm password", "", "", "password", true) + "</fieldset>"
+        string V(string k, string d = "") => get(k) == "" ? d : get(k); return "<fieldset><legend>Site information</legend>" + Ui.Text(c, "site_name", "Site name", V("site_name"), "", "text", true) + Ui.Text(c, "site_mail", "Site e-mail address", V("site_mail"), "Automated e-mails, such as registration information, will be sent from this address. Leave empty to use the one below.", "email") + "</fieldset><fieldset><legend>Site maintenance account</legend>" + Ui.Text(c, "admin_name", "Username", V("admin_name"), "Spaces are allowed; punctuation is not allowed except for periods, hyphens, and underscores.", "text", true) + Ui.Text(c, "admin_email", "E-mail address", V("admin_email"), "", "email", true) + Ui.Text(c, "admin_password", "Password", "", "At least 8 characters.", "password", true) + Ui.Text(c, "admin_password2", "Confirm password", "", "", "password", true) + "</fieldset>" + Person(c, V)
             + "<fieldset><legend>Server settings</legend><div class=\"fields\">" + Ui.Text(c, "country", "Default country", V("country", "IN"), "Two-letter code.") + Ui.Select(c, "zone", "Default time zone", V("zone", "Asia/Kolkata"), ConfigPages.Zones().Any(z => z.Item1 == "Asia/Kolkata") ? ConfigPages.Zones() : ConfigPages.Zones().Prepend(("Asia/Kolkata", "India Standard Time"))) + Ui.Select(c, "currency", "Main currency", V("currency", "INR"), new[] { "INR", "USD", "EUR", "GBP", "AED", "SGD" }.Select(x => (x, x))) + "</div></fieldset>" + Apps(m.ModulesDir, c, picked, false);
     }
+    /// <summary>Details of the person that the products use, asked once.</summary>
+    private static string Person(Ctx c, Func<string, string, string> v) => "<fieldset><legend>About you</legend><p class=\"hint\">Every product uses this one account, so these details are asked only here. You can change them later under My account.</p><div class=\"fields\">" + Join(Installer.Person, f => f.Type switch
+    {
+        "list_text" => Ui.Select(c, "p_" + f.Name, f.Label, v("p_" + f.Name, ""), f.Options.Split('\n').Select(o => (o, o)).Prepend(("", "- None -"))),
+        "date" => Ui.Text(c, "p_" + f.Name, f.Label, v("p_" + f.Name, ""), "", "date"),
+        _ => Ui.Text(c, "p_" + f.Name, f.Label, v("p_" + f.Name, ""), f.Help, f.Name == "field_mobile" ? "tel" : "text", f.Name is "field_full_name" or "field_mobile")
+    }) + "</div></fieldset>";
+    private static Dictionary<string, string> Person(FormCollection f) => Installer.Person.ToDictionary(p => p.Name, p => f["p_" + p.Name].LastOrDefault()?.Trim() ?? "");
+
     private static string Apps(string dir, Ctx c, HashSet<string> picked, bool open) => $"<details class=\"more\"{When(open || picked.Count > 0, " open")}><summary>Optional: add business apps</summary><p class=\"hint\">Leave these empty for a normal website. You can turn any of them on later under Modules.</p><div class=\"pick\">{Join(ModuleLibrary.Load(dir).Values.Where(m => !m.Core && !m.Hidden).OrderBy(m => m.Package).ThenBy(m => m.Title), m => $"<label><input type=\"checkbox\" name=\"m\" value=\"{m.Name}\"{When(picked.Contains(m.Name), " checked")}>{AdminShell.Mono(m)}<span><b>{H(m.Title)}</b><small>{H(m.Description)}</small></span></label>")}</div>{Ui.Check(c, "demo", "Add sample records to the apps I picked", true)}</details>";
 
     /// <summary>The same questions on one page, for adding a further site from the administration pages.</summary>
@@ -208,6 +217,6 @@ public static class InstallPage
     public static async Task Run(SiteManager m, string host, FormCollection f)
     {
         string G(string k) => f[k].LastOrDefault()?.Trim() ?? ""; Site s; try { s = await Connect(m, host, f); } catch (Taken t) { throw new UserError(t.Message); }
-        await Installer.Install(s, new InstallRequest(G("site_name"), G("admin_name"), G("admin_email"), f["admin_password"].ToString(), f["m"].OfType<string>().Where(x => x != "").ToList(), G("currency") == "" ? "INR" : G("currency"), G("lang") == "" ? "en" : G("lang"), G("demo") == "1", "meridian", G("profile") == "minimal" ? "minimal" : "standard", "Asia/Kolkata"));
+        await Installer.Install(s, new InstallRequest(G("site_name"), G("admin_name"), G("admin_email"), f["admin_password"].ToString(), f["m"].OfType<string>().Where(x => x != "").ToList(), G("currency") == "" ? "INR" : G("currency"), G("lang") == "" ? "en" : G("lang"), G("demo") == "1", "meridian", G("profile") == "minimal" ? "minimal" : "standard", "Asia/Kolkata", Person: Person(f)));
     }
 }

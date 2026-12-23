@@ -1,0 +1,164 @@
+@inherits LayoutComponentBase
+@inject IJSRuntime JS
+@inject IAuthService AuthService
+@inject ISyncService SyncService
+@inject NavigationManager Nav
+
+<div class="app-layout">
+    @if (AuthService.IsLoggedIn || isLoginPage)
+    {
+        @if (!isLoginPage)
+        {
+            <NavMenu IsOpen="isMobileMenuOpen" />
+            @if (isMobileMenuOpen)
+            {
+                <div class="sidebar-backdrop" @onclick="CloseMobileMenu"></div>
+            }
+        }
+        <div class="main-content @(isLoginPage ? "full-width" : "")">
+            @if (!isLoginPage)
+            {
+                <header class="top-bar">
+                    <div class="top-bar-left">
+                        <button type="button" class="mobile-menu-btn" @onclick="ToggleMobileMenu" aria-label="Open navigation menu">
+                            <span class="mdi mdi-menu"></span>
+                        </button>
+                        <span class="system-status-indicator">
+                            <span class="status-dot online"></span> POS Cloud Connected
+                        </span>
+                        @if (lastSyncTime.HasValue)
+                        {
+                            <span class="text-muted" style="font-size:11px;margin-left:8px;">
+                                Synced: @lastSyncTime.Value.ToString("HH:mm:ss")
+                            </span>
+                        }
+                    </div>
+                    <div class="top-bar-right flex items-center gap-3">
+                        <div class="user-profile">
+                            <span class="user-avatar mdi mdi-account-circle"></span>
+                            <div class="user-info">
+                                <span class="user-name">@(AuthService.CurrentUser?.FullName ?? "Admin")</span>
+                                <span class="user-role">@(AuthService.CurrentUser?.Role ?? "Store Admin")</span>
+                            </div>
+                        </div>
+
+                        <!-- Cloud Sync Option -->
+                        <button class="btn btn-outline btn-sm btn-sync" @onclick="HandleCloudSync" disabled="@isSyncing" title="Sync offline data to cloud database">
+                            <span class="mdi mdi-cloud-sync @(isSyncing ? "spin-sync" : "") text-accent"></span>
+                            <span>@(isSyncing ? "Syncing..." : "Sync Cloud")</span>
+                        </button>
+
+                        <!-- Logout Option -->
+                        <button class="btn btn-outline btn-sm btn-logout" @onclick="HandleLogout" title="Sign out of system">
+                            <span class="mdi mdi-logout text-danger"></span>
+                            <span>Logout</span>
+                        </button>
+                    </div>
+                </header>
+            }
+            @Body
+        </div>
+    }
+    else
+    {
+        <div class="main-content full-width">
+            @Body
+        </div>
+    }
+</div>
+
+<!-- Sync Toast Notification -->
+@if (!string.IsNullOrEmpty(syncToastMessage))
+{
+    <div class="toast-container">
+        <div class="toast @(isSyncSuccess ? "toast-success" : "toast-danger")">
+            <span class="mdi @(isSyncSuccess ? "mdi-cloud-check text-success" : "mdi-cloud-alert text-danger")" style="font-size:20px;"></span>
+            <span class="toast-message">@syncToastMessage</span>
+        </div>
+    </div>
+}
+
+
+
+@code {
+    private bool isLoginPage;
+    private bool isSyncing;
+    private bool isSyncSuccess;
+    private string syncToastMessage = "";
+    private DateTime? lastSyncTime;
+    private bool isMobileMenuOpen;
+
+    protected override void OnInitialized()
+    {
+        AuthService.OnAuthStateChanged += StateHasChanged;
+        CheckLocation();
+        Nav.LocationChanged += OnLocationChanged;
+        lastSyncTime = SyncService.GetLastSyncTime();
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        CheckLocation();
+        isMobileMenuOpen = false;
+        StateHasChanged();
+    }
+
+    private void ToggleMobileMenu() => isMobileMenuOpen = !isMobileMenuOpen;
+    private void CloseMobileMenu() => isMobileMenuOpen = false;
+
+    private void CheckLocation()
+    {
+        var relative = Nav.ToBaseRelativePath(Nav.Uri).ToLower();
+        isLoginPage = relative.StartsWith("login");
+
+        if (!AuthService.IsLoggedIn && !isLoginPage)
+        {
+            Nav.NavigateTo("login");
+        }
+    }
+
+    private async Task HandleCloudSync()
+    {
+        if (isSyncing) return;
+        isSyncing = true;
+        StateHasChanged();
+
+        await Task.Delay(500); // UI feel spin
+
+        var result = await SyncService.SyncOfflineDataAsync();
+        isSyncing = false;
+        isSyncSuccess = result.IsSuccess;
+        syncToastMessage = result.Message;
+        lastSyncTime = result.SyncTime;
+
+        StateHasChanged();
+
+        await Task.Delay(4000);
+        syncToastMessage = "";
+        StateHasChanged();
+    }
+
+    private async Task HandleLogout()
+    {
+        await AuthService.LogoutAsync();
+        Nav.NavigateTo("login");
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            try
+            {
+                await JS.InvokeVoidAsync("hideSplashScreen");
+            }
+            catch { }
+        }
+    }
+
+    public void Dispose()
+    {
+        AuthService.OnAuthStateChanged -= StateHasChanged;
+        Nav.LocationChanged -= OnLocationChanged;
+    }
+}

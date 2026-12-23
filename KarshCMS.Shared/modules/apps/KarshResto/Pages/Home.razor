@@ -1,0 +1,878 @@
+@page "/"
+@implements IAsyncDisposable
+@inject KarshRestoDataService DataService
+@inject RazorpayPaymentService Razorpay
+@inject NavigationManager Navigation
+@inject IJSRuntime Js
+@using Microsoft.Extensions.Logging
+@inject ILogger<Home> Logger
+
+<PageTitle>@_config.AppName</PageTitle>
+
+@if (!string.IsNullOrEmpty(_statusNotification))
+{
+    <div style="position: fixed; bottom: 20px; left: 20px; z-index: 9999; pointer-events: auto;">
+        <div class="global-toast" role="status" aria-live="polite" style="background: linear-gradient(135deg, #7c3aed, #4f46e5); color: white; border: none; box-shadow: 0 10px 25px rgba(124, 58, 237, 0.35); padding: 12px 16px; border-radius: 8px; display: flex; align-items: center; justify-content: space-between; gap: 12px;">
+            <span style="font-weight: 500;">@_statusNotification</span>
+            <button type="button" title="Close" aria-label="Close" style="color: white; border: none; background: transparent; font-size: 20px; cursor: pointer; padding-left: 8px; line-height: 1;" @onclick="() => _statusNotification = string.Empty">&times;</button>
+        </div>
+    </div>
+}
+
+@if (_loading && !_firstLoadCompleted)
+{
+    <div class="loader-overlay"><div class="spinner"></div></div>
+}
+
+@if (!string.IsNullOrWhiteSpace(_error))
+{
+    <div class="alert-panel">
+        <span>@_error</span>
+        <button class="btn btn-outline" type="button" disabled="@(_loading || _loadingHomeData)" @onclick="LoadHomeDataAsync">Retry</button>
+    </div>
+}
+
+<div class="delicious-site">
+    <header class="delicious-header">
+        <div class="delicious-topbar">
+            <span>☎ <a href="tel:@_config.ContactPhone">@_config.ContactPhone</a></span>
+            <span>◷ @_currentDateTime.ToString("dd MMM yyyy, hh:mm:ss tt")</span>
+        </div>
+        <div class="delicious-brandbar">
+            <a class="delicious-brand" href="#hero">
+                <img class="delicious-brand-logo" src="_content/KarshResto.Shared/restaurant-mark.svg" alt="" />
+                <span>@_config.AppName</span>
+            </a>
+            <nav aria-label="Main navigation">
+                <a href="#hero">Home</a>
+                <a href="#about">About</a>
+                <a href="#menu">Menu</a>
+                <a href="#specials">Specials</a>
+                <a href="#gallery">Gallery</a>
+                <a href="#book-table">Reservations</a>
+            </nav>
+            <a class="delicious-login delicious-book" href="login">Employee Login</a>
+        </div>
+    </header>
+
+    <section id="hero" class="delicious-hero">
+        <img src="_content/KarshResto.Shared/delicious/img/hero-carousel/hero-carousel-1.jpg" alt="Freshly prepared restaurant dish" />
+        <div class="delicious-hero-content">
+            <span class="delicious-script">Welcome to</span>
+            <h1><span>@_config.AppName</span></h1>
+            <p>@_config.HeroSubtitle</p>
+            <div class="hero-actions">
+                <a class="delicious-button" href="#menu">Our menu</a>
+                <a class="delicious-button delicious-button-outline" href="#book-table">Book a table</a>
+            </div>
+        </div>
+    </section>
+
+    <section id="about" class="delicious-section delicious-about">
+        <div class="delicious-image-frame">
+            <img src="_content/KarshResto.Shared/delicious/img/about.jpg" alt="A plated meal at @_config.AppName" />
+        </div>
+        <div class="delicious-copy">
+            <span class="delicious-kicker">About us</span>
+            <h2>Dining made memorable</h2>
+            <p>@_config.AboutContent</p>
+            <p>@_config.ServicesContent</p>
+            <a class="delicious-text-link" href="#menu">Discover our menu <span aria-hidden="true">→</span></a>
+        </div>
+    </section>
+
+    <section id="menu" class="delicious-section delicious-menu">
+        <div class="delicious-heading">
+            <span class="delicious-kicker">Explore our menu</span>
+            <h2>Handcrafted dishes</h2>
+            <p>Every plate is prepared with care from the freshest ingredients.</p>
+        </div>
+
+    <div class="category-strip">
+        @if (!_firstLoadCompleted)
+        {
+            <button class="btn btn-outline skeleton-text" style="width: 60px; height: 32px; border: none;" type="button"></button>
+            <button class="btn btn-outline skeleton-text" style="width: 80px; height: 32px; border: none;" type="button"></button>
+            <button class="btn btn-outline skeleton-text" style="width: 70px; height: 32px; border: none;" type="button"></button>
+        }
+        else
+        {
+            <button class="@MenuCategoryClass(string.Empty)" type="button" @onclick="() => _homeSelectedCategory = string.Empty">All</button>
+            @foreach (var category in _products
+                .Select(product => product.CategoryName)
+                .Where(category => !string.IsNullOrWhiteSpace(category))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(category => category))
+            {
+                <button class="@MenuCategoryClass(category)" type="button" @onclick="() => _homeSelectedCategory = category">@category</button>
+            }
+        }
+    </div>
+
+    @if (!_firstLoadCompleted)
+    {
+        <div class="menu-category">
+            <div class="skeleton-text" style="width: 120px; height: 20px; margin-bottom: 12px;"></div>
+            <div class="menu-grid">
+                @for (int i = 0; i < 4; i++)
+                {
+                    <article class="menu-card skeleton-card">
+                        <div class="menu-card-content">
+                            <div class="menu-item-image skeleton-image"></div>
+                            <div class="menu-card-copy" style="margin-left: 12px;">
+                                <div class="skeleton-text" style="width: 120px; height: 18px; margin-bottom: 8px;"></div>
+                                <div class="skeleton-text" style="width: 80px; height: 12px; margin-bottom: 6px;"></div>
+                                <div class="skeleton-text" style="width: 160px; height: 14px;"></div>
+                            </div>
+                        </div>
+                        <div class="price skeleton-text" style="width: 50px; height: 20px;"></div>
+                    </article>
+                }
+            </div>
+        </div>
+    }
+    else if (_products.Count == 0 && string.IsNullOrWhiteSpace(_error))
+    {
+        <div class="empty-state">No active menu products are configured yet.</div>
+    }
+    else
+    {
+        @foreach (var group in HomeMenuProducts()
+            .GroupBy(product => product.CategoryName)
+            .OrderBy(group => group.Key))
+        {
+            <div class="menu-category">
+                <h3>@group.Key</h3>
+                <div class="menu-grid menu-reference-grid">
+                    @foreach (var product in group)
+                    {
+                        <article class="delicious-menu-card menu-card menu-reference-item">
+                            <img class="menu-item-image menu-reference-image" src="@(string.IsNullOrWhiteSpace(product.ImageUrl) ? "_content/KarshResto.Shared/delicious/img/menu/caesar.jpg" : product.ImageUrl)" alt="@product.Name" />
+                            <div class="menu-reference-content">
+                                <div class="menu-reference-title">
+                                    <strong>@product.Name</strong>
+                                    <span>₹@product.Price.ToString("0.00")</span>
+                                </div>
+                                <p class="menu-reference-ingredients">@product.Description</p>
+                                @if (_configLoaded && _config.GuestParcelOrderingEnabled)
+                                {
+                                    <button class="delicious-button guest-menu-add" type="button" @onclick="() => AddProduct(product)">
+                                        Add to order
+                                    </button>
+                                }
+                            </div>
+                        </article>
+                    }
+                </div>
+            </div>
+        }
+    }
+    </section>
+
+    @if (_configLoaded && _config.GuestParcelOrderingEnabled)
+    {
+    <section id="guest-order" class="delicious-section guest-order-section">
+        <div class="delicious-heading">
+            <span class="delicious-kicker">Order directly</span>
+            <h2>Choose your meal</h2>
+            <p>Add dishes for parcel pickup, then pay securely to send your order to our team.</p>
+        </div>
+        <div class="guest-order-layout">
+            <div class="guest-order-cart">
+                <h3>Your selection</h3>
+                @if (_draftItems.Count == 0)
+                {
+                    <p class="guest-order-empty">Your selection is empty. Add dishes from the menu above.</p>
+                }
+                else
+                {
+                    @foreach (var item in _draftItems)
+                    {
+                        <div class="guest-order-item">
+                            <div>
+                                <strong>@item.ProductName</strong>
+                                <small>₹@item.UnitPrice.ToString("0.00") each</small>
+                            </div>
+                            <div class="guest-order-quantity">
+                                <button type="button" aria-label="Decrease @item.ProductName" @onclick="() => ChangeQuantity(item, -1)">−</button>
+                                <span>@item.Quantity</span>
+                                <button type="button" aria-label="Increase @item.ProductName" @onclick="() => ChangeQuantity(item, 1)">+</button>
+                            </div>
+                            <strong>₹@item.LineTotal.ToString("0.00")</strong>
+                        </div>
+                    }
+                    <label class="guest-parcel-option">
+                        Parcel packaging
+                        <select class="form-select" value="@_selectedParcelOptionId" @onchange="ChangeParcelOption">
+                            @if (_parcelOptions.Count == 0)
+                            {
+                                <option value="">No parcel fees configured</option>
+                            }
+                            else
+                            {
+                                @foreach (var option in _parcelOptions)
+                                {
+                                    <option value="@option.Id">@option.Name — ₹@option.Amount.ToString("0.00") per item</option>
+                                }
+                            }
+                        </select>
+                    </label>
+                    <div class="guest-order-totals">
+                        <span>Items subtotal</span><strong>₹@_draftItems.Sum(item => item.LineTotal).ToString("0.00")</strong>
+                        <span>Parcel fees</span><strong>₹@EstimateParcelAmount().ToString("0.00")</strong>
+                        <span>Estimated total</span><strong>₹@EstimateGuestTotal().ToString("0.00")</strong>
+                        <small>Final total uses current menu prices, offers, and tax rules at checkout.</small>
+                    </div>
+                }
+            </div>
+            <form class="guest-order-form" @onsubmit="PlaceOrderAsync" @onsubmit:preventDefault="true">
+                <h3>Order details</h3>
+                <p class="muted">Fulfilment: parcel pickup</p>
+                <label>
+                    Name
+                    <input class="form-control" autocomplete="name" @bind="_guestName" required maxlength="160" />
+                </label>
+                <label>
+                    Phone number
+                    <input class="form-control" type="tel" autocomplete="tel" @bind="_guestPhone" required maxlength="40" />
+                </label>
+                <label>
+                    Email address
+                    <input class="form-control" type="email" autocomplete="email" @bind="_guestEmail" required maxlength="254" />
+                </label>
+                @if (!string.IsNullOrWhiteSpace(_sidebarError))
+                {
+                    <p class="guest-order-error" role="alert">@_sidebarError</p>
+                }
+                <button class="delicious-button" type="submit" disabled="@(_busy || _draftItems.Count == 0)">
+                    @(_busy ? "Preparing checkout..." : "Continue to secure payment")
+                </button>
+            </form>
+        </div>
+    </section>
+    }
+    else if (_configLoaded)
+    {
+        <section class="delicious-section guest-order-section" aria-live="polite">
+            <p class="muted">Online parcel ordering is currently unavailable.</p>
+        </section>
+    }
+
+    <section id="specials" class="delicious-specials">
+        <div>
+            <span class="delicious-kicker">Chef's selection</span>
+            <h2>Today's special</h2>
+            <p>@_config.HeroTitle</p>
+            <a class="delicious-button" href="#book-table">Book a table</a>
+        </div>
+        <img src="_content/KarshResto.Shared/delicious/img/specials-1.jpg" alt="Chef's special dish" />
+    </section>
+
+    <section id="gallery" class="delicious-section delicious-gallery">
+        <div class="delicious-heading">
+            <span class="delicious-kicker">Our gallery</span>
+            <h2>A taste of the experience</h2>
+        </div>
+        <div class="delicious-gallery-grid">
+            @for (var galleryIndex = 1; galleryIndex <= 8; galleryIndex++)
+            {
+                <img src="_content/KarshResto.Shared/delicious/img/gallery/gallery-@(galleryIndex).jpg" alt="@_config.AppName dining experience" />
+            }
+        </div>
+    </section>
+
+@if (_lastKnownOrderStatuses.Count > 0)
+{
+    <section class="content-section" style="margin-top: 20px; padding: 20px; background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: 12px; margin-bottom: 30px;">
+        <div class="section-heading" style="margin-bottom: 12px;">
+            <div>
+                <span class="eyebrow">Status</span>
+                <h2>My Active Orders</h2>
+            </div>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px;">
+            @foreach (var pair in _lastKnownOrderStatuses)
+            {
+                <div style="display: flex; align-items: center; justify-content: space-between; background: rgba(255,255,255,0.05); padding: 12px 16px; border-radius: 8px; font-size: 0.9rem; border: 1px solid var(--border);">
+                    <div>
+                        <span style="font-weight: 500; color: var(--text);">Order #@pair.Key</span>
+                    </div>
+                    <span class="badge" style="background: @GetStatusBgColor(pair.Value); color: white; padding: 4px 12px; border-radius: 99px; font-size: 12px; font-weight: bold;">@pair.Value</span>
+                </div>
+            }
+        </div>
+    </section>
+}
+ 
+<section class="content-section delicious-offers">
+    <div class="delicious-heading">
+        <div>
+            <span class="delicious-kicker">Offers</span>
+            <h2>Current discounts</h2>
+        </div>
+    </div>
+    <div class="offer-row">
+        @foreach (var offer in _offers.Where(offer => offer.IsActive))
+        {
+            <article class="metric-card delicious-offer-card">
+                <span>@offer.Title</span>
+                <strong>@offer.DiscountPercent.ToString("0.##")%</strong>
+                <small>@FormatOfferDates(offer)</small>
+            </article>
+        }
+    </div>
+</section>
+
+<section class="delicious-section reservation-section" id="book-table">
+    <div class="delicious-heading">
+        <span class="delicious-kicker">Reservations</span>
+        <h2>Book a table</h2>
+        <p>Tell us when you would like to dine and our team will confirm your reservation.</p>
+    </div>
+    <form class="reservation-form" @onsubmit="SubmitReservationAsync" @onsubmit:preventDefault="true">
+        <label>
+            Name
+            <input class="form-control" @bind="_reservationGuestName" required />
+        </label>
+        <label>
+            Phone
+            <input class="form-control" type="tel" @bind="_reservationGuestPhone" required />
+        </label>
+        <label>
+            Date
+            <input class="form-control" type="date" @bind="_reservationDate" required />
+        </label>
+        <label>
+            Time
+            <input class="form-control" type="time" @bind="_reservationTime" required />
+        </label>
+        <label>
+            Guests
+            <input class="form-control" type="number" min="1" max="50" @bind="_reservationGuestCount" required />
+        </label>
+        <p class="muted reservation-assignment-note">Our team will assign a table and server after receiving your request.</p>
+        <label class="reservation-notes">
+            Notes
+            <textarea class="form-control" rows="2" @bind="_reservationNotes"></textarea>
+        </label>
+        <div class="reservation-submit">
+            <button class="delicious-button" type="submit" disabled="@_reservationBusy">@( _reservationBusy ? "Sending..." : "Request reservation")</button>
+            @if (!string.IsNullOrWhiteSpace(_reservationMessage))
+            {
+                <span class="reservation-message">@_reservationMessage</span>
+            }
+        </div>
+    </form>
+</section>
+
+<footer class="delicious-footer">
+    <div class="delicious-footer-grid">
+        <div>
+            <span class="delicious-footer-icon">⌖</span>
+            <h4>Address</h4>
+            <p>@_config.Address</p>
+        </div>
+        <div>
+            <span class="delicious-footer-icon">☎</span>
+            <h4>Contact</h4>
+            <p><strong>Phone:</strong> <a href="tel:@_config.ContactPhone">@_config.ContactPhone</a><br />
+                <strong>Email:</strong> <a href="mailto:@_config.ContactEmail">@_config.ContactEmail</a></p>
+        </div>
+        <div>
+            <span class="delicious-footer-icon">◷</span>
+            <h4>Opening Hours</h4>
+            <p><strong>Mon-Sat:</strong> 11AM - 23PM<br />
+                <strong>Sunday:</strong> Closed</p>
+        </div>
+        <div>
+            <h4>Follow Us</h4>
+            <div class="delicious-social-links">
+                <a href="#" aria-label="Twitter">𝕏</a>
+                <a href="#" aria-label="Facebook">f</a>
+                <a href="#" aria-label="Instagram">◎</a>
+                <a href="#" aria-label="LinkedIn">in</a>
+            </div>
+        </div>
+    </div>
+    <div class="delicious-copyright">
+        © @DateTime.Now.Year <strong>@_config.AppName</strong> All Rights Reserved
+    </div>
+</footer>
+</div>
+
+@code {
+    private AppConfig _config = new();
+    private List<Product> _products = [];
+    private List<DiscountOffer> _offers = [];
+    private readonly Dictionary<int, string> _lastKnownOrderStatuses = [];
+    private OrderNotificationTicker? _statusTicker;
+    private string _statusNotification = "";
+    private string _error = "";
+    private List<OrderDraftItem> _draftItems = [];
+    private string _selectedCategory = "";
+    private string _homeSelectedCategory = "";
+    private bool _busy;
+    private RestaurantOrder? _customerOrder;
+    private string _guestName = "";
+    private string _guestPhone = "";
+    private string _guestEmail = "";
+    private int? _selectedParcelOptionId;
+    private List<ParcelOption> _parcelOptions = [];
+    private bool _loading;
+    private bool _loadingHomeData;
+    private bool _firstLoadCompleted;
+    private bool _configLoaded;
+    private bool _guestOrderCleanupStarted;
+    private DateTime _currentDateTime = DateTime.Now;
+    private System.Threading.Timer? _clockTimer;
+    private string _reservationGuestName = "";
+    private string _reservationGuestPhone = "";
+    private DateTime _reservationDate = DateTime.Today.AddDays(1);
+    private TimeOnly _reservationTime = new(19, 0);
+    private int _reservationGuestCount = 2;
+    private string _reservationNotes = "";
+    private bool _reservationBusy;
+    private string _reservationMessage = "";
+
+    private string _sidebarError = "";
+
+    private static string GetStatusBgColor(string? status)
+    {
+        return status switch
+        {
+            OrderStatuses.Confirmed => "#2563eb",
+            OrderStatuses.FoodPreparing => "#f59e0b",
+            OrderStatuses.ReadyToServe => "#0d9488",
+            OrderStatuses.ReadyToBill => "#7c3aed",
+            OrderStatuses.PaymentSubmitted => "#0891b2",
+            OrderStatuses.BillSettled => "#16a34a",
+            OrderStatuses.CancellationRequested => "#ea580c",
+            OrderStatuses.Cancelled => "#e11d48",
+            _ => "#475569"
+        };
+    }
+
+    private async Task LoadHomeDataAsync()
+    {
+        if (_loadingHomeData)
+        {
+            return;
+        }
+
+        _loadingHomeData = true;
+        _loading = true;
+        _error = "";
+        try
+        {
+            _products = await DataService.GetProductsAsync(activeOnly: true)
+                .WaitAsync(TimeSpan.FromSeconds(15));
+            _firstLoadCompleted = true;
+            _loading = false;
+            await InvokeAsync(StateHasChanged);
+
+            var sectionErrors = await Task.WhenAll(
+                LoadHomeSectionAsync(
+                    DataService.GetAppConfigAsync,
+                    value =>
+                    {
+                        _config = value;
+                        _configLoaded = true;
+                    },
+                    "restaurant details"),
+                LoadHomeSectionAsync(
+                    DataService.GetDiscountOffersAsync,
+                    value => _offers = value,
+                    "current offers"),
+                LoadHomeSectionAsync(
+                    () => DataService.GetParcelOptionsAsync(activeOnly: true),
+                    value =>
+                    {
+                        _parcelOptions = value;
+                        _selectedParcelOptionId = value.FirstOrDefault()?.Id;
+                        ApplyOrderTypeLogic();
+                    },
+                    "parcel options"));
+
+            var failedSections = sectionErrors.Where(error => error is not null).ToArray();
+            if (failedSections.Length > 0)
+            {
+                _error = $"Menu loaded, but {string.Join(", ", failedSections)} could not be loaded. Retry to update the restaurant information.";
+            }
+
+            StartGuestOrderCleanup();
+        }
+        catch (TimeoutException)
+        {
+            Logger.LogWarning("Homepage menu loading timed out.");
+            _error = "The menu is taking too long to load. Check the database connection and retry.";
+        }
+        catch (Exception exception)
+        {
+            Logger.LogError(exception, "Could not load homepage menu data from the database.");
+            _error = "Could not load the menu. Check the database connection and retry.";
+        }
+        finally
+        {
+            _loading = false;
+            _loadingHomeData = false;
+            _firstLoadCompleted = true;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private async Task<string?> LoadHomeSectionAsync<T>(
+        Func<Task<T>> load,
+        Action<T> apply,
+        string sectionName)
+    {
+        try
+        {
+            var value = await load().WaitAsync(TimeSpan.FromSeconds(15));
+            apply(value);
+            return null;
+        }
+        catch (Exception exception)
+        {
+            Logger.LogWarning(exception, "Could not load homepage {Section}.", sectionName);
+            return sectionName;
+        }
+    }
+
+    private void StartGuestOrderCleanup()
+    {
+        if (_guestOrderCleanupStarted)
+        {
+            return;
+        }
+
+        _guestOrderCleanupStarted = true;
+        _ = CleanupStaleGuestOrdersAsync();
+    }
+
+    private async Task CleanupStaleGuestOrdersAsync()
+    {
+        try
+        {
+            await DataService.CleanupStaleGuestOrdersAsync();
+        }
+        catch (Exception exception)
+        {
+            Logger.LogWarning(exception, "Could not clean up stale guest orders after homepage load.");
+        }
+    }
+
+    private async Task SubmitReservationAsync()
+    {
+        _reservationBusy = true;
+        _reservationMessage = "";
+        try
+        {
+            var reservationAt = _reservationDate.Date.Add(_reservationTime.ToTimeSpan());
+
+            await DataService.CreateTableReservationAsync(new TableReservation
+            {
+                GuestName = _reservationGuestName,
+                GuestPhone = _reservationGuestPhone,
+                ReservationAt = reservationAt,
+                GuestCount = _reservationGuestCount,
+                TableId = null,
+                Notes = _reservationNotes
+            });
+
+            _reservationMessage = "Reservation request received. We will confirm it shortly.";
+            _reservationGuestName = "";
+            _reservationGuestPhone = "";
+            _reservationNotes = "";
+        }
+        catch (Exception exception)
+        {
+            _reservationMessage = exception.Message;
+        }
+        finally
+        {
+            _reservationBusy = false;
+        }
+    }
+
+    private IEnumerable<Product> FilteredProducts()
+    {
+        return string.IsNullOrWhiteSpace(_selectedCategory)
+            ? _products
+            : _products.Where(product => product.CategoryName == _selectedCategory);
+    }
+
+    private IEnumerable<Product> HomeMenuProducts()
+    {
+        return string.IsNullOrWhiteSpace(_homeSelectedCategory)
+            ? _products
+            : _products.Where(product => string.Equals(product.CategoryName, _homeSelectedCategory, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private string MenuCategoryClass(string category)
+    {
+        var selected = string.IsNullOrWhiteSpace(_homeSelectedCategory)
+            ? string.IsNullOrWhiteSpace(category)
+            : string.Equals(category, _homeSelectedCategory, StringComparison.OrdinalIgnoreCase);
+
+        return selected ? "active" : string.Empty;
+    }
+
+    private void ApplyOrderTypeLogic()
+    {
+        var defaultParcelOption = _parcelOptions.FirstOrDefault(option => option.Id == _selectedParcelOptionId)
+            ?? _parcelOptions.FirstOrDefault(option => option.IsActive);
+
+        foreach (var item in _draftItems)
+        {
+            item.ParcelOptionId = defaultParcelOption?.Id;
+            item.ParcelQuantity = defaultParcelOption is null ? 0 : item.Quantity;
+        }
+    }
+
+    private void AddProduct(Product product)
+    {
+        var existing = _draftItems.FirstOrDefault(item => item.ProductId == product.Id);
+        if (existing is not null)
+        {
+            existing.Quantity++;
+            ApplyOrderTypeLogic();
+            return;
+        }
+
+        _draftItems.Add(new OrderDraftItem
+        {
+            ProductId = product.Id,
+            ProductName = product.Name,
+            CategoryName = product.CategoryName,
+            UnitPrice = product.Price,
+            Quantity = 1,
+            ParcelQuantity = 0
+        });
+        ApplyOrderTypeLogic();
+    }
+
+    private void ChangeQuantity(OrderDraftItem item, int delta)
+    {
+        item.Quantity += delta;
+        if (item.Quantity <= 0)
+        {
+            _draftItems.Remove(item);
+        }
+        else
+        {
+            ApplyOrderTypeLogic();
+        }
+    }
+
+    private void ChangeParcel(OrderDraftItem item, int delta)
+    {
+        if (item.ParcelOptionId is null && item.ParcelQuantity + delta > 0)
+        {
+            _sidebarError = "Select a parcel option first.";
+            return;
+        }
+
+        item.ParcelQuantity = Math.Max(0, item.ParcelQuantity + delta);
+    }
+
+    private void ClearDraft()
+    {
+        _draftItems.Clear();
+    }
+
+    private void ChangeParcelOption(ChangeEventArgs args)
+    {
+        _selectedParcelOptionId = int.TryParse(args.Value?.ToString(), out var id) ? id : null;
+        ApplyOrderTypeLogic();
+    }
+
+    private decimal EstimateParcelAmount()
+    {
+        if (!_selectedParcelOptionId.HasValue)
+        {
+            return 0m;
+        }
+
+        var option = _parcelOptions.FirstOrDefault(candidate => candidate.Id == _selectedParcelOptionId.Value);
+        return option is null ? 0m : option.Amount * _draftItems.Sum(item => item.Quantity);
+    }
+
+    private decimal EstimateGuestTotal()
+    {
+        var subtotal = _draftItems.Sum(item => item.LineTotal);
+        var activeDiscount = _offers
+            .Where(offer => offer.IsActive
+                && (!offer.StartsOn.HasValue || offer.StartsOn.Value.Date <= DateTime.Today)
+                && (!offer.EndsOn.HasValue || offer.EndsOn.Value.Date >= DateTime.Today))
+            .Select(offer => offer.DiscountPercent)
+            .DefaultIfEmpty(0m)
+            .Max();
+        var taxableAmount = Math.Max(0m, subtotal - decimal.Round(subtotal * activeDiscount / 100m, 2)) + EstimateParcelAmount();
+        return decimal.Round(taxableAmount * (1m + (_config.TaxPercent + _config.ServiceChargePercent) / 100m), 2);
+    }
+
+    private async Task PlaceOrderAsync()
+    {
+        _busy = true;
+        _sidebarError = "";
+        try
+        {
+            if (_draftItems.Count == 0)
+            {
+                _sidebarError = "Add at least one menu item before continuing.";
+                return;
+            }
+
+            if (!_configLoaded || !_config.GuestParcelOrderingEnabled)
+            {
+                _sidebarError = "Online parcel ordering is currently unavailable.";
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(_guestName) || string.IsNullOrWhiteSpace(_guestPhone) || string.IsNullOrWhiteSpace(_guestEmail))
+            {
+                _sidebarError = "Name, phone number, and email address are required to place an order.";
+                return;
+            }
+
+            _loading = true;
+            await Razorpay.ValidateConfigurationAsync();
+            _customerOrder = await DataService.CreateAnonymousParcelOrderAsync(_draftItems, _guestName, _guestPhone, _guestEmail);
+            
+            _sidebarError = "";
+            _error = "";
+            Navigation.NavigateTo($"razorpay-checkout/{_customerOrder.Id}");
+        }
+        catch (Exception exception)
+        {
+            _sidebarError = exception.Message;
+            _customerOrder = null;
+        }
+        finally
+        {
+            _busy = false;
+            _loading = false;
+        }
+    }
+
+    private string CategoryClass(string category) => category == _selectedCategory ? "active" : "";
+
+    private static string FormatOfferDates(DiscountOffer offer)
+    {
+        if (offer.StartsOn is null && offer.EndsOn is null)
+        {
+            return "Always available";
+        }
+
+        var start = offer.StartsOn?.ToString("dd MMM") ?? "Now";
+        var end = offer.EndsOn?.ToString("dd MMM") ?? "Open";
+        return $"{start} to {end}";
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _ = LoadHomeDataAsync();
+
+            _clockTimer = new System.Threading.Timer(_ =>
+            {
+                _currentDateTime = DateTime.Now;
+                _ = InvokeAsync(StateHasChanged);
+            }, null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+
+            try
+            {
+                var storedStr = await Js.InvokeAsync<string>("localStorage.getItem", "karsh_resto_active_orders");
+                if (!string.IsNullOrWhiteSpace(storedStr))
+                {
+                    var savedOrders = System.Text.Json.JsonSerializer.Deserialize<int[]>(storedStr);
+                    if (savedOrders != null && savedOrders.Length > 0)
+                    {
+                        foreach (var id in savedOrders)
+                        {
+                            _lastKnownOrderStatuses[id] = OrderStatuses.Confirmed;
+                        }
+                        StateHasChanged();
+                    }
+                }
+            }
+            catch
+            {
+                // Ignore parse errors from JS
+            }
+
+            _statusTicker = new OrderNotificationTicker(TimeSpan.FromSeconds(5));
+            _statusTicker.Start(async () =>
+            {
+                if (_lastKnownOrderStatuses.Count == 0) return;
+
+                var orderIds = _lastKnownOrderStatuses.Keys.ToList();
+                var activeOrders = await DataService.PollOrderStatusesAsync(orderIds);
+                var toRemove = new List<int>();
+
+                bool stateChanged = false;
+                foreach (var id in orderIds)
+                {
+                    if (activeOrders.TryGetValue(id, out var newStatus))
+                    {
+                        var oldStatus = _lastKnownOrderStatuses[id];
+                        if (oldStatus != newStatus)
+                        {
+                            _lastKnownOrderStatuses[id] = newStatus;
+                            _statusNotification = $"Order #{id} is now {newStatus}";
+                            stateChanged = true;
+                            
+                            try
+                            {
+                                await Js.InvokeVoidAsync("eval", "new Audio('/sounds/chime.mp3').play().catch(e=>console.log(e))");
+                            }
+                            catch { }
+                        }
+
+                        if (newStatus == OrderStatuses.BillSettled || newStatus == OrderStatuses.Cancelled)
+                        {
+                            toRemove.Add(id);
+                        }
+                    }
+                    else
+                    {
+                        toRemove.Add(id);
+                    }
+                }
+
+                if (toRemove.Count > 0)
+                {
+                    foreach (var id in toRemove)
+                    {
+                        _lastKnownOrderStatuses.Remove(id);
+                    }
+                    
+                    var remaining = _lastKnownOrderStatuses.Keys.ToArray();
+                    try
+                    {
+                        var updatedStr = System.Text.Json.JsonSerializer.Serialize(remaining);
+                        await Js.InvokeVoidAsync("localStorage.setItem", "karsh_resto_active_orders", updatedStr);
+                    }
+                    catch { }
+                    
+                    stateChanged = true;
+                }
+
+                if (stateChanged)
+                {
+                    await InvokeAsync(StateHasChanged);
+                }
+            });
+        }
+    }
+
+    async ValueTask IAsyncDisposable.DisposeAsync()
+    {
+        _clockTimer?.Dispose();
+        if (_statusTicker is not null)
+        {
+            await _statusTicker.DisposeAsync();
+        }
+    }
+}

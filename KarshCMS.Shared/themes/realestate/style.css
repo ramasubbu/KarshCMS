@@ -18,4 +18,7 @@ h1,h2{font-weight:750;letter-spacing:-.03em}
 .row-footer{background:#1d1b45;color:#e9dff0;border:0}
 .row-footer a,.row-footer .menu a{color:#e9dff0}
 .row-footer .menu a[aria-current]{background:none;text-decoration:underline}
+.product>a>b,.product>.price,.product>form{padding:0 1.1rem}
+.product .price strong{margin:0;padding:.2rem .7rem;display:inline-block}
+.product>form{padding-top:.5rem}
 .row-footer::before,body:not(.path-front) .row-header::after{content:"";display:block;height:18px;background:url(pattern.svg) 0 0/70px 18px repeat-x}

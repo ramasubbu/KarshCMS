@@ -1,0 +1,119 @@
+@page "/settings/templates"
+@using KarshRetailer.Shared.Models
+@using KarshRetailer.Shared.Services
+@inject IBillTemplateService TemplateService
+@inject JsInteropService JsInterop
+
+<PageTitle>Bill Templates - Karsh Retailer</PageTitle>
+
+<div class="page-header">
+    <h1><span class="header-icon mdi mdi-file-cog"></span> Bill Templates</h1>
+    <button class="btn btn-primary" @onclick="ShowAdd"><span class="mdi mdi-plus"></span> New Template</button>
+</div>
+
+<div class="page-content animate-fade-in">
+    <div class="grid-2">
+        <!-- Templates List -->
+        <div>
+            <div class="card">
+                <div class="card-header"><h3>Templates</h3></div>
+                <div class="card-body" style="padding:0;">
+                    @foreach (var t in templates)
+                    {
+                        <div class="product-search-item" @onclick="() => SelectTemplate(t)" style="@(selectedTemplate?.Id == t.Id ? "background:rgba(6,182,212,0.08);" : "")">
+                            <div>
+                                <div style="color:var(--text-primary);font-weight:500;">
+                                    @t.Name
+                                    @if (t.IsDefault) { <span class="badge badge-primary" style="margin-left:8px;">Default</span> }
+                                </div>
+                                <div style="font-size:11px;color:var(--text-muted);">@t.PaperWidth mm · @t.HeaderText</div>
+                            </div>
+                            <div class="flex gap-2">
+                                @if (!t.IsDefault)
+                                {
+                                    <button class="btn btn-ghost btn-sm" title="Set Default" @onclick="() => SetDefault(t.Id)" @onclick:stopPropagation><span class="mdi mdi-star-outline"></span></button>
+                                    <button class="btn btn-ghost btn-sm" title="Delete" @onclick="() => Delete(t.Id)" @onclick:stopPropagation><span class="mdi mdi-delete text-danger"></span></button>
+                                }
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <!-- Template Editor / Preview -->
+        <div>
+            @if (selectedTemplate != null)
+            {
+                <div class="card">
+                    <div class="card-header"><h3>Edit: @selectedTemplate.Name</h3></div>
+                    <div class="card-body">
+                        <div class="form-group"><label class="form-label">Template Name</label><input type="text" class="form-control" @bind="selectedTemplate.Name" /></div>
+                        <div class="form-group"><label class="form-label">Header Text (Shop Name)</label><input type="text" class="form-control" @bind="selectedTemplate.HeaderText" /></div>
+                        <div class="form-group"><label class="form-label">Sub Header</label><input type="text" class="form-control" @bind="selectedTemplate.SubHeaderText" placeholder="e.g., Your Trusted Partner" /></div>
+                        <div class="form-group"><label class="form-label">Address</label><input type="text" class="form-control" @bind="selectedTemplate.AddressText" /></div>
+                        <div class="form-group"><label class="form-label">Phone</label><input type="text" class="form-control" @bind="selectedTemplate.PhoneText" /></div>
+                        <div class="form-group"><label class="form-label">GST Number</label><input type="text" class="form-control" @bind="selectedTemplate.GSTNumber" /></div>
+                        <div class="form-group"><label class="form-label">Footer Text</label><input type="text" class="form-control" @bind="selectedTemplate.FooterText" /></div>
+                        <div class="form-group"><label class="form-label">Terms Text</label><textarea class="form-control" @bind="selectedTemplate.TermsText" placeholder="Terms & conditions..."></textarea></div>
+                        <div class="form-group">
+                            <label class="form-label">Paper Width</label>
+                            <select class="form-control" @bind="selectedTemplate.PaperWidth">
+                                <option value="58">58mm (2 inch)</option>
+                                <option value="80">80mm (3 inch)</option>
+                            </select>
+                        </div>
+                        <div class="flex gap-2">
+                            <button class="btn btn-primary" @onclick="SaveTemplate"><span class="mdi mdi-check"></span> Save</button>
+                            <button class="btn btn-outline" @onclick="PreviewTemplate"><span class="mdi mdi-eye"></span> Preview</button>
+                        </div>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="card">
+                    <div class="card-body">
+                        <div class="empty-state">
+                            <div class="empty-state-icon mdi mdi-file-document-edit"></div>
+                            <div class="empty-state-text">Select a template to edit or create a new one.</div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    private List<BillTemplate> templates = new();
+    private BillTemplate? selectedTemplate;
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    private async Task Load() { templates = (await TemplateService.GetAllAsync()).ToList(); }
+
+    private void ShowAdd() { selectedTemplate = new BillTemplate { Name = "New Template" }; }
+    private void SelectTemplate(BillTemplate t) { selectedTemplate = new BillTemplate { Id = t.Id, Name = t.Name, HeaderText = t.HeaderText, SubHeaderText = t.SubHeaderText, AddressText = t.AddressText, PhoneText = t.PhoneText, GSTNumber = t.GSTNumber, FooterText = t.FooterText, TermsText = t.TermsText, PaperWidth = t.PaperWidth, IsDefault = t.IsDefault }; }
+
+    private async Task SaveTemplate()
+    {
+        if (selectedTemplate == null) return;
+        if (selectedTemplate.Id == 0) await TemplateService.CreateAsync(selectedTemplate);
+        else await TemplateService.UpdateAsync(selectedTemplate);
+        await Load();
+    }
+
+    private async Task SetDefault(int id) { await TemplateService.SetDefaultAsync(id); await Load(); }
+    private async Task Delete(int id) { await TemplateService.DeleteAsync(id); selectedTemplate = null; await Load(); }
+
+    private async Task PreviewTemplate()
+    {
+        if (selectedTemplate == null) return;
+        var sampleBill = new { billNumber = "KR000001", billDate = DateTime.Now, customerName = "Sample Customer", customerPhone = "9876543210",
+            items = new[] { new { productName = "Product A", quantity = 2m, unitPrice = 150m, totalAmount = 300m }, new { productName = "Product B", quantity = 1m, unitPrice = 250m, totalAmount = 250m } },
+            subTotal = 550m, taxAmount = 0m, discountAmount = 0m, totalAmount = 550m, paidAmount = 550m, paymentMethod = "Cash" };
+        var template = new { headerText = selectedTemplate.HeaderText, subHeaderText = selectedTemplate.SubHeaderText, addressText = selectedTemplate.AddressText, phoneText = selectedTemplate.PhoneText, gstNumber = selectedTemplate.GSTNumber, footerText = selectedTemplate.FooterText, termsText = selectedTemplate.TermsText, paperWidth = selectedTemplate.PaperWidth };
+        await JsInterop.PrintBillAsync(sampleBill, template);
+    }
+}

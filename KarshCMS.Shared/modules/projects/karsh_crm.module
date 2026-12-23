@@ -1,0 +1,285 @@
+# Made from the project KarshCRM. Its own sign-in tables are not here: every person is a KarshCMS user.
+name: Karsh CRM
+package: Karsh projects
+description: Leads, customers, contacts, deals, activities, campaigns and support from the KarshCRM project.
+home: /apps/karsh_crm
+tagline: Every lead has a next step.
+
+# ---- the application's own lists
+entity kcrm_companies "Company" "Companies" title=name group="Setup"
+  name text "Company" required
+  country text "Country"
+  status status(Active|Inactive) "Status"
+  gstin text "GSTIN"
+  city text "City"
+  industry text "Industry"
+
+entity kcrm_branches "Branch" "Branches" title=name group="Setup"
+  name text "Branch" required
+  company text "Company"
+  location text "Location"
+  status status(Active|Inactive) "Status"
+  users int "Team size"
+  region text "Region"
+
+entity kcrm_workflows "Workflow" "Workflows" title=name group="Setup"
+  name text "Workflow" required
+  trigger text "When"
+  action text "Then"
+  module text "Module"
+  status status(Active|Paused) "Status"
+  runs int "Runs"
+
+entity kcrm_reports "Saved report" "Saved reports" title=name group="Setup"
+  name text "Report" required
+  category text "Category"
+  updated date "Last updated"
+  period text "Period"
+  status status(Ready|Scheduled|Processing) "Status"
+  action text "Action"
+
+entity kcrm_notifications "Notification" "Notifications" title=name date=when group="Setup"
+  name text "Notification" required
+  details long "Details"
+  category text "Category"
+  when datetime "When"
+  status status(Unread|Read|Archived) "Status"
+  priority text "Priority"
+
+entity kcrm_integrations "Integration" "Integrations" title=name group="Setup"
+  name text "Integration" required
+  type text "Category"
+  status status(Connected|Not connected|Coming soon) "Status"
+  updated date "Last checked"
+  account text "Account"
+  health text "Health"
+
+entity kcrm_settings "Setting" "Settings" title=name group="Setup"
+  name text "Setting" required
+  module text "Module"
+  value long "Value"
+  type text "Configuration"
+  status status(Active|Inactive) "Status"
+  updated text "Last updated"
+
+entity kcrm_leads "Lead" "Leads" title=name date=entry_date submit=anonymous cta="Ask us to call you" thanks="Thank you. We have received it." owner
+  name text "Lead name" required
+  company ref(kcrm_customers) "Company"
+  source text "Source"
+  status status(New|Assigned|Contacted|Qualified|Proposal|Won|Lost|Disqualified) "Status" private
+  value money "Estimated value"
+  email email "Email"
+  notes long "Notes"
+  entry_date date "Date" default=today
+
+entity kcrm_customers "Customer" "Customers" title=name
+  name text "Customer name" required
+  type text "Customer type"
+  status status(Active|Onboarding|At risk|Inactive) "Status"
+  value money "Lifetime value"
+  email email "Email"
+  phone phone "Phone"
+  notes long "Notes"
+
+entity kcrm_contacts "Contact" "Contacts" title=name
+  name text "Contact name" required
+  company ref(kcrm_customers) "Customer"
+  role text "Contact role"
+  email email "Email"
+  phone phone "Phone"
+  status status(Active|Inactive) "Status"
+  notes long "Notes"
+
+entity kcrm_opportunities "Opportunity" "Opportunities" title=name group="Setup"
+  name text "Opportunity" required
+  company ref(kcrm_customers) "Customer"
+  amount money "Deal value"
+  stage status(Discovery|Qualified|Proposal|Negotiation|Won|Lost) "Stage"
+  probability int "Probability %"
+  owner user "Owner"
+  notes long "Notes"
+
+entity kcrm_activities "Activity" "Activities" title=name date=due
+  name text "Activity" required
+  company ref(kcrm_customers) "Related to"
+  type text "Type"
+  due datetime "Date & time"
+  owner user "Owner"
+  status status(Planned|Completed|Cancelled) "Status"
+  notes long "Notes"
+
+entity kcrm_tasks "Task" "Tasks" title=name date=due
+  name text "Task" required
+  company ref(kcrm_customers) "Related to"
+  priority select(Low|Normal|High|Urgent) "Priority"
+  due date "Due date"
+  owner user "Assigned to"
+  status status(Open|In progress|Completed|Overdue) "Status"
+  notes long "Notes"
+
+entity kcrm_campaigns "Campaign" "Campaigns" title=name date=end_date
+  name text "Campaign" required
+  type text "Channel"
+  budget money "Budget"
+  reach text "Audience"
+  status status(Draft|Active|Paused|Completed) "Status"
+  end_date date "End date"
+  notes long "Notes"
+
+entity kcrm_segments "Segment" "Segments" title=name
+  name text "Segment" required
+  type text "Audience"
+  count text "Members"
+  value money "Revenue"
+  rule text "Segment type"
+  status status(Active|Paused) "Status"
+  notes long "Notes"
+
+entity kcrm_products "Products & service" "Products & Services" title=name
+  name text "Product or service" required
+  type text "Category"
+  price money "Price"
+  tax text "GST rate"
+  status status(Active|Inactive) "Status"
+  billing text "Billing model"
+  notes long "Notes"
+
+entity kcrm_quotations "Quotation" "Quotations" title=name date=due
+  name text "Quotation #" required
+  company ref(kcrm_customers) "Customer"
+  amount money "Total value"
+  status status(Draft|Pending approval|Approved|Sent|Accepted|Rejected) "Status"
+  due date "Valid until"
+  owner user "Owner"
+  notes long "Notes"
+
+entity kcrm_orders "Sales order" "Sales Orders" title=name date=due
+  name text "Order #" required
+  company ref(kcrm_customers) "Customer"
+  amount money "Order value"
+  status status(Confirmed|Processing|Onboarding|Completed|Cancelled) "Status"
+  due date "Order date"
+  details text "Description"
+  notes long "Notes"
+
+entity kcrm_tickets "Support ticket" "Support Tickets" title=name date=due
+  name text "Ticket" required
+  company ref(kcrm_customers) "Customer"
+  subject text "Subject"
+  priority select(Low|Normal|High|Urgent) "Priority"
+  status status(Open|In progress|Waiting on customer|Resolved|Closed) "Status"
+  due date "Created"
+  notes long "Notes"
+
+entity kcrm_contracts "Contracts & renewal" "Contracts & Renewals" title=name date=due
+  name text "Contract" required
+  company ref(kcrm_customers) "Customer"
+  amount money "Contract value"
+  status status(Active|Renewal due|Renewed|Expired) "Status"
+  due date "Renewal date"
+  type text "Term"
+  notes long "Notes"
+
+entity kcrm_documents "Document" "Documents" title=name date=uploaded
+  name text "Document" required
+  company ref(kcrm_customers) "Customer"
+  type text "Type"
+  size text "File size"
+  uploaded date "Uploaded"
+  owner user "Owner"
+  notes long "Notes"
+
+entity kcrm_communications "Communication" "Communications" title=name date=due
+  name text "Message" required
+  channel text "Channel"
+  company ref(kcrm_customers) "Customer"
+  status status(Draft|Queued|Sent|Delivered|Failed) "Status"
+  due datetime "Scheduled"
+  owner user "Owner"
+  notes long "Notes"
+
+entity kcrm_portal "Customer portal" "Portal users" title=name
+  name text "Customer" required
+  status status(Invited|Active|Suspended) "Access"
+  users int "Users"
+  email email "Primary email"
+  type text "Account type"
+  last_seen text "Last active"
+  notes long "Notes"
+
+entity kcrm_commissions "Sales commission" "Commissions" title=name
+  name text "Commission" required
+  owner user "Salesperson"
+  amount money "Commission amount"
+  status status(Pending|Approved|Paid|Reversed) "Status"
+  period text "Period"
+  type text "Plan"
+  notes long "Notes"
+
+entity kcrm_taxation "GST & Tax settings" "Tax rules" title=name date=updated group="Setup"
+  name text "Tax profile" required
+  type text "Tax type"
+  rate text "Rate"
+  scope text "Applies to"
+  status status(Active|Inactive) "Status"
+  updated date "Last updated"
+  notes long "Notes"
+
+# ---- rules
+
+# ---- figures and reports
+kpi "Leads: new" count kcrm_leads where status = 'New'
+chart "Leads by status" kcrm_leads by status
+kpi "Opportunities: discovery" count kcrm_opportunities where stage = 'Discovery'
+chart "Opportunities by stage" kcrm_opportunities by stage
+kpi "Customers: active" count kcrm_customers where status = 'Active'
+chart "Customers by status" kcrm_customers by status
+kpi "Activities: planned" count kcrm_activities where status = 'Planned'
+chart "Activities by status" kcrm_activities by status
+kpi "Tasks: open" count kcrm_tasks where status = 'Open'
+chart "Tasks by status" kcrm_tasks by status
+kpi "Campaigns: draft" count kcrm_campaigns where status = 'Draft'
+chart "Campaigns by status" kcrm_campaigns by status
+report "Leads" kcrm_leads columns name,company,source,status,entry_date,value sum value
+report "Leads by status" kcrm_leads by status
+report "Leads by company" kcrm_leads by company
+report "Customers" kcrm_customers columns name,type,status,phone,value sum value
+report "Customers by status" kcrm_customers by status
+report "Contacts" kcrm_contacts columns name,company,role,phone,status
+report "Opportunities" kcrm_opportunities columns name,company,stage,probability,owner,amount sum amount
+report "Opportunities by stage" kcrm_opportunities by stage sum amount
+report "Opportunities by company" kcrm_opportunities by company sum amount
+report "Activities" kcrm_activities columns name,company,type,due,owner,status
+report "Activities by status" kcrm_activities by status
+report "Activities by company" kcrm_activities by company
+report "Tasks" kcrm_tasks columns name,company,priority,due,owner,status
+report "Tasks by status" kcrm_tasks by status
+report "Tasks by company" kcrm_tasks by company
+report "Campaigns" kcrm_campaigns columns name,type,reach,status,end_date,budget sum budget
+report "Campaigns by status" kcrm_campaigns by status
+report "Segments" kcrm_segments columns name,type,count,rule,status,value sum value
+report "Products & Services" kcrm_products columns name,type,tax,status,billing,price
+report "Quotations" kcrm_quotations columns name,company,status,due,owner,amount sum amount
+report "Sales Orders" kcrm_orders columns name,company,status,due,details,amount sum amount
+report "Support Tickets" kcrm_tickets columns name,company,subject,priority,status,due
+report "Contracts & Renewals" kcrm_contracts columns name,company,status,due,type,amount sum amount
+report "Documents" kcrm_documents columns name,company,type,size,uploaded,owner
+report "Communications" kcrm_communications columns name,channel,company,status,due,owner
+report "Portal users" kcrm_portal columns name,status,users,type
+report "Commissions" kcrm_commissions columns name,owner,status,period,type,amount sum amount
+
+# ---- working screens
+screen "Today" todo items="Leads: kcrm_leads where status = 'New'; Activities: kcrm_activities where status = 'Planned'; Tasks: kcrm_tasks where status = 'Open'; Campaigns: kcrm_campaigns where status = 'Draft'; Quotations: kcrm_quotations where status = 'Draft'; Support Tickets: kcrm_tickets where status = 'Open'; Communications: kcrm_communications where status = 'Draft'; Commissions: kcrm_commissions where status = 'Pending'" about="Everything waiting for you"
+screen "Lead board" flow of=kcrm_leads states="New>Assigned>Contacted>Qualified>Proposal>Won" skip="Lost,Disqualified" show=company,value,entry_date about="Move each lead to its next step"
+screen "Opportunity board" flow of=kcrm_opportunities states="Discovery>Qualified>Proposal>Negotiation>Won" skip="Lost" show=company,amount,owner about="Move each opportunity to its next step"
+screen "Customer board" flow of=kcrm_customers states="Active>Onboarding>At risk" skip="Inactive" show=value,phone about="Move each customer to its next step"
+screen "Customer file" profile of=kcrm_customers show=name,type,status,value,email,phone about="Everything about one customer, in order of time"
+screen "Lead file" profile of=kcrm_leads show=name,company,source,status,value,email about="Everything about one lead, in order of time"
+screen "Leads month by month" pivot of=kcrm_leads rows=company cols=entry_date about="Totals for each month"
+screen "Activities month by month" pivot of=kcrm_activities rows=company cols=due about="Totals for each month"
+screen "Tasks month by month" pivot of=kcrm_tasks rows=company cols=due about="Totals for each month"
+
+# ---- people
+role "Karsh CRM manager" view,create,edit,delete: kcrm_leads, kcrm_customers, kcrm_contacts, kcrm_opportunities, kcrm_activities, kcrm_tasks, kcrm_campaigns, kcrm_segments, kcrm_products, kcrm_quotations, kcrm_orders, kcrm_tickets, kcrm_contracts, kcrm_documents, kcrm_communications, kcrm_portal, kcrm_commissions, kcrm_taxation
+role "Karsh CRM staff" view,create,edit: kcrm_leads, kcrm_customers, kcrm_contacts, kcrm_activities, kcrm_tasks, kcrm_campaigns, kcrm_segments, kcrm_products, kcrm_quotations, kcrm_orders, kcrm_tickets, kcrm_contracts, kcrm_documents, kcrm_communications, kcrm_portal, kcrm_commissions; view: kcrm_opportunities, kcrm_taxation
+ai "Summarise this lead" on kcrm_leads "Summarise this record in five short points for the person handling it, then suggest the next step. Use only what the record says."

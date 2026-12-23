@@ -1,0 +1,338 @@
+@page "/"
+@layout SiteLayout
+@implements IDisposable
+@inject IParlourService ParlourService
+@inject ILogger<Home> Logger
+
+<PageTitle>Lakshmi Parlour | Thoughtful beauty, beautifully you</PageTitle>
+<HeadContent>
+    <meta name="description" content="Discover thoughtful beauty services at Lakshmi Parlour. Book appointments from Bengaluru or anywhere in India." />
+    <meta name="theme-color" content="#fbf7f2" />
+</HeadContent>
+
+<main class="home-page">
+        <section class="hero home-hero-banner has-banner" id="home">
+            <img class="page-hero-media" src="_content/LakshmiBeautyParlour.Shared/images/bridal-beauty.jpg" alt="" />
+            <div class="hero-copy">
+                @if (_loadingData) { <LoadingNotice /> }
+                <p class="eyebrow eyebrow-light"><span class="eyebrow-line"></span> @(HomePageContent?.Eyebrow ?? "Lakshmi Parlour · Bengaluru")</p>
+                <h1>@(HomePageContent?.Title ?? "Beauty that feels")<br /><em>@(HomePageContent?.Accent ?? "elegant, personal, and unforgettable.")</em></h1>
+                <p class="hero-intro">@(HomePageContent?.Intro ?? "Bridal, makeup, hair, and skin services crafted with professional care, thoughtful detailing, and a warm experience for every occasion.")</p>
+                @if (!string.IsNullOrWhiteSpace(HomePageContent?.Body))
+                {
+                    <p class="hero-intro hero-extra">@HomePageContent.Body</p>
+                }
+                <div class="hero-attention" aria-label="Highlights">
+                    <span class="hero-attention-badge"><strong>Now booking</strong> bridal &amp; occasion appointments</span>
+                    <span class="hero-attention-pill">Personal consultation</span>
+                    <span class="hero-attention-pill">Premium care &amp; hygiene</span>
+                    <span class="hero-attention-pill">Signature looks for every event</span>
+                </div>
+                <p class="hero-highlight-callout"><strong>Special highlight:</strong> Plan your bridal, engagement, or festive look with expert guidance and a finish tailored beautifully to you.</p>
+                <div class="hero-actions">
+                    <a class="button button-dark" href="booking">Book your appointment <span aria-hidden="true">↗</span></a>
+                    <a class="text-link" href="#promotions">View offers &amp; highlights <span aria-hidden="true">↓</span></a>
+                </div>
+            </div>
+            <div class="hero-art">
+                <div class="hero-art-frame">
+                    <img class="home-default-photo" src="_content/LakshmiBeautyParlour.Shared/images/makeup-artist.jpg" alt="Professional makeup artist at Lakshmi Parlour" />
+                    <span class="art-caption">Signature artistry &amp; care <span aria-hidden="true">✳</span></span>
+                </div>
+                <div class="floating-seal" aria-label="Professional beauty care">
+                    <span aria-hidden="true">✳</span>
+                    <small>EXPERT<br />BEAUTY CARE</small>
+                </div>
+            </div>
+            <a class="scroll-cue" href="#promotions"><span></span> Discover highlights</a>
+        </section>
+
+        <section class="promise-strip" aria-label="Our values">
+            <p><span aria-hidden="true">✳</span><span class="promise-copy">Thoughtful, personal care</span></p>
+            <p><span aria-hidden="true">✳</span><span class="promise-copy">Beauty that feels like you</span></p>
+            <p><span aria-hidden="true">✳</span><span class="promise-copy">A warm welcome, always</span></p>
+        </section>
+
+        <section class="section services-section home-promotions-section" id="promotions">
+            <div class="section-heading">
+                <div>
+                    <p class="eyebrow"><span class="eyebrow-line"></span> Seasonal highlights</p>
+                    <h2>Moments to celebrate,<br /><em>offers to enjoy.</em></h2>
+                </div>
+                <p class="section-intro">Discover curated beauty experiences, festive-ready looks, and special treats designed to make every visit feel memorable.</p>
+            </div>
+            <div class="service-grid">
+                <article class="service-card">
+                    <div class="service-image bridal-image">
+                        <img src="_content/LakshmiBeautyParlour.Shared/images/bridal-beauty.jpg" alt="Bridal beauty look" loading="lazy" />
+                        <span class="service-number">01</span>
+                    </div>
+                    <div class="service-card-copy">
+                        <p class="service-kicker">Bridal spotlight</p>
+                        <h3>Bridal glow package</h3>
+                        <p>Plan your wedding look with a personalised consultation, trial-ready styling, and timeless makeup crafted for your special day.</p>
+                        <a class="arrow-link" href="booking">Plan your bridal visit <span aria-hidden="true">↗</span></a>
+                    </div>
+                </article>
+                <article class="service-card service-offset">
+                    <div class="service-image makeup-image">
+                        <img src="_content/LakshmiBeautyParlour.Shared/images/engagement-makeup.jpg" alt="Engagement makeup look" loading="lazy" />
+                        <span class="service-number">02</span>
+                    </div>
+                    <div class="service-card-copy">
+                        <p class="service-kicker">Celebration offer</p>
+                        <h3>Engagement &amp; party radiance</h3>
+                        <p>Look camera-ready for engagements, parties, and family functions with elegant makeup and polished finishing touches.</p>
+                        <a class="arrow-link" href="contact">Ask about offers <span aria-hidden="true">↗</span></a>
+                    </div>
+                </article>
+                <article class="service-card">
+                    <div class="service-image hair-image">
+                        <img src="_content/LakshmiBeautyParlour.Shared/images/bridal-hair.jpg" alt="Hair styling inspiration" loading="lazy" />
+                        <span class="service-number">03</span>
+                    </div>
+                    <div class="service-card-copy">
+                        <p class="service-kicker">Style highlight</p>
+                        <h3>Hair &amp; drape artistry</h3>
+                        <p>Complete your look with graceful hairstyling and saree draping ideas that complement your outfit and occasion beautifully.</p>
+                        <a class="arrow-link" href="gallery">See style inspiration <span aria-hidden="true">↗</span></a>
+                    </div>
+                </article>
+                <article class="service-card service-offset">
+                    <div class="service-image">
+                        <img src="_content/LakshmiBeautyParlour.Shared/images/party-makeup.jpg" alt="Festive makeup promotion" loading="lazy" />
+                        <span class="service-number">04</span>
+                    </div>
+                    <div class="service-card-copy">
+                        <p class="service-kicker">Limited-time treat</p>
+                        <h3>Festive beauty refresh</h3>
+                        <p>Refresh your glow before festivals, photoshoots, or get-togethers with a look tailored to your style and comfort.</p>
+                        <a class="arrow-link" href="booking">Book your refresh <span aria-hidden="true">↗</span></a>
+                    </div>
+                </article>
+                <article class="service-card">
+                    <div class="service-image">
+                        <img src="_content/LakshmiBeautyParlour.Shared/images/saree-draping.jpg" alt="Elegant saree draping" loading="lazy" />
+                        <span class="service-number">05</span>
+                    </div>
+                    <div class="service-card-copy">
+                        <p class="service-kicker">Occasion ready</p>
+                        <h3>Saree draping &amp; finishing touches</h3>
+                        <p>Step out with confidence for weddings, receptions, and celebrations with elegant draping and a beautifully coordinated finish.</p>
+                        <a class="arrow-link" href="booking">Reserve your occasion look <span aria-hidden="true">↗</span></a>
+                    </div>
+                </article>
+                <article class="service-card service-offset">
+                    <div class="service-image">
+                        <img src="_content/LakshmiBeautyParlour.Shared/images/makeup-artist.jpg" alt="Makeup artist at work" loading="lazy" />
+                        <span class="service-number">06</span>
+                    </div>
+                    <div class="service-card-copy">
+                        <p class="service-kicker">Personal consultation</p>
+                        <h3>Beauty consultation &amp; makeover</h3>
+                        <p>Share your ideas, outfit, and event plans with us, and we'll help you choose a flattering look that feels comfortable and radiant.</p>
+                        <a class="arrow-link" href="contact">Talk to us <span aria-hidden="true">↗</span></a>
+                    </div>
+                </article>
+            </div>
+            <p class="service-footnote">Looking for something specific? <a href="services">View all services <span aria-hidden="true">↗</span></a> or <a href="contact">send us a note <span aria-hidden="true">↗</span></a>.</p>
+        </section>
+
+        <section class="bridal-feature">
+            <div class="bridal-feature-image">
+                <img class="bridal-photo-fallback" src="_content/LakshmiBeautyParlour.Shared/images/bridal-beauty.jpg" alt="Bridal beauty and celebration look" loading="lazy" />
+                <span>For the days you'll remember</span>
+            </div>
+            <div class="bridal-feature-copy">
+                <p class="eyebrow"><span class="eyebrow-line"></span> The bridal edit</p>
+                <h2>Your celebration.<br /><em>Your kind of beautiful.</em></h2>
+                <p>Thoughtful bridal makeup, from the first planning conversation to the finishing touches. Explore ceremony looks, makeup trials, pre-bridal skin care and hair styling.</p>
+                <div class="bridal-feature-tags">
+                    <span>Bridal makeup</span><span>Engagement &amp; mehndi</span><span>Reception looks</span><span>Bridal hair</span>
+                </div>
+                <a class="button button-dark" href="services">Explore bridal services <span aria-hidden="true">↗</span></a>
+            </div>
+        </section>
+
+        <section class="story-section" id="story">
+            <div class="story-art">
+                <div class="story-art-backdrop"></div>
+                <div class="story-art-shape"><span aria-hidden="true">✳</span></div>
+                <div class="story-quote">
+                    <span class="quote-mark" aria-hidden="true">“</span>
+                    <p>Beauty should feel<br />like coming home<br />to yourself.</p>
+                </div>
+                <span class="story-vertical">Lakshmi Parlour · BENGALURU</span>
+            </div>
+            <div class="story-copy">
+                <p class="eyebrow"><span class="eyebrow-line"></span> Our point of view</p>
+                <h2>Care first.<br /><em>Always.</em></h2>
+                <p>At Lakshmi Parlour, the best result is the one that still feels like you. We take time to listen, understand what you love, and make each appointment feel considered from the first hello.</p>
+                <p>Our home is in Bengaluru, and we welcome enquiries from every corner of India. Share your city and what you have in mind; we'll be in touch to talk through the right next step.</p>
+                <a class="text-link" href="about">Get to know us <span aria-hidden="true">↗</span></a>
+                <div class="signature"><span class="signature-line"></span><span>Lakshmi Parlour <small>BEAUTY, WITH HEART</small></span></div>
+            </div>
+        </section>
+
+        <section class="section homepage-gallery">
+            <div class="section-heading">
+                <div>
+                    <p class="eyebrow"><span class="eyebrow-line"></span> A glimpse inside</p>
+                    <h2>Beauty in the<br /><em>little details.</em></h2>
+                </div>
+                <p class="section-intro">A growing collection of our studio, our rituals and the details that make a visit feel personal.</p>
+            </div>
+            <div class="gallery-preview-grid">
+                <a class="gallery-preview-card" href="gallery"><img src="_content/LakshmiBeautyParlour.Shared/images/engagement-makeup.jpg" alt="Elegant traditional engagement makeup look" loading="lazy" /><span>Engagement makeup elegance <span aria-hidden="true">?</span></span></a>
+                <a class="gallery-preview-card" href="gallery"><img src="_content/LakshmiBeautyParlour.Shared/images/bridal-hair.jpg" alt="Traditional bridal hairstyle and finishing" loading="lazy" /><span>Traditional bridal hair <span aria-hidden="true">?</span></span></a>
+                <a class="gallery-preview-card" href="gallery"><img src="_content/LakshmiBeautyParlour.Shared/images/saree-draping.jpg" alt="Graceful saree draping with traditional styling" loading="lazy" /><span>Graceful saree draping <span aria-hidden="true">?</span></span></a>
+                <a class="gallery-preview-card" href="gallery"><img src="_content/LakshmiBeautyParlour.Shared/images/party-makeup.jpg" alt="Festive traditional makeup glow" loading="lazy" /><span>Festive glow &amp; finish <span aria-hidden="true">?</span></span></a>
+                <a class="gallery-preview-card" href="gallery"><img src="_content/LakshmiBeautyParlour.Shared/images/bridal-beauty.jpg" alt="Timeless traditional bridal makeup artistry" loading="lazy" /><span>Timeless bridal artistry <span aria-hidden="true">?</span></span></a>
+                <a class="gallery-preview-card" href="gallery"><img src="_content/LakshmiBeautyParlour.Shared/images/makeup-artist.jpg" alt="Traditional makeup artistry details in the studio" loading="lazy" /><span>Studio makeup details <span aria-hidden="true">?</span></span></a>
+            </div>
+            <a class="text-link gallery-more-link" href="gallery">Explore the full gallery <span aria-hidden="true">?</span></a>
+        </section>
+
+        <section class="guest-stories-strip">
+            <div>
+                <p class="eyebrow"><span class="eyebrow-line"></span> Guest stories</p>
+                <h2>Kind words, <em>when they're yours.</em></h2>
+                <p>We share real guest feedback only with permission. Every story is reviewed before it appears here.</p>
+            </div>
+            <div class="guest-stories-preview">
+                @if (_loadingData && _testimonials.Count == 0)
+                {
+                    <LoadingNotice />
+                }
+                else if (_testimonials.Count == 0)
+                {
+                    <span class="review-stars" aria-label="Guest stories coming soon">★★★★★</span>
+                    <p class="guest-story-empty">Your experience could be the first story we share—with your permission, of course.</p>
+                }
+                else
+                {
+                    @foreach (var story in _testimonials.Take(2))
+                    {
+                        <article class="guest-story-card">
+                            <span class="review-stars" aria-label="@($"{story.Rating} out of 5 stars")">@(new string('★', Math.Clamp(story.Rating, 1, 5)))</span>
+                            <blockquote>“@story.Story”</blockquote>
+                            <p><strong>@story.CustomerName</strong> <span>· @story.City · @story.Service</span></p>
+                        </article>
+                    }
+                }
+                <a class="text-link" href="testimonials">Read guest stories <span aria-hidden="true">↗</span></a>
+            </div>
+        </section>
+
+        <section class="section home-enquiry-links" aria-label="Get in touch">
+            <a class="home-enquiry-card" href="booking"><p class="eyebrow">Appointments</p><h2>Plan your visit</h2><span>Book Appointment ↗</span></a>
+            <a class="home-enquiry-card" href="contact"><p class="eyebrow">Questions or ideas</p><h2>Send us a note</h2><span>Contact the parlour ↗</span></a>
+        </section>
+
+        @if (!string.IsNullOrWhiteSpace(HomePageContent?.HtmlContent))
+        {
+            <section class="page-html-content" aria-label="Additional home page content">
+                <iframe class="page-html-frame" title="Additional home page details" sandbox="" srcdoc="@HomeHtml"></iframe>
+            </section>
+        }
+</main>
+
+@code {
+    private readonly CancellationTokenSource _lifetime = new();
+    private IReadOnlyList<ParlourImage> _images = [];
+    private IReadOnlyList<ParlourTestimonial> _testimonials = [];
+    private bool _loadingData = true;
+
+    private ParlourPageContent? HomePageContent { get; set; }
+    private ParlourImage? HeroImage { get; set; }
+    private ParlourImage? BridalImage { get; set; }
+    private string HomeHtml { get; set; } = string.Empty;
+
+    private IReadOnlyList<ParlourImage> PreviewImages => _images.Take(4).ToArray();
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var profileTask = ParlourService.GetBusinessProfileAsync(_lifetime.Token);
+            var imagesTask = ParlourService.GetImagesAsync(24, _lifetime.Token);
+            var testimonialsTask = ParlourService.GetApprovedTestimonialsAsync(2, _lifetime.Token);
+            await Task.WhenAll(profileTask, imagesTask, testimonialsTask);
+
+            var profile = await profileTask;
+            _images = await imagesTask;
+            _testimonials = await testimonialsTask;
+
+            HomePageContent = profile.PageContents.FirstOrDefault(page => string.Equals(page.PageKey, "home", StringComparison.OrdinalIgnoreCase));
+            HeroImage = ResolveImage(HomePageContent?.BannerImageKey, "makeup-artist", "bridal");
+            BridalImage = _images.FirstOrDefault(image => string.Equals(image.Category, "bridal", StringComparison.OrdinalIgnoreCase))
+                ?? _images.FirstOrDefault(image => image.Key.Contains("bridal", StringComparison.OrdinalIgnoreCase));
+
+            if (!string.IsNullOrWhiteSpace(HomePageContent?.HtmlContent))
+            {
+                var html = System.Text.RegularExpressions.Regex.Replace(HomePageContent.HtmlContent, "\\{\\{image:([a-zA-Z0-9_-]+)\\}\\}", match =>
+                {
+                    var image = _images.FirstOrDefault(item => item.Key == match.Groups[1].Value);
+                    return image is null ? "" : ImageSource(image);
+                });
+                HomeHtml = "<!doctype html><html><head><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src data:; style-src 'unsafe-inline'\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>body{font:16px/1.7 system-ui,sans-serif;color:#332d2b;margin:0;padding:28px max(20px,calc((100% - 1100px)/2))}img{max-width:100%;height:auto}a{color:#76564f}</style></head><body>" + html + "</body></html>";
+            }
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
+        {
+        }
+        catch (Exception exception)
+        {
+            Logger.LogWarning(exception, "Home page data could not be loaded.");
+        }
+        finally
+        {
+            _loadingData = false;
+        }
+    }
+
+    private ParlourImage? ResolveImage(string? key, params string[] preferredTokens)
+    {
+        if (!string.IsNullOrWhiteSpace(key))
+        {
+            var match = _images.FirstOrDefault(image => string.Equals(image.Key, key, StringComparison.OrdinalIgnoreCase));
+            if (match is not null)
+            {
+                return match;
+            }
+        }
+
+        foreach (var token in preferredTokens)
+        {
+            var match = _images.FirstOrDefault(image =>
+                image.Key.Contains(token, StringComparison.OrdinalIgnoreCase) ||
+                image.Category.Contains(token, StringComparison.OrdinalIgnoreCase) ||
+                image.AltText.Contains(token, StringComparison.OrdinalIgnoreCase));
+            if (match is not null)
+            {
+                return match;
+            }
+        }
+
+        return null;
+    }
+
+    private static string ImageSource(ParlourImage image) => $"data:{image.ContentType};base64,{image.Base64Content}";
+
+    private static string CategoryTitle(string? category) => category switch
+    {
+        "bridal" => "Bridal artistry",
+        "hair" => "Hair styling",
+        "makeup" => "Makeup looks",
+        "skin" => "Skin rituals",
+        "studio" => "Studio moments",
+        _ when string.IsNullOrWhiteSpace(category) => "Gallery highlight",
+        _ => char.ToUpperInvariant(category[0]) + category[1..]
+    };
+
+    public void Dispose()
+    {
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+    }
+}

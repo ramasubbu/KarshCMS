@@ -1,6 +1,6 @@
 namespace KarshCMS.Core.Engine;
 
-public sealed record InstallRequest(string SiteName, string AdminName, string AdminEmail, string AdminPassword, List<string> Modules, string Currency = "INR", string Lang = "en", bool Demo = true, string Theme = "meridian", string Profile = "standard", string Zone = "", string Country = "IN", string SiteMail = "", bool Clean = true);
+public sealed record InstallRequest(string SiteName, string AdminName, string AdminEmail, string AdminPassword, List<string> Modules, string Currency = "INR", string Lang = "en", bool Demo = true, string Theme = "meridian", string Profile = "standard", string Zone = "", string Country = "IN", string SiteMail = "", bool Clean = true, Dictionary<string, string>? Person = null);
 
 /// <summary>Installs a site step by step as Drupal does: schema by module, then the profile, then the site's own details. Business apps are extra and optional.</summary>
 public static class Installer
@@ -64,6 +64,32 @@ public static class Installer
         await s.SetVar("modules_disabled", string.Join(",", (await s.Var("modules_disabled")).Split(',', StringSplitOptions.RemoveEmptyEntries).Where(x => x != name)));
     }
 
+    /// <summary>What the products need to know about a person. One KarshCMS account serves every product, so it is asked once and kept with the account.</summary>
+    public static readonly (string Name, string Label, string Type, string Options, string Help)[] Person =
+    [
+        ("field_full_name", "Full name", "text", "", ""), ("field_mobile", "Mobile number", "text", "", ""), ("field_gender", "Gender", "list_text", "Female\nMale\nOther", ""), ("field_birth_date", "Date of birth", "date", "", ""),
+        ("field_company", "Company", "text", "", ""), ("field_designation", "Designation", "text", "", ""), ("field_qualification", "Qualification", "text", "", ""), ("field_blood_group", "Blood group", "list_text", "A+\nA-\nB+\nB-\nAB+\nAB-\nO+\nO-", ""),
+        ("field_address", "Address", "text_long", "", ""), ("field_city", "City", "text", "", ""), ("field_state", "State", "text", "", ""), ("field_postcode", "PIN code", "text", "", ""), ("field_emergency_contact", "Emergency contact", "text", "", "Name and phone number.")
+    ];
+
+    /// <summary>Adds the person fields to accounts. Fields that exist are left as they are.</summary>
+    public static async Task PersonFields(Site s)
+    {
+        await EnableCore(s, Person.Select(f => Fields.Types[f.Type].Module).Distinct()); var have = await Fields.All(s); var used = (await Fields.Instances(s)).Where(i => i.EntityType == "user").Select(i => i.Field.Name).ToHashSet(); var w = 0;
+        foreach (var f in Person)
+        {
+            w++; if (used.Contains(f.Name)) continue; if (!have.ContainsKey(f.Name)) { var info = new FieldInfo { Name = f.Name, Type = f.Type }; if (f.Options != "") info.Settings["allowed_values"] = f.Options; await Fields.Create(s, info); }
+            await Fields.Attach(s, f.Name, "user", "user", new InstanceData { Label = f.Label, Description = f.Help, Widget = Fields.Types[f.Type].Widgets[0], Weight = w, Display = { ["default"] = new() { Label = "inline", Type = "hidden", Weight = w } } });
+        }
+        s.Invalidate();
+    }
+    private static async Task SavePerson(Site s, long uid, Dictionary<string, string>? about)
+    {
+        if (about == null) return; var v = new Dictionary<string, List<Row>>();
+        foreach (var f in Person) if (about.GetValueOrDefault(f.Name, "").Trim() is { Length: > 0 } x) v[f.Name] = [f.Type switch { "text" or "text_long" => new Row { ["value"] = x.Length > 255 && f.Type == "text" ? x[..255] : x, ["format"] = "plain_text" }, "date" => new Row { ["value"] = x, ["value2"] = "" }, _ => new Row { ["value"] = x } }];
+        if (v.Count > 0) await Fields.Store(s, "user", "user", uid, uid, v);
+    }
+
     /// <summary>Everything in one go: used when a further site is added from the administration pages.</summary>
     public static async Task Install(Site s, InstallRequest r) { Check(r); foreach (var (k, _) in Jobs(r.Profile)) await Job(s, k, r.Profile); await Finish(s, r); }
 
@@ -77,6 +103,7 @@ public static class Installer
     {
         await using var work = s.Db.Share(); Check(r); if (Val.Lng(await s.Db.Scalar("SELECT COUNT(*) FROM {users}")) > 0) throw new UserError("This database already holds a KarshCMS site. Use another database or a table prefix.");
         await s.Db.Insert("users", new Row { ["name"] = r.AdminName.Trim(), ["email"] = r.AdminEmail.Trim().ToLowerInvariant(), ["init"] = r.AdminEmail.Trim().ToLowerInvariant(), ["pass"] = Passwords.Hash(r.AdminPassword), ["active"] = 1, ["stamp"] = Passwords.Random(8), ["created"] = Site.Now, ["last_login"] = 0, ["access"] = 0, ["lang"] = "", ["picture"] = "", ["phone"] = "" }); if (r.Profile == "standard") await s.Db.Insert("users_roles", new Row { ["uid"] = 1L, ["role_id"] = 3L });
+        await PersonFields(s); await SavePerson(s, 1, r.Person);
         foreach (var (k, v) in new[] { ("site_name", r.SiteName.Trim()), ("site_mail", r.SiteMail.Contains('@') ? r.SiteMail.Trim() : r.AdminEmail.Trim()), ("currency", r.Currency), ("lang", r.Lang), ("theme", r.Theme), ("page_cache", "1"), ("demo", r.Demo ? "1" : "0"), ("cron_key", Passwords.Random(12)), ("currency_url", "https://open.er-api.com/v6/latest/USD"), ("date_default_timezone", r.Zone), ("site_default_country", r.Country), ("install_time", Site.Now.ToString()), ("install_profile", r.Profile) }) await s.SetVar(k, v);
         await s.Db.Exec("UPDATE {sys_language} SET [enabled]=1 WHERE [code]=@l", new { l = r.Lang }); if (r.Lang != "en") await EnableCore(s, ["locale"]); if (r.Modules.Count > 0) { await EnableCore(s, ["dashboards", "currency", "rest", "rules"]); await Enable(s, r.Modules, 1); }
         s.Config.Installed = true; s.Config.Version = SiteConfig.Current; s.Manager.Save(s); s.Invalidate(); await s.Log("system", $"KarshCMS was installed with the {r.Profile} profile.", 1);
@@ -229,7 +256,7 @@ public static class Installer
             foreach (var e in (await s.Entities()).Values.Where(e => e.Sql == "")) { await s.Store.Sync(e); n++; }
         });
         foreach (var m in (await s.Enabled()).Values) { await Roles(s, m); await s.Db.Exec("UPDATE {module} SET [version]=@v WHERE [name]=@n", new { v = m.Version, n = m.Name }); }
-        s.Invalidate(); return n;
+        if (s.Config.Installed) await PersonFields(s); s.Invalidate(); return n;
     }
 
     /// <summary>The blocks of the standard profile, in Drupal's places.</summary>

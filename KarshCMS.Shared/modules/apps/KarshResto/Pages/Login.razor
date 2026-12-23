@@ -1,0 +1,17 @@
+@page "/login"
+@inject UserSession Session
+@inject NavigationManager Navigation
+@inject KarshCMS.Core.Products.ProductAccount Account
+@* One KarshCMS account works in every product. Staff who are signed in go to their own screen. *@
+<PageTitle>Staff</PageTitle>
+<main class="app-content"><p role="status" style="padding:3rem;text-align:center">@(Account.SignedIn && !Session.IsAuthenticated ? "Your staff record is switched off. Ask the manager." : "Opening…")</p></main>
+
+@code {
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (!firstRender) return;
+        if (!Account.SignedIn) { Account.SignIn("login"); return; }
+        if (!Session.IsAuthenticated) return;
+        Navigation.NavigateTo(Session.HasRole(RestoRoles.SuperAdmin) ? "admin" : Session.HasRole(RestoRoles.Manager) ? "manager" : Session.HasRole(RestoRoles.Server) ? "server" : Session.HasRole(RestoRoles.KitchenChef) ? "kitchen" : Session.HasRole(RestoRoles.Cashier) ? "cashier" : "dashboard", replace: true);
+    }
+}

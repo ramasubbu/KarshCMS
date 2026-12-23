@@ -1,5 +1,8 @@
+using KarshCMS.Apps;
+using KarshCMS.Core.Products;
 using KarshCMS.Services;
 using KarshCMS.Shared.Services;
+using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.Logging;
 
 namespace KarshCMS
@@ -20,6 +23,15 @@ namespace KarshCMS
             builder.Services.AddSingleton<IFormFactor, FormFactor>();
             builder.Services.AddSingleton<AppCms>();
             builder.Services.AddSingleton<MainPage>();
+
+            // The complete applications in KarshCMS.Shared/modules/apps, signed in with the same account.
+            builder.Services.AddSingleton(s => s.GetRequiredService<AppCms>().Host);
+            builder.Services.AddSingleton<NativeSignIn>();
+            builder.Services.AddSingleton<AuthenticationStateProvider>(s => s.GetRequiredService<NativeSignIn>());
+            builder.Services.AddSingleton<NativeProductExit>();
+            builder.Services.AddSingleton<IProductExit>(s => s.GetRequiredService<NativeProductExit>());
+            builder.Services.AddAuthorizationCore();
+            builder.Services.AddProducts(ProductList.All);
 
             builder.Services.AddMauiBlazorWebView();
 

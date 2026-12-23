@@ -1,0 +1,490 @@
+@page "/admin/users"
+@inject NavigationManager Nav
+@inject AppStateService AppState
+
+@if (!AppState.IsAdmin)
+{
+    <div class="alert alert-warning rounded-4 p-3 m-3">Only an administrator of this product can open this page.</div>
+    return;
+}
+
+<div class="safe-area-container">
+    <div class="container py-3">
+
+        <!-- Header -->
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <div>
+                <div class="d-flex align-items-center gap-2">
+                    <h4 class="fw-bold mb-0 text-dark">
+                        <i class="bi bi-shield-check text-success me-1"></i> Admin User Management
+                    </h4>
+                    <span class="badge bg-primary-subtle text-primary rounded-pill px-3 py-1">Admin Portal</span>
+                </div>
+                <p class="text-secondary small mb-0">Create, manage, verify roles and configure system access for all KarshFarm users.</p>
+            </div>
+            <button class="btn btn-green-primary rounded-pill px-3 py-1.5 fw-bold shadow-sm d-flex align-items-center gap-1.5 text-nowrap" style="white-space: nowrap; flex-shrink: 0;" @onclick="OpenCreateModal">
+                <i class="bi bi-person-plus-fill"></i> <span>Add User</span>
+            </button>
+        </div>
+
+        @if (!string.IsNullOrEmpty(actionMessage))
+        {
+            <div class="alert alert-success rounded-4 p-3 d-flex align-items-center gap-2 mb-3 shadow-sm alert-dismissible fade show" role="alert">
+                <i class="bi bi-check-circle-fill fs-5"></i>
+                <div class="small">@actionMessage</div>
+                <button type="button" class="btn-close" @onclick="() => actionMessage = string.Empty"></button>
+            </div>
+        }
+
+        <!-- Stats Counter Cards -->
+        <div class="row g-2 mb-4">
+            <div class="col-6 col-md-3">
+                <div class="card border-0 rounded-4 shadow-sm p-3 bg-white text-center">
+                    <div class="text-muted small fw-bold text-uppercase">Total Users</div>
+                    <div class="fs-3 fw-bold text-dark">@AppState.Users.Count</div>
+                    <div class="text-secondary" style="font-size: 0.75rem;">Registered in DB</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="card border-0 rounded-4 shadow-sm p-3 bg-white text-center">
+                    <div class="text-muted small fw-bold text-uppercase">Active Users</div>
+                    <div class="fs-3 fw-bold text-success">@AppState.Users.Count(u => u.IsActive)</div>
+                    <div class="text-success" style="font-size: 0.75rem;"><i class="bi bi-check-circle"></i> Enabled</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="card border-0 rounded-4 shadow-sm p-3 bg-white text-center">
+                    <div class="text-muted small fw-bold text-uppercase">Farmers</div>
+                    <div class="fs-3 fw-bold text-primary">@AppState.Users.Count(u => u.Role == "Farmer")</div>
+                    <div class="text-secondary" style="font-size: 0.75rem;">Cultivators</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="card border-0 rounded-4 shadow-sm p-3 bg-white text-center">
+                    <div class="text-muted small fw-bold text-uppercase">Admins &amp; Owners</div>
+                    <div class="fs-3 fw-bold text-warning">@AppState.Users.Count(u => u.Role == "Admin" || u.Role == "EquipmentOwner")</div>
+                    <div class="text-secondary" style="font-size: 0.75rem;">Staff &amp; Providers</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Filter & Search Toolbar -->
+        <div class="card border-0 rounded-4 shadow-sm p-3 bg-white mb-3">
+            <div class="row g-2 align-items-center">
+                <div class="col-12 col-md-6">
+                    <div class="input-group">
+                        <span class="input-group-text bg-light border-end-0 rounded-start-pill text-muted">
+                            <i class="bi bi-search"></i>
+                        </span>
+                        <input type="text" class="form-control bg-light border-start-0 rounded-end-pill" 
+                               placeholder="Search by name, phone, email, or district..." 
+                               @bind="searchQuery" @bind:event="oninput" />
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <select class="form-select rounded-pill bg-light" @bind="selectedRoleFilter">
+                        <option value="All">All Roles</option>
+                        <option value="Farmer">Farmers</option>
+                        <option value="Admin">Administrators</option>
+                        <option value="EquipmentOwner">Equipment Owners</option>
+                    </select>
+                </div>
+                <div class="col-6 col-md-3">
+                    <select class="form-select rounded-pill bg-light" @bind="selectedStatusFilter">
+                        <option value="All">All Statuses</option>
+                        <option value="Active">Active Only</option>
+                        <option value="Inactive">Inactive / Suspended</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <!-- User Cards / Table -->
+        <div class="card border-0 rounded-4 shadow-sm bg-white overflow-hidden mb-4">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="bg-light text-muted small">
+                        <tr>
+                            <th class="ps-3 py-3">USER / NAME</th>
+                            <th class="py-3">ROLE</th>
+                            <th class="py-3">CONTACT</th>
+                            <th class="py-3">LOCATION</th>
+                            <th class="py-3">STATUS</th>
+                            <th class="text-end pe-3 py-3">ACTIONS</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (!FilteredUsers.Any())
+                        {
+                            <tr>
+                                <td colspan="6" class="text-center py-5 text-muted">
+                                    <i class="bi bi-person-x fs-1 d-block mb-2 opacity-50"></i>
+                                    No users found matching your search criteria.
+                                </td>
+                            </tr>
+                        }
+                        else
+                        {
+                            @foreach (var user in FilteredUsers)
+                            {
+                                <tr>
+                                    <td class="ps-3">
+                                        <div class="d-flex align-items-center gap-2">
+                                            <div class="rounded-circle d-flex align-items-center justify-content-center fw-bold @GetRoleAvatarBg(user.Role)" style="width: 38px; height: 38px;">
+                                                @GetRoleIcon(user.Role)
+                                            </div>
+                                            <div>
+                                                <div class="fw-bold text-dark">
+                                                    @user.FullName
+                                                    @if (user.Id == AppState.User.Id)
+                                                    {
+                                                        <span class="badge bg-success-subtle text-success ms-1" style="font-size: 0.65rem;">(Current)</span>
+                                                    }
+                                                </div>
+                                                <div class="text-muted small" style="font-size: 0.75rem;">ID: @user.Id</div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <span class="badge @GetRoleBadgeClass(user.Role) rounded-pill px-2 py-1">
+                                            @user.Role
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <div class="small fw-semibold text-dark">
+                                            <i class="bi bi-telephone text-muted me-1"></i> @user.PhoneNumber
+                                        </div>
+                                        @if (!string.IsNullOrEmpty(user.Email))
+                                        {
+                                            <div class="text-muted small" style="font-size: 0.75rem;">
+                                                <i class="bi bi-envelope me-1"></i> @user.Email
+                                            </div>
+                                        }
+                                    </td>
+                                    <td>
+                                        <div class="small text-dark">@user.SelectedDistrict, @user.SelectedState</div>
+                                    </td>
+                                    <td>
+                                        @if (user.IsActive)
+                                        {
+                                            <span class="badge bg-success-subtle text-success rounded-pill px-2 py-1">
+                                                <i class="bi bi-check-circle-fill me-1"></i> Active
+                                            </span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-danger-subtle text-danger rounded-pill px-2 py-1">
+                                                <i class="bi bi-slash-circle-fill me-1"></i> Suspended
+                                            </span>
+                                        }
+                                    </td>
+                                    <td class="text-end pe-3">
+                                        <div class="btn-group btn-group-sm">
+                                            <button class="btn btn-outline-secondary" title="Edit User" @onclick="() => OpenEditModal(user)">
+                                                <i class="bi bi-pencil-fill"></i>
+                                            </button>
+                                            <button class="btn @(user.IsActive ? "btn-outline-warning" : "btn-outline-success")" 
+                                                    title="@(user.IsActive ? "Suspend User" : "Activate User")" 
+                                                    @onclick="() => ToggleUserStatus(user.Id)">
+                                                <i class="bi @(user.IsActive ? "bi-pause-circle-fill" : "bi-play-circle-fill")"></i>
+                                            </button>
+                                            @if (user.Id != AppState.User.Id)
+                                            {
+                                                <button class="btn btn-outline-danger" title="Delete User" @onclick="() => ConfirmDelete(user)">
+                                                    <i class="bi bi-trash-fill"></i>
+                                                </button>
+                                            }
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<!-- Add / Edit User Modal Dialog -->
+@if (showUserModal)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background: rgba(0,0,0,0.5);">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content rounded-4 border-0 shadow">
+                <div class="modal-header border-bottom-0 pb-0">
+                    <h5 class="modal-title fw-bold">
+                        @(isEditingUser ? "✏️ Edit User Details" : "➕ Add User")
+                    </h5>
+                    <button type="button" class="btn-close" @onclick="CloseModal"></button>
+                </div>
+                <div class="modal-body">
+                    @if (!string.IsNullOrEmpty(modalError))
+                    {
+                        <div class="alert alert-danger small py-2 px-3 rounded-3 mb-3">
+                            @modalError
+                        </div>
+                    }
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold text-secondary">Full Name *</label>
+                        <input type="text" class="form-control rounded-3" @bind="modalUser.FullName" placeholder="e.g. Rameshwar Patel" />
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="form-label small fw-bold text-secondary">Phone Number *</label>
+                            <input type="text" class="form-control rounded-3" @bind="modalUser.PhoneNumber" placeholder="10-digit mobile" />
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-bold text-secondary">Role *</label>
+                            <select class="form-select rounded-3" @bind="modalUser.Role">
+                                <option value="Farmer">Farmer</option>
+                                <option value="Admin">Admin</option>
+                                <option value="EquipmentOwner">Equipment Owner</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold text-secondary">Email Address</label>
+                        <input type="email" class="form-control rounded-3" @bind="modalUser.Email" placeholder="user@krishimitra.com" />
+                    </div>
+
+                    <div class="mb-3">
+                        <p class="small text-muted mb-0">The person signs in with a KarshCMS account. A new person gets an email to choose a password.</p>
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="form-label small fw-bold text-secondary">District</label>
+                            <input type="text" class="form-control rounded-3" @bind="modalUser.SelectedDistrict" placeholder="Mandla" />
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-bold text-secondary">State</label>
+                            <input type="text" class="form-control rounded-3" @bind="modalUser.SelectedState" placeholder="Madhya Pradesh" />
+                        </div>
+                    </div>
+
+                    <div class="form-check form-switch mb-2">
+                        <input class="form-check-input" type="checkbox" id="userActiveSwitch" @bind="modalUser.IsActive" />
+                        <label class="form-check-label small fw-semibold" for="userActiveSwitch">Account Active &amp; Allowed to Sign In</label>
+                    </div>
+                </div>
+                <div class="modal-footer border-top-0 pt-0">
+                    <button type="button" class="btn btn-light rounded-pill px-4" @onclick="CloseModal">Cancel</button>
+                    <button type="button" class="btn btn-green-primary rounded-pill px-4 fw-bold" @onclick="SaveUserModal">
+                        @(isEditingUser ? "Update User" : "Create User")
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- Delete Confirmation Modal -->
+@if (userToDelete != null)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background: rgba(0,0,0,0.5);">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content rounded-4 border-0 shadow">
+                <div class="modal-body text-center p-4">
+                    <div class="text-danger fs-1 mb-2">
+                        <i class="bi bi-trash3-fill"></i>
+                    </div>
+                    <h5 class="fw-bold mb-2">Delete User Account?</h5>
+                    <p class="text-secondary small mb-4">
+                        Are you sure you want to delete user <strong>@userToDelete.FullName</strong> (@userToDelete.PhoneNumber)? This action cannot be undone.
+                    </p>
+                    <div class="d-flex justify-content-center gap-2">
+                        <button class="btn btn-light rounded-pill px-4" @onclick="() => userToDelete = null">Cancel</button>
+                        <button class="btn btn-danger rounded-pill px-4 fw-bold" @onclick="ExecuteDeleteUser">Delete User</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private string searchQuery = "";
+    private string selectedRoleFilter = "All";
+    private string selectedStatusFilter = "All";
+    private string actionMessage = "";
+
+    private bool showUserModal = false;
+    private bool isEditingUser = false;
+    private UserProfile modalUser = new();
+    private string modalError = "";
+    private UserProfile? userToDelete = null;
+
+    private IEnumerable<UserProfile> FilteredUsers
+    {
+        get
+        {
+            var list = AppState.Users.AsEnumerable();
+
+            if (!string.IsNullOrWhiteSpace(searchQuery))
+            {
+                var q = searchQuery.Trim().ToLowerInvariant();
+                list = list.Where(u => 
+                    (u.FullName?.ToLowerInvariant().Contains(q) ?? false) ||
+                    (u.PhoneNumber?.ToLowerInvariant().Contains(q) ?? false) ||
+                    (u.Email?.ToLowerInvariant().Contains(q) ?? false) ||
+                    (u.SelectedDistrict?.ToLowerInvariant().Contains(q) ?? false));
+            }
+
+            if (selectedRoleFilter != "All")
+            {
+                list = list.Where(u => string.Equals(u.Role, selectedRoleFilter, StringComparison.OrdinalIgnoreCase));
+            }
+
+            if (selectedStatusFilter == "Active")
+            {
+                list = list.Where(u => u.IsActive);
+            }
+            else if (selectedStatusFilter == "Inactive")
+            {
+                list = list.Where(u => !u.IsActive);
+            }
+
+            return list;
+        }
+    }
+
+    private void OpenCreateModal()
+    {
+        isEditingUser = false;
+        modalUser = new UserProfile
+        {
+            Id = Guid.NewGuid().ToString(),
+            FullName = "",
+            PhoneNumber = "",
+            Email = "",
+            Role = "Farmer",
+            IsActive = true,
+            SelectedState = "Madhya Pradesh",
+            SelectedDistrict = "Mandla",
+            ActiveParcelId = "p-1",
+            CreatedAt = DateTime.UtcNow
+        };
+        modalError = "";
+        showUserModal = true;
+    }
+
+    private void OpenEditModal(UserProfile user)
+    {
+        isEditingUser = true;
+        // Clone for editing
+        modalUser = new UserProfile
+        {
+            Id = user.Id,
+            FullName = user.FullName,
+            PhoneNumber = user.PhoneNumber,
+            Email = user.Email,
+            Role = user.Role,
+            PasswordHash = user.PasswordHash,
+            IsActive = user.IsActive,
+            SelectedLanguage = user.SelectedLanguage,
+            SelectedState = user.SelectedState,
+            SelectedDistrict = user.SelectedDistrict,
+            ActiveParcelId = user.ActiveParcelId,
+            CreatedAt = user.CreatedAt,
+            LastLoginAt = user.LastLoginAt
+        };
+        modalError = "";
+        showUserModal = true;
+    }
+
+    private void CloseModal()
+    {
+        showUserModal = false;
+        modalError = "";
+    }
+
+    private async Task SaveUserModal()
+    {
+        modalError = "";
+        if (string.IsNullOrWhiteSpace(modalUser.FullName))
+        {
+            modalError = "Full name is required.";
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(modalUser.PhoneNumber))
+        {
+            modalError = "Phone number is required.";
+            return;
+        }
+
+        if (isEditingUser)
+        {
+            var updated = await AppState.UpdateUserAsync(modalUser);
+            if (updated)
+            {
+                actionMessage = $"User '{modalUser.FullName}' updated successfully.";
+                showUserModal = false;
+            }
+            else
+            {
+                modalError = AppState.LastPeopleError != "" ? AppState.LastPeopleError : "Failed to update user.";
+            }
+        }
+        else
+        {
+            var created = await AppState.CreateUserAsync(modalUser);
+            if (created)
+            {
+                actionMessage = $"User '{modalUser.FullName}' created successfully.";
+                showUserModal = false;
+            }
+            else
+            {
+                modalError = AppState.LastPeopleError != "" ? AppState.LastPeopleError : "Failed to create user.";
+            }
+        }
+    }
+
+    private async Task ToggleUserStatus(string userId)
+    {
+        await AppState.ToggleUserStatusAsync(userId);
+        actionMessage = "User status toggled.";
+    }
+
+    private void ConfirmDelete(UserProfile user)
+    {
+        userToDelete = user;
+    }
+
+    private async Task ExecuteDeleteUser()
+    {
+        if (userToDelete != null)
+        {
+            var name = userToDelete.FullName;
+            await AppState.DeleteUserAsync(userToDelete.Id);
+            userToDelete = null;
+            actionMessage = $"User '{name}' has been suspended.";
+        }
+    }
+
+    private string GetRoleBadgeClass(string role) => role switch
+    {
+        "Admin" => "bg-danger text-white",
+        "EquipmentOwner" => "bg-warning text-dark",
+        _ => "bg-success text-white"
+    };
+
+    private string GetRoleAvatarBg(string role) => role switch
+    {
+        "Admin" => "bg-danger-subtle text-danger",
+        "EquipmentOwner" => "bg-warning-subtle text-warning",
+        _ => "bg-success-subtle text-success"
+    };
+
+    private string GetRoleIcon(string role) => role switch
+    {
+        "Admin" => "🛡️",
+        "EquipmentOwner" => "🚜",
+        _ => "👨‍🌾"
+    };
+}

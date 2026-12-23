@@ -1,0 +1,146 @@
+@page "/insurance"
+@inject NavigationManager Nav
+@inject AppStateService AppState
+
+<div class="safe-area-container">
+    <div class="container py-2">
+        
+        <div class="d-flex align-items-center justify-content-between mb-4 pt-2">
+            <div>
+                <h3 class="fw-extrabold text-dark mb-1" style="color: #1e5e3a;">🛡️ @Lang["CropInsurance"]</h3>
+                <p class="text-secondary mb-0 small">@Lang["CropInsuranceSub"]</p>
+            </div>
+            <span class="badge bg-warning-subtle text-warning-emphasis border px-3 py-2">
+                🌾 @selectedSeason @Lang["Season"]
+            </span>
+        </div>
+
+        <!-- Premium Calculator -->
+        <div class="card border-0 rounded-4 shadow-sm p-4 bg-white mb-4">
+            <h5 class="fw-bold text-dark mb-3">🧮 @Lang["Calculate"] @Lang["PremiumRate"]</h5>
+
+            <div class="mb-3">
+                <label class="form-label small fw-bold text-secondary">@Lang["Season"]</label>
+                <div class="d-flex gap-2">
+                    <button class="@(selectedSeason == "Kharif" ? "unit-pill active" : "unit-pill")" 
+                            style="padding: 8px 20px;" @onclick='() => selectedSeason = "Kharif"'>
+                        🌧️ Kharif (Jun-Oct)
+                    </button>
+                    <button class="@(selectedSeason == "Rabi" ? "unit-pill active" : "unit-pill")" 
+                            style="padding: 8px 20px;" @onclick='() => selectedSeason = "Rabi"'>
+                        ❄️ Rabi (Nov-Mar)
+                    </button>
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label small fw-bold text-secondary">@Lang["TargetCrop"]</label>
+                <select class="form-select" @bind="selectedCropName">
+                    @foreach (var crop in SeasonCrops)
+                    {
+                        <option value="@crop.CropName">@crop.CropName</option>
+                    }
+                </select>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label small fw-bold text-secondary">@Lang["FarmAreaAcres"]</label>
+                <input type="number" step="0.5" class="form-control" @bind="farmAcres" @bind:event="oninput" />
+            </div>
+
+            @if (SelectedCrop != null)
+            {
+                <div class="p-4 bg-success-subtle text-success-emphasis rounded-4 border border-success">
+                    <h6 class="fw-bold mb-3">📊 @Lang["PremiumSummary"]</h6>
+                    
+                    <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom border-success">
+                        <div class="small">@Lang["SumInsured"]</div>
+                        <div class="fw-bold">₹@((SelectedCrop.SumInsuredPerAcre * (decimal)farmAcres).ToString("N0"))</div>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom border-success">
+                        <div class="small">@Lang["TotalAmount"]</div>
+                        <div class="fw-bold">₹@((SelectedCrop.SumInsuredPerAcre * (decimal)farmAcres * (decimal)SelectedCrop.PremiumRatePercent / 100).ToString("N0"))</div>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom border-success">
+                        <div class="small">@Lang["GovtSubsidy"] (@SelectedCrop.GovtSubsidyPercent%)</div>
+                        <div class="fw-bold text-success">- ₹@(((SelectedCrop.SumInsuredPerAcre * (decimal)farmAcres * (decimal)SelectedCrop.PremiumRatePercent / 100) - (SelectedCrop.FarmerPremiumPerAcre * (decimal)farmAcres)).ToString("N0"))</div>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center pt-2">
+                        <div class="fw-bold fs-6">👨‍🌾 @Lang["YouPay"]</div>
+                        <div class="fs-4 fw-extrabold text-success">₹@((SelectedCrop.FarmerPremiumPerAcre * (decimal)farmAcres).ToString("N0"))</div>
+                    </div>
+                </div>
+
+                <div class="p-3 bg-light rounded-3 mt-3">
+                    <div class="small fw-bold text-secondary mb-1">📋 @Lang["CoverageDetails"]</div>
+                    <div class="small text-dark">@SelectedCrop.CoverageDetails</div>
+                </div>
+            }
+        </div>
+
+        <!-- All Insured Crops Table -->
+        <h5 class="fw-bold text-dark mb-3">📋 @Lang["InsuredCrops"] — @selectedSeason @Lang["Season"]</h5>
+        <div class="card border-0 rounded-4 shadow-sm overflow-hidden bg-white mb-4">
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="small fw-bold text-secondary">@Lang["CropName"]</th>
+                            <th class="small fw-bold text-secondary">@Lang["PremiumRate"]</th>
+                            <th class="small fw-bold text-secondary">@Lang["SumInsured"]/Acre</th>
+                            <th class="small fw-bold text-secondary">@Lang["FarmerPaysAcre"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var crop in SeasonCrops)
+                        {
+                            <tr class="@(crop.CropName == selectedCropName ? "table-success" : "")">
+                                <td class="small fw-bold">@crop.CropName</td>
+                                <td class="small">@crop.PremiumRatePercent%</td>
+                                <td class="small">₹@crop.SumInsuredPerAcre.ToString("N0")</td>
+                                <td class="small fw-bold text-success">₹@crop.FarmerPremiumPerAcre.ToString("N0")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Claim Process -->
+        <h5 class="fw-bold text-dark mb-3">📞 @Lang["HowToFileClaim"]</h5>
+        <div class="d-flex flex-column gap-2 mb-5">
+            @for (int i = 0; i < claimSteps.Length; i++)
+            {
+                var step = claimSteps[i];
+                var stepNum = i + 1;
+                <div class="d-flex align-items-start gap-3 p-3 bg-white rounded-4 shadow-sm border">
+                    <div class="rounded-circle bg-success text-white fw-bold text-center" style="width: 32px; height: 32px; line-height: 32px; min-width: 32px; font-size: 0.85rem;">
+                        @stepNum
+                    </div>
+                    <div class="small text-dark">@step</div>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    private string selectedSeason = "Rabi";
+    private string selectedCropName = "Wheat";
+    private double farmAcres = 2.5;
+
+    private List<InsuranceCropInfo> SeasonCrops => 
+        AppState.InsuranceCrops.Where(c => c.Season == selectedSeason).ToList();
+
+    private InsuranceCropInfo? SelectedCrop => 
+        AppState.InsuranceCrops.FirstOrDefault(c => c.CropName == selectedCropName && c.Season == selectedSeason);
+
+    private string[] claimSteps = {
+        "Report crop loss within 72 hours to your insurance company or bank branch.",
+        "Call the PMFBY helpline 1800-200-7710 (toll-free) or report on Crop Insurance app.",
+        "Provide details: Policy number, crop name, area affected, nature of loss.",
+        "Insurance company sends surveyor for field inspection within 10 days.",
+        "Claim amount is calculated based on Crop Cutting Experiments (CCE) data.",
+        "Approved claim is directly credited to your bank account within 60 days."
+    };
+}

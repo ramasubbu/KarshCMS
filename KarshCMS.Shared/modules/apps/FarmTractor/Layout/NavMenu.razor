@@ -1,0 +1,276 @@
+@inject AppStateService AppState
+@inject LanguageService Lang
+@inject NavigationManager Nav
+@implements IDisposable
+
+<div class="nav flex-column gap-0.5">
+
+    @if (!IsCollapsed)
+    {
+        <!-- Active User Profile Card (Expanded Mode) -->
+        <div class="card border-0 rounded-3 p-2 mb-2 mx-1 shadow-sm" style="background: linear-gradient(135deg, #1e5e3a 0%, #15472b 100%); color: white;">
+            <div class="d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center gap-2 overflow-hidden" @onclick='() => Nav.NavigateTo("profile")' style="cursor: pointer;">
+                    @if (!string.IsNullOrEmpty(AppState.User.AvatarUrl))
+                    {
+                        <img src="@AppState.User.AvatarUrl" class="rounded-circle border border-2 border-white shadow-sm flex-shrink-0" style="width: 38px; height: 38px; object-fit: cover;" alt="@AppState.User.FullName" />
+                    }
+                    else
+                    {
+                        <span class="fs-5">@(AppState.User.Role == "Admin" ? "🛡️" : (AppState.User.Role == "EquipmentOwner" ? "🚜" : "👨‍🌾"))</span>
+                    }
+                    <div class="overflow-hidden">
+                        <div class="fw-bold small text-truncate" style="max-width: 135px; font-size: 0.82rem;">@AppState.User.FullName</div>
+                        <span class="badge @(AppState.User.Role == "Admin" ? "bg-danger" : (AppState.User.Role == "EquipmentOwner" ? "bg-warning text-dark" : "bg-success-subtle text-white")) rounded-pill" style="font-size: 0.62rem; padding: 1px 6px;">
+                            @AppState.User.Role
+                        </span>
+                    </div>
+                </div>
+                <button type="button" 
+                        class="btn btn-circle-icon btn-outline-light flex-shrink-0" 
+                        style="background: rgba(255, 255, 255, 0.18); border: 1px solid rgba(255, 255, 255, 0.35) !important;" 
+                        title="@Lang["Logout"]" 
+                        @onclick="HandleSignOut"><i class="bi bi-box-arrow-right" style="font-size: 0.88rem; color: #ffffff;"></i></button>
+            </div>
+        </div>
+    }
+    else
+    {
+        <!-- User Avatar Mini (Collapsed Mode) -->
+        <div class="text-center mb-2" title="@AppState.User.FullName (@AppState.User.Role)" @onclick='() => Nav.NavigateTo("profile")' style="cursor: pointer;">
+            @if (!string.IsNullOrEmpty(AppState.User.AvatarUrl))
+            {
+                <img src="@AppState.User.AvatarUrl" class="rounded-circle mx-auto border border-2 border-success shadow-sm d-block" style="width: 36px; height: 36px; object-fit: cover;" alt="@AppState.User.FullName" />
+            }
+            else
+            {
+                <div class="rounded-circle mx-auto p-1 text-center shadow-sm @(AppState.User.Role == "Admin" ? "bg-danger-subtle border border-danger text-danger" : "bg-success-subtle border border-success text-success")" style="width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; font-size: 1.1rem;">
+                    @(AppState.User.Role == "Admin" ? "🛡️" : (AppState.User.Role == "EquipmentOwner" ? "🚜" : "👨‍🌾"))
+                </div>
+            }
+        </div>
+    }
+
+    <!-- Admin Section (Visible when Admin) -->
+    @if (AppState.IsAdmin)
+    {
+        @if (!IsCollapsed)
+        {
+            <div class="nav-section-title text-danger d-flex align-items-center gap-1">
+                <i class="bi bi-shield-shaded"></i> @Lang["Administration"]
+            </div>
+        }
+
+        <NavLink class="nav-link text-danger fw-bold rounded-2 py-1 px-2.5 mb-1 bg-danger-subtle d-flex align-items-center" href="admin/users" title="@Lang["UserManagement"]">
+            <i class="bi bi-people-fill text-danger fs-6 flex-shrink-0 @(IsCollapsed ? "mx-auto" : "me-2")" style="width: 20px; text-align: center;"></i>
+            @if (!IsCollapsed)
+            {
+                <span class="text-truncate">@Lang["UserManagement"]</span>
+            }
+        </NavLink>
+        <div class="my-1 border-top opacity-50"></div>
+    }
+
+    @if (!IsCollapsed)
+    {
+        <div class="nav-section-title">@Lang["MainNavigation"]</div>
+    }
+
+    <NavLink class="nav-link text-dark rounded-2 py-1 px-2.5 mb-1 d-flex align-items-center" href="dashboard" Match="NavLinkMatch.All" title="@Lang["Dashboard"]">
+        <i class="bi bi-grid-1x2-fill text-success fs-6 flex-shrink-0 @(IsCollapsed ? "mx-auto" : "me-2")" style="width: 20px; text-align: center;"></i>
+        @if (!IsCollapsed)
+        {
+            <span class="text-truncate">@Lang["Dashboard"]</span>
+        }
+    </NavLink>
+
+    <NavLink class="nav-link text-dark rounded-2 py-1 px-2.5 mb-1 d-flex align-items-center" href="rentals" title="@Lang["Rentals"]">
+        <svg class="text-success flex-shrink-0 @(IsCollapsed ? "mx-auto" : "me-2")" style="width: 20px; height: 20px; min-width: 20px;" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M19 16c0-1.66-1.34-3-3-3s-3 1.34-3 3 1.34 3 3 3 3-1.34 3-3zm-2 0c0 .55-.45 1-1 1s-1-.45-1-1 .45-1 1-1 1 .45 1 1zm-9 2c-2.21 0-4-1.79-4-4s1.79-4 4-4 4 1.79 4 4-1.79 4-4 4zm0-6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm14-1V9c0-1.1-.9-2-2-2h-3.5L15 4H9v3H4.5C3.12 7 2 8.12 2 9.5V13h2.18C4.64 11.27 6.18 10 8 10s3.36 1.27 3.82 3h1.36c.46-1.73 2-3 3.82-3 1.82 0 3.36 1.27 3.82 3H22v-2zM15 7h3.35l.86 2H15V7z" />
+        </svg>
+        @if (!IsCollapsed)
+        {
+            <span class="text-truncate">@Lang["Rentals"]</span>
+        }
+    </NavLink>
+
+    <NavLink class="nav-link text-dark rounded-2 py-1 px-2.5 mb-1 d-flex align-items-center" href="rentals/my-bookings" title="@Lang["MyBookings"]">
+        <i class="bi bi-journal-check text-success fs-6 flex-shrink-0 @(IsCollapsed ? "mx-auto" : "me-2")" style="width: 20px; text-align: center;"></i>
+        @if (!IsCollapsed)
+        {
+            <span class="text-truncate">@Lang["MyBookings"]</span>
+        }
+    </NavLink>
+
+    <NavLink class="nav-link text-dark rounded-2 py-1 px-2.5 mb-1 d-flex align-items-center" href="rentals/list-equipment" title="@Lang["EarnMoney"]">
+        <i class="bi bi-plus-circle-fill text-success fs-6 flex-shrink-0 @(IsCollapsed ? "mx-auto" : "me-2")" style="width: 20px; text-align: center;"></i>
+        @if (!IsCollapsed)
+        {
+            <span class="text-truncate">@Lang["EarnMoney"]</span>
+        }
+    </NavLink>
+
+    <NavLink class="nav-link text-dark rounded-2 py-1 px-2.5 mb-1 d-flex align-items-center" href="weather" title="@Lang["Weather"]">
+        <i class="bi bi-cloud-sun-fill text-primary fs-6 flex-shrink-0 @(IsCollapsed ? "mx-auto" : "me-2")" style="width: 20px; text-align: center;"></i>
+        @if (!IsCollapsed)
+        {
+            <span class="text-truncate">@Lang["Weather"]</span>
+        }
+    </NavLink>
+
+    <NavLink class="nav-link text-dark rounded-2 py-1 px-2.5 mb-1 d-flex align-items-center" href="advisory" title="@Lang["CropAdvisory"]">
+        <i class="bi bi-shield-plus text-danger fs-6 flex-shrink-0 @(IsCollapsed ? "mx-auto" : "me-2")" style="width: 20px; text-align: center;"></i>
+        @if (!IsCollapsed)
+        {
+            <span class="text-truncate">@Lang["CropAdvisory"]</span>
+        }
+    </NavLink>
+
+    <NavLink class="nav-link text-dark rounded-2 py-1 px-2.5 mb-1 d-flex align-items-center" href="advisory/fertilizer" title="@Lang["FertilizerCalc"]">
+        <i class="bi bi-calculator-fill text-info fs-6 flex-shrink-0 @(IsCollapsed ? "mx-auto" : "me-2")" style="width: 20px; text-align: center;"></i>
+        @if (!IsCollapsed)
+        {
+            <span class="text-truncate">@Lang["FertilizerCalc"]</span>
+        }
+    </NavLink>
+
+    <NavLink class="nav-link text-dark rounded-2 py-1 px-2.5 mb-1 d-flex align-items-center" href="market-prices" title="@Lang["MarketPrices"]">
+        <i class="bi bi-graph-up-arrow text-warning fs-6 flex-shrink-0 @(IsCollapsed ? "mx-auto" : "me-2")" style="width: 20px; text-align: center;"></i>
+        @if (!IsCollapsed)
+        {
+            <span class="text-truncate">@Lang["MarketPrices"]</span>
+        }
+    </NavLink>
+
+    <NavLink class="nav-link text-dark rounded-2 py-1 px-2.5 mb-1 d-flex align-items-center" href="tasks" title="@Lang["FarmTasks"]">
+        <i class="bi bi-check2-square text-success fs-6 flex-shrink-0 @(IsCollapsed ? "mx-auto" : "me-2")" style="width: 20px; text-align: center;"></i>
+        @if (!IsCollapsed)
+        {
+            <span class="text-truncate">@Lang["FarmTasks"]</span>
+        }
+    </NavLink>
+
+    <NavLink class="nav-link text-dark rounded-2 py-1 px-2.5 mb-1 d-flex align-items-center" href="agri-news" title="@Lang["AgriNews"]">
+        <i class="bi bi-newspaper text-secondary fs-6 flex-shrink-0 @(IsCollapsed ? "mx-auto" : "me-2")" style="width: 20px; text-align: center;"></i>
+        @if (!IsCollapsed)
+        {
+            <span class="text-truncate">@Lang["AgriNews"]</span>
+        }
+    </NavLink>
+
+    <NavLink class="nav-link text-dark rounded-2 py-1 px-2.5 mb-1 d-flex align-items-center" href="helpline" title="@Lang["Helpline"]">
+        <i class="bi bi-telephone-fill text-success fs-6 flex-shrink-0 @(IsCollapsed ? "mx-auto" : "me-2")" style="width: 20px; text-align: center;"></i>
+        @if (!IsCollapsed)
+        {
+            <span class="text-truncate">@Lang["Helpline"]</span>
+        }
+    </NavLink>
+
+    <div class="my-1 border-top opacity-50"></div>
+    @if (!IsCollapsed)
+    {
+        <div class="nav-section-title">@Lang["SmartFarming"]</div>
+    }
+
+    <NavLink class="nav-link text-dark rounded-2 py-1 px-2.5 mb-1 d-flex align-items-center" href="disease-detection" title="@Lang["DiseaseDetection"]">
+        <i class="bi bi-search text-info fs-6 flex-shrink-0 @(IsCollapsed ? "mx-auto" : "me-2")" style="width: 20px; text-align: center;"></i>
+        @if (!IsCollapsed)
+        {
+            <span class="text-truncate">@Lang["DiseaseDetection"]</span>
+        }
+    </NavLink>
+
+    <NavLink class="nav-link text-dark rounded-2 py-1 px-2.5 mb-1 d-flex align-items-center" href="soil-health" title="@Lang["SoilHealthCard"]">
+        <i class="bi bi-moisture fs-6 flex-shrink-0 @(IsCollapsed ? "mx-auto" : "me-2")" style="width: 20px; text-align: center; color: #92400e;"></i>
+        @if (!IsCollapsed)
+        {
+            <span class="text-truncate">@Lang["SoilHealthCard"]</span>
+        }
+    </NavLink>
+
+    <NavLink class="nav-link text-dark rounded-2 py-1 px-2.5 mb-1 d-flex align-items-center" href="govt-schemes" title="@Lang["GovtSchemes"]">
+        <i class="bi bi-building text-secondary fs-6 flex-shrink-0 @(IsCollapsed ? "mx-auto" : "me-2")" style="width: 20px; text-align: center;"></i>
+        @if (!IsCollapsed)
+        {
+            <span class="text-truncate">@Lang["GovtSchemes"]</span>
+        }
+    </NavLink>
+
+    <NavLink class="nav-link text-dark rounded-2 py-1 px-2.5 mb-1 d-flex align-items-center" href="loans" title="@Lang["KisanLoans"]">
+        <i class="bi bi-credit-card text-success fs-6 flex-shrink-0 @(IsCollapsed ? "mx-auto" : "me-2")" style="width: 20px; text-align: center;"></i>
+        @if (!IsCollapsed)
+        {
+            <span class="text-truncate">@Lang["KisanLoans"]</span>
+        }
+    </NavLink>
+
+    <NavLink class="nav-link text-dark rounded-2 py-1 px-2.5 mb-1 d-flex align-items-center" href="insurance" title="@Lang["CropInsurance"]">
+        <i class="bi bi-shield-check text-success fs-6 flex-shrink-0 @(IsCollapsed ? "mx-auto" : "me-2")" style="width: 20px; text-align: center;"></i>
+        @if (!IsCollapsed)
+        {
+            <span class="text-truncate">@Lang["CropInsurance"]</span>
+        }
+    </NavLink>
+
+    <NavLink class="nav-link text-dark rounded-2 py-1 px-2.5 mb-1 d-flex align-items-center" href="spray-calendar" title="@Lang["SprayCalendar"]">
+        <i class="bi bi-calendar-event text-warning fs-6 flex-shrink-0 @(IsCollapsed ? "mx-auto" : "me-2")" style="width: 20px; text-align: center;"></i>
+        @if (!IsCollapsed)
+        {
+            <span class="text-truncate">@Lang["SprayCalendar"]</span>
+        }
+    </NavLink>
+
+    <NavLink class="nav-link text-dark rounded-2 py-1 px-2.5 mb-1 d-flex align-items-center" href="farm-diary" title="@Lang["FarmDiary"]">
+        <i class="bi bi-journal-text fs-6 flex-shrink-0 @(IsCollapsed ? "mx-auto" : "me-2")" style="width: 20px; text-align: center; color: #7c3aed;"></i>
+        @if (!IsCollapsed)
+        {
+            <span class="text-truncate">@Lang["FarmDiary"]</span>
+        }
+    </NavLink>
+
+    <div class="my-1 border-top opacity-50"></div>
+
+    <NavLink class="nav-link text-dark rounded-2 py-1 px-2.5 mb-1 d-flex align-items-center" href="profile" title="@Lang["ProfileSettings"]">
+        <i class="bi bi-person-gear text-success fs-6 flex-shrink-0 @(IsCollapsed ? "mx-auto" : "me-2")" style="width: 20px; text-align: center;"></i>
+        @if (!IsCollapsed)
+        {
+            <span class="text-truncate">@Lang["ProfileSettings"]</span>
+        }
+    </NavLink>
+
+    <a class="nav-link text-danger rounded-2 py-1 px-2.5 mb-1 d-flex align-items-center" @onclick="HandleSignOut" style="cursor: pointer;" title="@Lang["Logout"]">
+        <i class="bi bi-box-arrow-right text-danger fs-6 flex-shrink-0 @(IsCollapsed ? "mx-auto" : "me-2")" style="width: 20px; text-align: center;"></i>
+        @if (!IsCollapsed)
+        {
+            <span class="text-truncate fw-semibold">@Lang["Logout"]</span>
+        }
+    </a>
+
+</div>
+
+@code {
+    [Parameter]
+    public bool IsCollapsed { get; set; } = false;
+
+    protected override void OnInitialized()
+    {
+        AppState.OnStateChanged += StateHasChanged;
+        Lang.OnLanguageChanged += StateHasChanged;
+    }
+
+    private void GoToLogin()
+    {
+        Nav.NavigateTo("login");
+    }
+
+    private void HandleSignOut()
+    {
+        AppState.Logout();
+    }
+
+    public void Dispose()
+    {
+        AppState.OnStateChanged -= StateHasChanged;
+        Lang.OnLanguageChanged -= StateHasChanged;
+    }
+}

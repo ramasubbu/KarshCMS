@@ -1,0 +1,511 @@
+# Made from the project KarshErp. Its own sign-in tables are not here: every person is a KarshCMS user.
+name: Karsh ERP
+package: Karsh projects
+description: Sales, purchasing, stock, production, people, projects and accounts from the KarshErp project.
+home: /apps/karsh_erp
+tagline: One company, one set of records.
+
+# ---- the application's own lists
+entity kerp_workflows "Workflow" "Workflows" title=name group="Setup"
+  name text "Workflow" required
+  trigger text "When"
+  action text "Then"
+  module text "Module"
+  status status(Active|Paused|Draft|Archived) "Status"
+  runs int "Runs"
+
+entity kerp_reports "Saved report" "Saved reports" title=name group="Setup"
+  name text "Report" required
+  category text "Category"
+  period text "Period"
+  status text "Status"
+  generated datetime "Generated"
+  owner text "Owner"
+
+entity kerp_notifications "Notification" "Notifications" title=name date=when group="Setup"
+  name text "Notification" required
+  details long "Details"
+  category text "Category"
+  when datetime "When"
+  status status(Unread|Read|Archived) "Status"
+  priority text "Priority"
+
+entity kerp_integrations "Integration" "Integrations" title=name group="Setup"
+  name text "Integration" required
+  provider text "Provider"
+  type text "Type"
+  status text "Status"
+  account text "Account"
+  last_sync datetime "Last sync"
+
+entity kerp_settings "Setting" "Settings" title=name group="Setup"
+  name text "Setting" required
+  module text "Module"
+  value long "Value"
+  type text "Configuration"
+  status status(Active|Inactive) "Status"
+  updated text "Last updated"
+
+entity kerp_companies "Company" "Companies" title=name group="Setup"
+  name text "Company" required
+  gstin text "GSTIN"
+  pan text "PAN"
+  status status(Active|Inactive) "Status"
+  country text "Country"
+  industry text "Industry"
+  notes long "Notes"
+
+entity kerp_branches "Branch" "Branches" title=name group="Setup"
+  name text "Branch" required
+  company ref(kerp_customers) "Company"
+  location text "Location"
+  department text "Department"
+  status status(Active|Inactive) "Status"
+  manager text "Manager"
+  notes long "Notes"
+
+entity kerp_customers "Customer" "Customers" title=name
+  name text "Customer" required
+  gstin text "GSTIN"
+  type text "Customer type"
+  status status(Active|Onboarding|At risk|Inactive) "Status"
+  credit_limit money "Credit limit"
+  email email "Email"
+  notes long "Notes"
+
+entity kerp_contacts "Contact" "Contacts" title=name
+  name text "Contact" required
+  company ref(kerp_customers) "Organization"
+  role text "Role"
+  email email "Email"
+  phone phone "Phone"
+  status status(Active|Inactive) "Status"
+  notes long "Notes"
+
+entity kerp_quotations "Sales quotation" "Quotations" title=name date=valid_until
+  name text "Quotation" required
+  customer ref(kerp_customers) "Customer"
+  amount text "Total"
+  status status(Draft|Pending|Approved|Sent|Accepted|Rejected) "Status"
+  valid_until date "Valid until"
+  owner user "Owner"
+  notes long "Notes"
+
+entity kerp_sales_orders "Sales order" "Sales Orders" title=name date=delivery_date
+  name text "Sales order" required
+  customer ref(kerp_customers) "Customer"
+  amount money "Order value"
+  status status(Draft|Confirmed|Processing|Shipped|Completed|Cancelled) "Status"
+  delivery_date date "Delivery date"
+  warehouse ref(kerp_warehouses) "Warehouse"
+  notes long "Notes"
+
+entity kerp_invoices "Sales invoice" "Invoices" title=name date=due_date group="Money"
+  name text "Invoice" required
+  customer ref(kerp_customers) "Customer"
+  amount money "Invoice amount"
+  tax money "GST amount"
+  status status(Draft|Issued|Part paid|Paid|Overdue|Cancelled) "Status"
+  due_date date "Due date"
+  notes long "Notes"
+
+entity kerp_receipts "Receipt" "Receipts" title=name date=entry_date group="Money"
+  name text "Receipt" required
+  customer ref(kerp_customers) "Customer"
+  amount money "Amount"
+  mode select(Cash|UPI|Card|Bank transfer|Cheque) "Payment mode"
+  status status(Draft|Received|Cleared|Reversed) "Status"
+  reference text "Reference"
+  notes long "Notes"
+  entry_date date "Date" default=today
+
+entity kerp_credit_notes "Credit note" "Credit Notes" title=name
+  name money "Credit note" required
+  customer ref(kerp_customers) "Customer"
+  amount money "Amount"
+  reason text "Reason"
+  status status(Draft|Issued|Applied|Cancelled) "Status"
+  invoice ref(kerp_invoices) "Invoice"
+  notes long "Notes"
+
+entity kerp_suppliers "Supplier" "Suppliers" title=name group="Purchasing"
+  name text "Supplier" required
+  gstin text "GSTIN"
+  category text "Category"
+  status status(Active|Onboarding|On hold|Inactive) "Status"
+  payment_terms text "Payment terms"
+  email email "Email"
+  notes long "Notes"
+
+entity kerp_purchase_requests "Purchase request" "Purchase Requests" title=name date=entry_date group="Purchasing"
+  name text "Request" required
+  department text "Department"
+  priority select(Low|Normal|High|Urgent) "Priority"
+  amount money "Estimated amount"
+  status status(Draft|Pending|Approved|Rejected|Closed) "Status"
+  requested_by user "Requested by"
+  notes long "Notes"
+  entry_date date "Date" default=today
+
+entity kerp_purchase_orders "Purchase order" "Purchase Orders" title=name date=expected_date group="Purchasing"
+  name text "Purchase order" required
+  supplier ref(kerp_suppliers) "Supplier"
+  amount money "Order value"
+  status status(Draft|Approved|Ordered|Part received|Received|Cancelled) "Status"
+  expected_date date "Expected date"
+  warehouse ref(kerp_warehouses) "Warehouse"
+  notes long "Notes"
+
+entity kerp_bills "Purchase bill" "Bills" title=name date=due_date
+  name text "Supplier bill" required
+  supplier ref(kerp_suppliers) "Supplier"
+  amount money "Bill amount"
+  tax money "GST amount"
+  status status(Draft|Received|Part paid|Paid|Overdue|Cancelled) "Status"
+  due_date date "Due date"
+  notes long "Notes"
+
+entity kerp_payments "Payment" "Payments" title=name date=entry_date group="Money"
+  name text "Payment" required
+  supplier ref(kerp_suppliers) "Supplier"
+  amount money "Amount"
+  mode select(Cash|UPI|Card|Bank transfer|Cheque) "Payment mode"
+  status status(Draft|Paid|Cleared|Reversed) "Status"
+  reference text "Reference"
+  notes long "Notes"
+  entry_date date "Date" default=today
+
+entity kerp_debit_notes "Debit note" "Debit Notes" title=name
+  name text "Debit note" required
+  supplier ref(kerp_suppliers) "Supplier"
+  amount money "Amount"
+  reason text "Reason"
+  status status(Draft|Issued|Applied|Cancelled) "Status"
+  bill ref(kerp_bills) "Supplier bill"
+  notes long "Notes"
+
+entity kerp_items "Items & service" "Items" title=name
+  name text "Item" required
+  sku text "SKU"
+  category text "Category"
+  price money "Sales price"
+  cost money "Cost"
+  status status(Active|Inactive|Discontinued) "Status"
+  notes long "Notes"
+
+entity kerp_warehouses "Warehouse" "Warehouses" title=name group="Stock"
+  name text "Warehouse" required
+  location text "Location"
+  manager text "Manager"
+  status status(Active|Inactive) "Status"
+  capacity decimal "Capacity"
+  type text "Warehouse type"
+  notes long "Notes"
+
+entity kerp_stock "Stock" "Stock records" title=name group="Stock"
+  name text "Item" required
+  warehouse ref(kerp_warehouses) "Warehouse"
+  quantity decimal "Quantity"
+  unit text "UOM"
+  status status(Available|Reserved|Out of stock|Discontinued) "Status"
+  value money "Stock value"
+  notes long "Notes"
+
+entity kerp_stock_transfers "Stock transfer" "Transfers" title=name date=date group="Stock"
+  name text "Transfer" required
+  from text "From warehouse"
+  to text "To warehouse"
+  status status(Draft|Approved|In transit|Received|Cancelled) "Status"
+  date date "Transfer date"
+  items int "Items"
+  notes long "Notes"
+
+entity kerp_journals "Journal entry" "Journals" title=name date=date group="Money"
+  name text "Journal" required
+  date date "Date"
+  amount money "Amount"
+  reference text "Reference"
+  status status(Draft|Posted|Reversed|Cancelled) "Status"
+  narration long "Narration"
+  notes long "Notes"
+
+entity kerp_chart_of_accounts "Chart of account" "Accounts" title=name group="Money"
+  name text "Account" required
+  code text "Account code"
+  type text "Account type"
+  group text "Account group"
+  status status(Active|Inactive) "Status"
+  balance money "Balance"
+  notes long "Notes"
+
+entity kerp_banking "Banking" "Bank accounts" title=name group="Money"
+  name text "Account" required
+  bank text "Bank"
+  number auto(BAN-) "Account number"
+  ifsc text "IFSC"
+  status status(Active|Inactive) "Status"
+  balance money "Balance"
+  notes long "Notes"
+
+entity kerp_gst "GST & tax" "GST records" title=name
+  name text "Tax profile" required
+  gstin text "GSTIN"
+  type text "Tax type"
+  rate text "Rate"
+  state text "State"
+  status status(Active|Inactive) "Status"
+  notes long "Notes"
+
+entity kerp_manufacturing "Manufacturing" "Manufacturing orders" title=name date=start_date
+  name text "Work order" required
+  item ref(kerp_items) "Finished item"
+  quantity decimal "Quantity"
+  status status(Draft|Planned|In production|On hold|Completed|Cancelled) "Status"
+  start_date date "Start date"
+  warehouse ref(kerp_warehouses) "Warehouse"
+  notes long "Notes"
+
+entity kerp_bom "Bill of material" "BOM" title=name date=updated
+  name text "BOM" required
+  item ref(kerp_items) "Finished item"
+  version text "Version"
+  status status(Draft|Active|Archived) "Status"
+  cost money "Estimated cost"
+  updated datetime "Updated"
+  notes long "Notes"
+
+entity kerp_employees "Employee" "Employees" title=name group="People and pay"
+  name text "Employee" required
+  code text "Employee code"
+  department text "Department"
+  designation text "Designation"
+  status status(Active|On leave|Suspended|Exited) "Status"
+  email email "Email"
+  notes long "Notes"
+
+entity kerp_attendance "Attendance" "Attendance" title=name date=date group="People and pay"
+  name text "Employee" required
+  date date "Date"
+  in time "Check in"
+  out time "Check out"
+  status status(Present|Absent|Late|Leave|Holiday) "Status"
+  hours decimal "Hours"
+  notes long "Notes"
+
+entity kerp_payroll "Payroll" "Payroll runs" title=name date=payment_date group="People and pay"
+  name text "Payroll" required
+  period text "Period"
+  employees int "Employees"
+  amount money "Net pay"
+  status status(Draft|Processing|Approved|Paid|Cancelled) "Status"
+  payment_date date "Payment date"
+  notes long "Notes"
+
+entity kerp_projects "Project" "Projects" title=name date=deadline
+  name text "Project" required
+  customer ref(kerp_customers) "Customer"
+  manager text "Manager"
+  status status(Planning|Active|On hold|Completed|Cancelled) "Status"
+  budget money "Budget"
+  deadline date "Deadline"
+  notes long "Notes"
+
+entity kerp_tasks "Task" "Tasks" title=name date=due
+  name text "Task" required
+  project ref(kerp_projects) "Project"
+  assignee user "Assignee"
+  priority select(Low|Normal|High|Urgent) "Priority"
+  due date "Due date"
+  status status(Open|In progress|Completed|Overdue|Cancelled) "Status"
+  notes long "Notes"
+
+entity kerp_assets "Fixed asset" "Assets" title=name
+  name text "Asset" required
+  tag text "Asset tag"
+  location text "Location"
+  cost money "Cost"
+  status status(Active|Maintenance|Disposed|Missing) "Status"
+  custodian text "Custodian"
+  notes long "Notes"
+
+entity kerp_documents "Document" "Documents" title=name date=updated
+  name text "Document" required
+  type text "Document type"
+  owner user "Owner"
+  status status(Draft|Ready|Approved|Archived) "Status"
+  updated datetime "Updated"
+  version text "Version"
+  notes long "Notes"
+
+entity kerp_expenses "Expense management" "Expenses" title=name date=date group="Money"
+  name text "Expense" required
+  employee ref(kerp_employees) "Employee"
+  category text "Category"
+  amount money "Amount"
+  status status(Draft|Submitted|Approved|Rejected|Reimbursed) "Status"
+  date date "Expense date"
+  notes long "Notes"
+
+entity kerp_budgets "Budgeting & Cost control" "Budgets" title=name group="Money"
+  name money "Budget" required
+  department text "Department"
+  period text "Period"
+  amount money "Budget"
+  spent money "Actual spend"
+  status status(Draft|Approved|Active|Closed) "Status"
+  notes long "Notes"
+
+entity kerp_tds_tcs "TDS & tc" "Tax deductions" title=name
+  name text "Tax entry" required
+  party text "Party"
+  section text "Section"
+  amount money "Amount"
+  status status(Pending|Deducted|Deposited|Reconciled|Reversed) "Status"
+  period text "Period"
+  notes long "Notes"
+
+entity kerp_einvoice "E-Invoice" "E-invoices" title=name date=ack_date group="Money"
+  name text "Invoice" required
+  irn text "IRN"
+  status status(Draft|Generated|Cancelled|Failed) "Status"
+  ack_number text "Ack number"
+  ack_date datetime "Acknowledged at"
+  signed_qr_code text "Signed QR"
+  notes long "Notes"
+
+entity kerp_eway_bill "E-Way bill" "E-way bills" title=name date=valid_until
+  name text "E-way bill" required
+  document text "Document"
+  vehicle text "Vehicle"
+  distance decimal "Distance"
+  status status(Draft|Generated|In transit|Delivered|Cancelled|Expired) "Status"
+  valid_until datetime "Valid until"
+  notes long "Notes"
+
+entity kerp_quality "Quality management" "Quality checks" title=name
+  name text "Quality check" required
+  item ref(kerp_items) "Item"
+  inspection text "Inspection"
+  defects int "Defects"
+  status status(Draft|Inspection|Passed|Failed|Closed) "Status"
+  inspector user "Inspector"
+  notes long "Notes"
+
+entity kerp_maintenance "Maintenance management" "Maintenance" title=name
+  name text "Maintenance" required
+  asset ref(kerp_assets) "Asset"
+  type text "Type"
+  priority select(Low|Normal|High|Urgent) "Priority"
+  status status(Scheduled|In progress|Waiting parts|Completed|Cancelled) "Status"
+  technician user "Technician"
+  notes long "Notes"
+
+entity kerp_service "Service management" "Service requests" title=name date=due
+  name text "Service request" required
+  customer ref(kerp_customers) "Customer"
+  priority select(Low|Normal|High|Urgent) "Priority"
+  status status(Open|Assigned|In progress|Waiting customer|Resolved|Closed) "Status"
+  technician user "Technician"
+  due date "Due date"
+  notes long "Notes"
+
+entity kerp_pos "Retail & po" "POS sales" title=name
+  name text "POS receipt" required
+  counter text "Counter"
+  customer ref(kerp_customers) "Customer"
+  amount money "Amount"
+  status status(Open|Paid|Returned|Voided|Closed) "Status"
+  cashier user "Cashier"
+  notes long "Notes"
+
+entity kerp_construction "Construction project" "Construction projects" title=name
+  name text "Construction project" required
+  site text "Site"
+  customer ref(kerp_customers) "Customer"
+  boq text "BOQ"
+  status status(Planning|Active|On hold|Completed|Closed) "Status"
+  contractor text "Contractor"
+  notes long "Notes"
+
+entity kerp_logistics "Logistics & transportation" "Shipments" title=name
+  name text "Shipment" required
+  from text "Origin"
+  to text "Destination"
+  vehicle text "Vehicle"
+  status status(Planned|Assigned|In transit|Delivered|Delayed|Cancelled) "Status"
+  driver text "Driver"
+  notes long "Notes"
+
+entity kerp_ecommerce "E-Commerce & distribution" "E-commerce orders" title=name
+  name text "Channel order" required
+  channel text "Channel"
+  customer ref(kerp_customers) "Customer"
+  amount money "Amount"
+  status status(New|Paid|Packed|Shipped|Delivered|Cancelled|Returned) "Status"
+  carrier text "Carrier"
+  notes long "Notes"
+
+# ---- rules
+rule "Post to accounts: Sales invoice" on kerp_invoices when becomes('status','Paid') do post "Receipt" dr "Cash" amount cr "Sales" amount
+rule "Post to accounts: Purchase bill" on kerp_bills when becomes('status','Paid') do post "Payment" dr "Office Expenses" amount cr "Cash" amount
+rule "Post to accounts: Payroll" on kerp_payroll when becomes('status','Paid') do post "Payment" dr "Office Expenses" amount cr "Cash" amount
+
+# ---- figures and reports
+kpi "Sales Orders this month" sum kerp_sales_orders.amount where delivery_date >= monthstart
+chart "Sales Orders by status" kerp_sales_orders by status
+chart "Amount by date: Sales Orders" kerp_sales_orders by delivery_date sum amount
+kpi "Invoices this month" sum kerp_invoices.amount where due_date >= monthstart
+chart "Invoices by status" kerp_invoices by status
+chart "Amount by date: Invoices" kerp_invoices by due_date sum amount
+kpi "Purchase Orders this month" sum kerp_purchase_orders.amount where expected_date >= monthstart
+chart "Purchase Orders by status" kerp_purchase_orders by status
+chart "Amount by date: Purchase Orders" kerp_purchase_orders by expected_date sum amount
+kpi "Bills this month" sum kerp_bills.amount where due_date >= monthstart
+kpi "Stock records: available" count kerp_stock where status = 'Available'
+kpi "Manufacturing orders: draft" count kerp_manufacturing where status = 'Draft'
+kpi "Employees: active" count kerp_employees where status = 'Active'
+kpi "Projects: planning" count kerp_projects where status = 'Planning'
+report "Customers" kerp_customers columns name,gstin,type,status,credit_limit
+report "Contacts" kerp_contacts columns name,company,role,phone,status
+report "Quotations" kerp_quotations columns name,customer,amount,status,valid_until,owner
+report "Sales Orders" kerp_sales_orders columns name,customer,status,delivery_date,warehouse,amount sum amount
+report "Sales Orders by status" kerp_sales_orders by status sum amount
+report "Sales Orders by customer" kerp_sales_orders by customer sum amount
+report "Invoices" kerp_invoices columns name,customer,status,due_date,amount,tax sum amount,tax
+report "Invoices by status" kerp_invoices by status sum amount
+report "Invoices by customer" kerp_invoices by customer sum amount
+report "Receipts" kerp_receipts columns name,customer,mode,status,reference,entry_date,amount sum amount
+report "Credit Notes" kerp_credit_notes columns name,customer,reason,status,invoice,amount sum amount
+report "Suppliers" kerp_suppliers columns name,gstin,category,status,payment_terms
+report "Purchase Requests" kerp_purchase_requests columns name,department,priority,status,requested_by,entry_date,amount sum amount
+report "Purchase Orders" kerp_purchase_orders columns name,supplier,status,expected_date,warehouse,amount sum amount
+report "Purchase Orders by status" kerp_purchase_orders by status sum amount
+report "Purchase Orders by supplier" kerp_purchase_orders by supplier sum amount
+report "Bills" kerp_bills columns name,supplier,status,due_date,amount,tax sum amount,tax
+report "Bills by status" kerp_bills by status sum amount
+report "Bills by supplier" kerp_bills by supplier sum amount
+report "Payments" kerp_payments columns name,supplier,mode,status,reference,entry_date,amount sum amount
+report "Debit Notes" kerp_debit_notes columns name,supplier,reason,status,bill,amount sum amount
+report "Items" kerp_items columns name,sku,category,status,price,cost sum cost
+report "Warehouses" kerp_warehouses columns name,location,manager,status,capacity,type
+report "Stock records" kerp_stock columns name,warehouse,quantity,unit,status,value sum value
+report "Stock records by status" kerp_stock by status
+report "Stock records by warehouse" kerp_stock by warehouse
+report "Transfers" kerp_stock_transfers columns name,from,to,status,date,items
+report "Journals" kerp_journals columns name,date,reference,status,amount sum amount
+
+# ---- working screens
+screen "Today" todo items="Sales Orders: kerp_sales_orders where status = 'Draft'; Invoices: kerp_invoices where status = 'Draft'; Purchase Orders: kerp_purchase_orders where status = 'Draft'; Bills: kerp_bills where status = 'Draft'; Manufacturing orders: kerp_manufacturing where status = 'Draft'; Quotations: kerp_quotations where status = 'Draft'; Receipts: kerp_receipts where status = 'Draft'; Credit Notes: kerp_credit_notes where status = 'Draft'; Purchase Requests: kerp_purchase_requests where status = 'Draft'" about="Everything waiting for you"
+screen "Sales order board" flow of=kerp_sales_orders states="Draft>Confirmed>Processing>Shipped>Completed" skip="Cancelled" show=customer,amount,delivery_date,warehouse about="Move each sales order to its next step"
+screen "Sales invoice board" flow of=kerp_invoices states="Draft>Issued>Part paid>Paid>Overdue" skip="Cancelled" show=customer,amount,tax,due_date about="Move each sales invoice to its next step"
+screen "Purchase order board" flow of=kerp_purchase_orders states="Draft>Approved>Ordered>Part received>Received" skip="Cancelled" show=supplier,amount,expected_date,warehouse about="Move each purchase order to its next step"
+screen "Customer file" profile of=kerp_customers show=name,gstin,type,status,credit_limit,email about="Everything about one customer, in order of time"
+screen "Supplier file" profile of=kerp_suppliers show=name,gstin,category,status,payment_terms,email about="Everything about one supplier, in order of time"
+screen "Sales Orders month by month" pivot of=kerp_sales_orders rows=customer cols=delivery_date sum=amount about="Totals for each month"
+screen "Invoices month by month" pivot of=kerp_invoices rows=customer cols=due_date sum=amount about="Totals for each month"
+screen "Purchase Orders month by month" pivot of=kerp_purchase_orders rows=supplier cols=expected_date sum=amount about="Totals for each month"
+
+# ---- people
+role "Karsh ERP manager" view,create,edit,delete: kerp_companies, kerp_branches, kerp_customers, kerp_contacts, kerp_quotations, kerp_sales_orders, kerp_invoices, kerp_receipts, kerp_credit_notes, kerp_suppliers, kerp_purchase_requests, kerp_purchase_orders, kerp_bills, kerp_payments, kerp_debit_notes, kerp_items, kerp_warehouses, kerp_stock, kerp_stock_transfers, kerp_journals, kerp_chart_of_accounts, kerp_banking, kerp_gst, kerp_manufacturing, kerp_bom, kerp_employees, kerp_attendance, kerp_payroll, kerp_projects, kerp_tasks, kerp_assets, kerp_documents, kerp_expenses, kerp_budgets, kerp_tds_tcs, kerp_einvoice, kerp_eway_bill, kerp_quality, kerp_maintenance, kerp_service, kerp_pos, kerp_construction, kerp_logistics, kerp_ecommerce
+role "Karsh ERP staff" view,create,edit: kerp_customers, kerp_contacts, kerp_quotations, kerp_sales_orders, kerp_invoices, kerp_receipts, kerp_credit_notes, kerp_suppliers, kerp_purchase_requests, kerp_purchase_orders, kerp_bills, kerp_payments, kerp_debit_notes, kerp_items, kerp_warehouses, kerp_stock, kerp_stock_transfers, kerp_journals, kerp_chart_of_accounts, kerp_banking, kerp_gst, kerp_manufacturing, kerp_bom, kerp_employees, kerp_attendance, kerp_payroll, kerp_projects, kerp_tasks, kerp_assets, kerp_documents, kerp_expenses, kerp_budgets, kerp_tds_tcs, kerp_einvoice, kerp_eway_bill, kerp_quality, kerp_maintenance, kerp_service, kerp_pos, kerp_construction, kerp_logistics, kerp_ecommerce; view: kerp_companies, kerp_branches
+ai "Summarise this sales order" on kerp_sales_orders "Summarise this record in five short points for the person handling it, then suggest the next step. Use only what the record says."

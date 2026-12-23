@@ -1,0 +1,152 @@
+@page "/payments"
+@using KarshRetailer.Shared.Models
+@using KarshRetailer.Shared.Services
+@inject IPaymentService PaymentService
+@inject ICustomerService CustomerService
+@inject JsInteropService JsInterop
+
+<PageTitle>Payments - Karsh Retailer</PageTitle>
+
+<div class="page-header">
+    <h1><span class="header-icon mdi mdi-cash-multiple"></span> Payments</h1>
+    <button class="btn btn-primary" @onclick="() => showRecordModal = true"><span class="mdi mdi-cash-plus"></span> Record Payment</button>
+</div>
+
+<div class="page-content animate-fade-in">
+    <div class="filters-bar">
+        <input type="date" class="form-control" @bind="fromDate" @bind:after="Load" />
+        <input type="date" class="form-control" @bind="toDate" @bind:after="Load" />
+        <select class="form-control" @bind="customerFilter" @bind:after="Load">
+            <option value="0">All Customers</option>
+            @foreach (var c in customers)
+            {
+                <option value="@c.Id">@c.Name</option>
+            }
+        </select>
+        <select class="form-control" @bind="methodFilter" @bind:after="Load">
+            <option value="">All Methods</option>
+            <option value="Cash">Cash</option>
+            <option value="UPI">UPI</option>
+            <option value="Card">Card</option>
+        </select>
+        <button class="btn btn-secondary btn-sm" @onclick="ExportPdf"><span class="mdi mdi-file-pdf-box"></span> Export</button>
+    </div>
+
+    <div class="card">
+        <div class="card-header"><h3>Payment Records</h3><span class="badge badge-success">Total: ₹@payments.Sum(p => p.Amount).ToString("N0")</span></div>
+        <div class="card-body" style="padding:0;">
+            <div class="data-table-wrapper">
+                <table class="data-table">
+                    <thead><tr><th>Date</th><th>Customer</th><th>Amount</th><th>Method</th><th>Bill #</th><th>Notes</th></tr></thead>
+                    <tbody>
+                        @if (!payments.Any())
+                        {
+                            <tr><td colspan="6"><div class="empty-state"><div class="empty-state-icon mdi mdi-cash-remove"></div><div class="empty-state-text">No payment records found.</div></div></td></tr>
+                        }
+                        @foreach (var p in payments)
+                        {
+                            <tr>
+                                <td>@p.PaymentDate.ToString("dd MMM yyyy")</td>
+                                <td style="color:var(--text-primary);font-weight:500;">@(p.CustomerName ?? "—")</td>
+                                <td class="text-success font-bold">₹@p.Amount.ToString("N2")</td>
+                                <td><span class="badge badge-info">@p.PaymentMethod</span></td>
+                                <td class="font-mono">@(p.BillNumber ?? "General")</td>
+                                <td>@(p.Notes ?? "—")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (showRecordModal)
+{
+    <div class="modal-overlay" @onclick="() => showRecordModal = false">
+        <div class="modal-container" @onclick:stopPropagation>
+            <div class="modal-header">
+                <h3>Record Payment</h3>
+                <button class="modal-close" @onclick="() => showRecordModal = false"><span class="mdi mdi-close"></span></button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label">Customer *</label>
+                    <select class="form-control" @bind="payCustomerId">
+                        <option value="0">Select Customer</option>
+                        @foreach (var c in customersWithPending)
+                        {
+                            <option value="@c.Id">@c.Name (Pending: ₹@c.OutstandingAmount.ToString("N2"))</option>
+                        }
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Amount (₹) *</label>
+                    <input type="number" step="0.01" class="form-control" @bind="payAmount" />
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Payment Method</label>
+                    <select class="form-control" @bind="payMethod">
+                        <option value="Cash">Cash</option>
+                        <option value="UPI">UPI</option>
+                        <option value="Card">Card</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Notes</label>
+                    <input type="text" class="form-control" @bind="payNotes" placeholder="Payment notes..." />
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" @onclick="() => showRecordModal = false">Cancel</button>
+                <button class="btn btn-success" @onclick="RecordPayment"><span class="mdi mdi-cash-check"></span> Record</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<CustomerPayment> payments = new();
+    private List<Customer> customers = new(), customersWithPending = new();
+    private DateTime? fromDate, toDate;
+    private int customerFilter;
+    private string methodFilter = "";
+    private bool showRecordModal;
+    private int payCustomerId;
+    private decimal payAmount;
+    private string payMethod = "Cash", payNotes = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        customers = (await CustomerService.GetAllAsync()).ToList();
+        customersWithPending = (await CustomerService.GetCustomersWithPendingAsync()).ToList();
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        payments = (await PaymentService.GetPaymentsAsync(fromDate, toDate,
+            customerFilter > 0 ? customerFilter : null,
+            string.IsNullOrEmpty(methodFilter) ? null : methodFilter)).ToList();
+    }
+
+    private async Task RecordPayment()
+    {
+        if (payCustomerId == 0 || payAmount <= 0) return;
+        await PaymentService.RecordPaymentAsync(new CustomerPayment
+        {
+            CustomerId = payCustomerId, Amount = payAmount,
+            PaymentMethod = payMethod, Notes = payNotes, PaymentDate = DateTime.Now
+        });
+        showRecordModal = false;
+        customersWithPending = (await CustomerService.GetCustomersWithPendingAsync()).ToList();
+        await Load();
+    }
+
+    private async Task ExportPdf()
+    {
+        var headers = new[] { "Date", "Customer", "Amount", "Method", "Bill #", "Notes" };
+        var rows = payments.Select(p => new object[] { p.PaymentDate.ToString("dd/MM/yy"), p.CustomerName ?? "", $"₹{p.Amount:N2}", p.PaymentMethod, p.BillNumber ?? "General", p.Notes ?? "" }).ToArray();
+        await JsInterop.ExportTableToPdfAsync("Payments Report", headers, rows, "payments-report.pdf");
+    }
+}

@@ -1,0 +1,132 @@
+@page "/rentals/list-equipment"
+@inject NavigationManager Nav
+@inject AppStateService AppState
+
+<div class="safe-area-container">
+    <div class="container py-2">
+        
+        <div class="d-flex align-items-center justify-content-between mb-4 pt-2">
+            <button class="btn btn-link p-0 text-dark" @onclick='() => Nav.NavigateTo("rentals")'>
+                <i class="bi bi-arrow-left fs-3"></i>
+            </button>
+            <h4 class="fw-bold text-dark mb-0">@Lang["ListEquipmentTitle"]</h4>
+            <div style="width: 32px;"></div>
+        </div>
+
+        <div class="card border-0 rounded-4 shadow-sm p-4 bg-white mb-4">
+            <h5 class="fw-bold text-success mb-3">@Lang["ListEquipmentSub"]</h5>
+            
+            <div class="mb-3">
+                <label class="form-label small fw-bold text-secondary">@Lang["EquipmentName"]</label>
+                <input type="text" class="form-control rounded-3" placeholder="e.g. Mahindra 575 DI" @bind="name" />
+            </div>
+
+            <div class="row g-2 mb-3">
+                <div class="col-6">
+                    <label class="form-label small fw-bold text-secondary">@Lang["Brand"]</label>
+                    <select class="form-select rounded-3" @bind="brand">
+                        <option value="Mahindra">Mahindra</option>
+                        <option value="John Deere">John Deere</option>
+                        <option value="Swaraj">Swaraj</option>
+                        <option value="Sonalika">Sonalika</option>
+                        <option value="Massey Ferguson">Massey Ferguson</option>
+                        <option value="Shaktiman">Shaktiman</option>
+                    </select>
+                </div>
+                <div class="col-6">
+                    <label class="form-label small fw-bold text-secondary">@Lang["Category"]</label>
+                    <select class="form-select rounded-3" @bind="category">
+                        <option value="Tractor">Tractor</option>
+                        <option value="Rotavator">Rotavator</option>
+                        <option value="Harvester">Harvester</option>
+                        <option value="Cultivator">Cultivator</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="row g-2 mb-3">
+                <div class="col-6">
+                    <label class="form-label small fw-bold text-secondary">@Lang["HorsePower"] (HP)</label>
+                    <input type="number" class="form-control rounded-3" @bind="hp" />
+                </div>
+                <div class="col-6">
+                    <label class="form-label small fw-bold text-secondary">@Lang["DriveType"]</label>
+                    <select class="form-select rounded-3" @bind="drive">
+                        <option value="2WD">2WD</option>
+                        <option value="4WD">4WD</option>
+                        <option value="Rotary">Rotary</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="row g-2 mb-3">
+                <div class="col-6">
+                    <label class="form-label small fw-bold text-secondary">@Lang["PerHour"] (₹)</label>
+                    <input type="number" class="form-control rounded-3" @bind="hourlyRate" />
+                </div>
+                <div class="col-6">
+                    <label class="form-label small fw-bold text-secondary">@Lang["PerDay"] (₹)</label>
+                    <input type="number" class="form-control rounded-3" @bind="dailyRate" />
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label small fw-bold text-secondary">@Lang["Location"]</label>
+                <input type="text" class="form-control rounded-3" placeholder="e.g. Mandla Central" @bind="location" />
+            </div>
+
+            <div class="form-check form-switch mb-4">
+                <input class="form-check-input" type="checkbox" id="driverCheckOwner" @bind="hasDriver" />
+                <label class="form-check-label fw-bold text-dark" for="driverCheckOwner">@Lang["DriverIncluded"]</label>
+            </div>
+
+            <div class="text-center pt-2">
+                <button class="btn btn-green-primary py-2 px-4 shadow-sm fw-bold d-inline-flex align-items-center gap-2" 
+                        style="min-width: 190px; justify-content: center;"
+                        @onclick="SubmitListing">
+                    <span>@Lang["PublishListing"]</span>
+                    <i class="bi bi-check-circle"></i>
+                </button>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+@code {
+    private string name = "Mahindra Yuvo 575";
+    private string brand = "Mahindra";
+    private string category = "Tractor";
+    private int hp = 45;
+    private string drive = "4WD";
+    private decimal hourlyRate = 850;
+    private decimal dailyRate = 5500;
+    private string location = "Mandla Central";
+    private bool hasDriver = true;
+
+    private void SubmitListing()
+    {
+        AppState.AddCustomTractor(new TractorItem
+        {
+            Id = Guid.NewGuid().ToString(),
+            Name = name,
+            Brand = brand,
+            Category = category,
+            HorsePower = hp,
+            DriveType = drive,
+            HourlyRate = hourlyRate,
+            DailyRate = dailyRate,
+            Location = location,
+            OwnerName = AppState.User.FullName,
+            OwnerPhone = AppState.User.PhoneNumber,
+            Rating = 5.0,
+            TotalRentals = 0,
+            HasDriver = hasDriver,
+            ImageUrl = "https://images.unsplash.com/photo-1592982537447-7440770cbfc9?auto=format&fit=crop&w=600&q=80",
+            Features = "New Tractor, Power Steering, Hydro Braking",
+            IsAvailable = true
+        });
+
+        Nav.NavigateTo("rentals");
+    }
+}

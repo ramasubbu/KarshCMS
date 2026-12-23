@@ -1,0 +1,155 @@
+@page "/rentals/my-bookings"
+@inject NavigationManager Nav
+@inject LanguageService Lang
+@inject AppStateService AppState
+@implements IDisposable
+
+<div class="safe-area-container">
+    <div class="container py-2">
+        
+        <div class="d-flex align-items-center justify-content-between mb-4 pt-2">
+            <div>
+                <h3 class="fw-extrabold text-dark mb-1" style="color: #1e5e3a;">@Lang["MyBookings"]</h3>
+                <p class="text-secondary mb-0 small">@Lang["TrackBooking"] • @Lang["Details"]</p>
+            </div>
+@*             <button class="btn btn-green-primary rounded-pill btn-sm px-3" @onclick='() => Nav.NavigateTo("rentals")'>
+                + @Lang["BookNow"]
+            </button>
+ *@        </div>
+
+        <div class="d-flex gap-2 mb-4 overflow-x-auto pb-1">
+            @foreach (var tab in statusTabs)
+            {
+                <button class="btn btn-sm @(selectedTab == tab ? "btn-success" : "btn-light border") rounded-pill px-3 fw-bold" @onclick="() => selectedTab = tab">
+                    @GetTranslatedTab(tab)
+                </button>
+            }
+        </div>
+
+        @if (!FilteredBookings.Any())
+        {
+            <div class="text-center py-5 bg-white rounded-4 border shadow-sm">
+                <i class="bi bi-calendar-x fs-1 text-muted"></i>
+                <h5 class="fw-bold text-dark mt-3">@Lang["MyBookings"]</h5>
+                <p class="text-muted small mb-4">No bookings found for this category.</p>
+                <button class="btn btn-green-primary rounded-pill px-4 py-2" @onclick='() => Nav.NavigateTo("rentals")'>
+                    @Lang["BookNow"]
+                </button>
+            </div>
+        }
+        else
+        {
+            <div class="d-flex flex-column gap-3 mb-5">
+                @foreach (var b in FilteredBookings)
+                {
+                    <div class="card border-0 rounded-4 shadow-sm p-4 bg-white">
+                        <div class="d-flex align-items-center justify-content-between mb-3 border-bottom pb-3">
+                            <div>
+                                <span class="badge bg-light text-secondary border font-monospace me-2">#@b.BookingNumber</span>
+                                <span class="badge @GetStatusBadgeClass(b.Status)">@GetTranslatedStatus(b.Status)</span>
+                            </div>
+                            <div class="small text-muted">
+                                <i class="bi bi-clock me-1"></i> @b.CreatedAt.ToString("MMM dd, yyyy")
+                            </div>
+                        </div>
+
+                        <div class="row align-items-center mb-3">
+                            <div class="col-12 col-md-7">
+                                <h5 class="fw-bold text-dark mb-1">@b.TractorName</h5>
+                                <div class="text-secondary small mb-2">
+                                    <i class="bi bi-geo-alt-fill text-danger me-1"></i> @Lang["Location"]: <strong>@b.DeliveryLocation</strong>
+                                </div>
+                                <div class="small text-muted mb-1">
+                                    🗓️ Scheduled: <strong>@b.StartDate.ToString("ddd, MMM dd yyyy")</strong> (@b.HoursRequested @Lang["PerHour"])
+                                </div>
+                                <div class="small text-success fw-semibold">
+                                    💳 Payment: @b.PaymentMethod (@b.PaymentStatus)
+                                </div>
+                            </div>
+
+                            <div class="col-12 col-md-5 text-md-end mt-3 mt-md-0">
+                                <div class="fs-4 fw-extrabold text-success">₹@b.TotalAmount</div>
+                                <div class="small text-muted">@Lang["TotalAmount"]</div>
+                            </div>
+                        </div>
+
+                        <div class="d-flex gap-2 justify-content-end pt-2 border-top">
+                            @if (b.Status == "Pending" || b.Status == "Confirmed")
+                            {
+                                <button class="btn btn-outline-danger btn-sm rounded-pill px-3" @onclick="() => CancelBooking(b.Id)">
+                                    @Lang["Cancel"]
+                                </button>
+                            }
+                            <button class="btn btn-outline-success btn-sm rounded-pill px-3" @onclick='() => Nav.NavigateTo("helpline")'>
+                                <i class="bi bi-telephone me-1"></i> @Lang["CallNow"]
+                            </button>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    private string selectedTab = "All";
+    private List<string> statusTabs = new() { "All", "Confirmed", "Pending", "Completed", "Cancelled" };
+
+    private IEnumerable<RentalBooking> FilteredBookings => AppState.Bookings.Where(b =>
+        selectedTab == "All" || b.Status.Equals(selectedTab, StringComparison.OrdinalIgnoreCase)
+    ).OrderByDescending(b => b.CreatedAt);
+
+    protected override void OnInitialized()
+    {
+        Lang.OnLanguageChanged += StateHasChanged;
+    }
+
+    private string GetTranslatedTab(string tab)
+    {
+        return tab switch
+        {
+            "All" => Lang["All"],
+            "Confirmed" => Lang["Confirmed"],
+            "Pending" => Lang["Pending"],
+            "Completed" => Lang["Completed"],
+            "Cancelled" => Lang["Cancelled"],
+            _ => tab
+        };
+    }
+
+    private string GetTranslatedStatus(string status)
+    {
+        return status switch
+        {
+            "Confirmed" => Lang["Confirmed"],
+            "Pending" => Lang["Pending"],
+            "Completed" => Lang["Completed"],
+            "Cancelled" => Lang["Cancelled"],
+            _ => status
+        };
+    }
+
+    private string GetStatusBadgeClass(string status) => status switch
+    {
+        "Confirmed" => "bg-success",
+        "Pending" => "bg-warning text-dark",
+        "Completed" => "bg-primary",
+        "Cancelled" => "bg-danger",
+        _ => "bg-secondary"
+    };
+
+    private void CancelBooking(string bookingId)
+    {
+        var target = AppState.Bookings.FirstOrDefault(b => b.Id == bookingId);
+        if (target != null)
+        {
+            target.Status = "Cancelled";
+            target.PaymentStatus = "Cancelled";
+        }
+    }
+
+    public void Dispose()
+    {
+        Lang.OnLanguageChanged -= StateHasChanged;
+    }
+}

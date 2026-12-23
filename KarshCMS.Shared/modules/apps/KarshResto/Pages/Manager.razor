@@ -1,0 +1,2691 @@
+@page "/manager"
+@implements IAsyncDisposable
+@inject KarshRestoDataService DataService
+@inject UserSession Session
+@inject NavigationManager Navigation
+@inject IJSRuntime Js
+@inject ToastService Toast
+@inject MenuParserService MenuParser
+@inject ILogger<Manager> Logger
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.Extensions.Logging
+@using System.Text.Json
+
+<PageTitle>Manager</PageTitle>
+
+@if (_loading)
+{
+    <div class="loader-overlay"><div class="spinner"></div></div>
+}
+
+@if (Session.HasRole(RestoRoles.Manager))
+{
+    <section class="page-heading">
+        <div>
+            <span class="eyebrow">Manager</span>
+            <h4>Restaurant operations control</h4>
+            <p>Manage restaurant operations, adjust order progress through the cashier queue, and review cancellations.</p>
+        </div>
+        <button class="btn btn-outline" type="button" @onclick="LoadAsync">Refresh</button>
+    </section>
+
+    <div class="tabbar">
+        @foreach (var tab in _tabs)
+        {
+            <button class="@TabClass(tab.Key)" type="button" @onclick="() => _activeTab = tab.Key">
+                @tab.Value
+                @if (tab.Key == "reservations" && _pendingReservations.Count > 0)
+                {
+                    <span class="role-pills">@_pendingReservations.Count</span>
+                }
+            </button>
+        }
+    </div>
+
+    @if (_activeTab == "reservations")
+    {
+        <section class="panel">
+            <div class="section-heading">
+                <div>
+                    <span class="eyebrow">Guest requests</span>
+                    <h2>Pending table reservations</h2>
+                    <p>Assign an available table and server. The assigned server will receive the reservation and can start the guest's order.</p>
+                </div>
+                <button class="btn btn-outline" type="button" @onclick="LoadAsync">Refresh reservations</button>
+            </div>
+            @if (_pendingReservations.Count == 0)
+            {
+                <div class="empty-state">No table reservations are waiting for assignment.</div>
+            }
+            else
+            {
+                <div class="order-grid">
+                    @foreach (var reservation in _pendingReservations)
+                    {
+                        <article @key="reservation.Id" class="order-card">
+                            <div class="order-card-head">
+                                <div>
+                                    <strong>@reservation.GuestName</strong>
+                                    <span>@reservation.GuestPhone · @reservation.ReservationAt.ToString("dd MMM yyyy, hh:mm tt")</span>
+                                </div>
+                                <span class="status-badge">Pending assignment</span>
+                            </div>
+                            <p>@reservation.GuestCount guest(s)@(string.IsNullOrWhiteSpace(reservation.Notes) ? "" : $" · {reservation.Notes}")</p>
+                            <div class="form-grid">
+                                <label>
+                                    Table
+                                    <select class="form-select" value="@GetReservationTableSelection(reservation)" @onchange="args => SetReservationTableSelection(reservation.Id, args)">
+                                        <option value="0">Select available table</option>
+                                        @foreach (var table in AvailableReservationTables(reservation))
+                                        {
+                                            <option value="@table.Id">@table.TableName (@table.Seats seats)</option>
+                                        }
+                                    </select>
+                                </label>
+                                <label>
+                                    Server
+                                    <select class="form-select" value="@GetReservationServerSelection(reservation.Id)" @onchange="args => SetReservationServerSelection(reservation.Id, args)">
+                                        <option value="0">Select server</option>
+                                        @foreach (var employee in ReservationServers())
+                                        {
+                                            <option value="@employee.Id">@employee.Name</option>
+                                        }
+                                    </select>
+                                </label>
+                            </div>
+                            <button class="btn btn-primary" type="button" disabled="@(!CanAssignReservation(reservation))" @onclick="() => AssignReservationAsync(reservation)">
+                                Assign table and notify server
+                            </button>
+                        </article>
+                    }
+                </div>
+            }
+        </section>
+    }
+
+    @if (_activeTab == "employees")
+    {
+        <section class="admin-grid">
+            <div class="panel">
+                <h2>Onboard employee</h2>
+                <div class="form-grid">
+                    <label>Name<input class="form-control" @bind="_employeeForm.Name" /></label>
+                    <label>Salary<input class="form-control" type="number" step="0.01" @bind="_employeeForm.Salary" /></label>
+                    <label>Phone<input class="form-control" @bind="_employeeForm.Phone" /></label>
+                    <label>Email<input class="form-control" @bind="_employeeForm.Email" /></label>
+                </div>
+                <label class="check-row"><input type="checkbox" @bind="_employeeForm.IsActive" /> Active employee</label>
+
+                <h3>Assign roles</h3>
+                <div class="checkbox-grid">
+                    @foreach (var role in RestoRoles.All)
+                    {
+                        <label>
+                            <input type="checkbox" checked="@IsRoleSelected(role)" @onchange="args => ToggleRole(role, args)" />
+                            @role
+                        </label>
+                    }
+                </div>
+
+                <h3>Assign tables</h3>
+                <div class="checkbox-grid">
+                    @foreach (var table in _tables)
+                    {
+                        <label>
+                            <input type="checkbox" checked="@IsTableSelected(table.Id)" @onchange="args => ToggleTable(table.Id, args)" />
+                            @table.TableName
+                        </label>
+                    }
+                </div>
+
+                <button class="btn btn-primary" type="button" @onclick="SaveEmployeeAsync">Save employee</button>
+                <button class="btn btn-outline" type="button" @onclick="ResetEmployee">Clear</button>
+            </div>
+
+            <div class="panel">
+                <h2>Employees</h2>
+                <input class="form-control" placeholder="Filter employees..." @bind="_filterEmployees" />
+                <div class="list-table compact">
+                    <div class="list-row list-head"><span>Name</span><span>Roles</span><span>Tables</span><span style="text-align:right; padding-right:16px;">Actions</span></div>
+                    @foreach (var employee in FilterEmployees())
+                    {
+                        <div class="list-row">
+                            <span title="@($"{employee.Name} ({employee.Username})")">@employee.Name (@employee.Username)</span>
+                            <span>@string.Join(", ", employee.RoleNames)</span>
+                            <span>@string.Join(", ", employee.AssignedTableNames)</span>
+                            <span style="text-align:right;">
+                                <div class="action-buttons-wrap">
+                                    <button class="btn btn-small btn-edit" type="button" title="Edit" @onclick="() => EditEmployee(employee)"><span class="btn-ic btn-ic-pencil" aria-hidden="true"></span> Edit</button>
+                                    <button class="btn btn-small btn-delete" type="button" title="Delete" @onclick="() => ConfirmDeleteEmployee(employee)"><span class="btn-ic btn-ic-trash" aria-hidden="true"></span> Delete</button>
+                                </div>
+                            </span>
+                        </div>
+                    }
+                </div>
+            </div>
+        </section>
+    }
+
+    @if (_activeTab == "tables")
+    {
+        <section class="admin-grid">
+            <div class="panel">
+                <h2>Create table</h2>
+                <div class="form-grid">
+                    <label>Table name<input class="form-control" @bind="_tableForm.TableName" /></label>
+                    <label>Seats<input class="form-control" type="number" @bind="_tableForm.Seats" /></label>
+                    <label>
+                        Status
+                        <select class="form-select" @bind="_tableForm.Status">
+                            <option>Available</option>
+                            <option>Reserved</option>
+                            <option>Occupied</option>
+                            <option>Billing</option>
+                            <option>Closed</option>
+                        </select>
+                    </label>
+                    <label>
+                        Assigned server
+                        <select class="form-select" @bind="_tableForm.AssignedEmployeeId">
+                            <option value="">Unassigned</option>
+                            @foreach (var employee in _employees.Where(employee => employee.RoleNames.Contains(RestoRoles.Server)))
+                            {
+                                <option value="@employee.Id">@employee.Name</option>
+                            }
+                        </select>
+                    </label>
+                </div>
+                <button class="btn btn-primary" type="button" @onclick="SaveTableAsync">Save table</button>
+                <button class="btn btn-outline" type="button" @onclick="() => _tableForm = new DiningTable()">Clear</button>
+            </div>
+            <div class="panel">
+                <h2>Tables</h2>
+                <div class="list-table compact">
+                    <div class="list-row list-head"><span>Table</span><span>Seats</span><span>Status</span><span>Server</span><span style="text-align:right; padding-right:16px;">Actions</span></div>
+                    @foreach (var table in _tables)
+                    {
+                        <div class="list-row">
+                            <span>@table.TableName</span><span>@table.Seats</span><span>@table.Status</span><span>@table.AssignedEmployeeName</span>
+                            <span style="text-align:right;">
+                                <div class="action-buttons-wrap">
+                                    <button class="btn btn-small btn-view" type="button" title="View" @onclick="() => ViewTable(table)"><span class="btn-ic btn-ic-eye" aria-hidden="true"></span> View</button>
+                                    <button class="btn btn-small btn-edit" type="button" title="Edit" @onclick="() => EditTable(table)"><span class="btn-ic btn-ic-pencil" aria-hidden="true"></span> Edit</button>
+                                    <button class="btn btn-small btn-delete" type="button" title="Delete" @onclick="() => ConfirmDeleteTable(table)"><span class="btn-ic btn-ic-trash" aria-hidden="true"></span> Delete</button>
+                                </div>
+                            </span>
+                        </div>
+                    }
+                </div>
+            </div>
+        </section>
+    }
+
+    @if (_activeTab == "menu")
+    {
+        <section class="admin-grid">
+            <div class="panel">
+                <h2>Product categories</h2>
+                <div class="form-grid">
+                    <label>Name<input class="form-control" @bind="_categoryForm.Name" /></label>
+                    <label>Description<input class="form-control" @bind="_categoryForm.Description" /></label>
+                </div>
+                <label class="check-row"><input type="checkbox" @bind="_categoryForm.IsActive" /> Active category</label>
+                <button class="btn btn-primary" type="button" @onclick="SaveCategoryAsync">Save category</button>
+                <button class="btn btn-outline" type="button" @onclick="() => _categoryForm = new MenuCategory()">Clear</button>
+            </div>
+
+            <div class="panel">
+                <h2>Category list</h2>
+                @if (_selectedCategoryIds.Any())
+                {
+                    <div class="bulk-actions-bar" style="margin-bottom: 12px; display: flex; align-items: center; gap: 10px; background: rgba(239, 68, 68, 0.08); padding: 8px 12px; border-radius: 8px; border: 1px solid rgba(239, 68, 68, 0.2);">
+                        <span style="font-size: 0.85rem; font-weight: 600; color: var(--danger);">@_selectedCategoryIds.Count selected</span>
+                        <button class="btn btn-small btn-danger" type="button" @onclick="ConfirmBulkDeleteCategories"><span class="btn-ic btn-ic-trash" aria-hidden="true"></span> Delete Selected</button>
+                    </div>
+                }
+                <div class="list-table compact">
+                    <div class="list-row list-head">
+                        <span style="width: 40px; text-align: center;"><input type="checkbox" checked="@_allCategoriesSelected" @onchange="ToggleSelectAllCategories" /></span>
+                        <span>Name</span>
+                        <span>Status</span>
+                        <span style="text-align:right; padding-right:16px;">Actions</span>
+                    </div>
+                    @foreach (var category in _categories)
+                    {
+                        <div class="list-row">
+                            <span style="width: 40px; text-align: center;"><input type="checkbox" checked="@_selectedCategoryIds.Contains(category.Id)" @onchange="args => ToggleSelectCategory(category.Id, args)" /></span>
+                            <span>@category.Name</span><span>@(category.IsActive ? "Active" : "Inactive")</span>
+                            <span style="text-align:right;">
+                                <div class="action-buttons-wrap">
+                                    <button class="btn btn-small btn-view" type="button" title="View" @onclick="() => ViewCategory(category)"><span class="btn-ic btn-ic-eye" aria-hidden="true"></span> View</button>
+                                    <button class="btn btn-small btn-edit" type="button" title="Edit" @onclick="() => EditCategory(category)"><span class="btn-ic btn-ic-pencil" aria-hidden="true"></span> Edit</button>
+                                    <button class="btn btn-small btn-delete" type="button" title="Delete" @onclick="() => ConfirmDeleteCategory(category)"><span class="btn-ic btn-ic-trash" aria-hidden="true"></span> Delete</button>
+                                </div>
+                            </span>
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <div class="panel">
+                <h2>Products</h2>
+                <div class="button-row" style="margin-bottom:10px; gap:10px; flex-wrap:wrap; align-items:center;">
+                    <button class="btn btn-scan" type="button" @onclick="OpenScanProductsPickerAsync" disabled="@_scanProductsBusy">
+                        <span class="btn-ic btn-ic-scan" aria-hidden="true"></span> Scan Products
+                    </button>
+                    <button class="btn btn-upload" type="button" @onclick="OpenBulkUploadPickerAsync" disabled="@_bulkUploadBusy">
+                        <span class="btn-ic btn-ic-upload" aria-hidden="true"></span> Bulk Upload
+                    </button>
+                    <a href="javascript:void(0)" style="font-size:0.85rem; text-decoration:underline; cursor:pointer;" @onclick="DownloadBulkTemplateAsync">
+                        Download Template
+                    </a>
+                </div>
+                @if (_scanProductsBusy)
+                {
+                    <div class="status-message" style="margin-bottom:8px;">Scanning products from file(s)... please wait.</div>
+                }
+                @if (_bulkUploadBusy)
+                {
+                    <div class="status-message" style="margin-bottom:8px;">Processing bulk upload file... please wait.</div>
+                }
+                <InputFile id="scan-products-file"
+                           OnChange="OnScanProductsSelectedAsync"
+                           accept="image/*,.pdf,application/pdf"
+                           multiple
+                           style="display:none;" />
+                <InputFile id="bulk-upload-file"
+                           OnChange="OnBulkUploadSelectedAsync"
+                           accept=".csv,.xls,.xlsx,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                           style="display:none;" />
+                <div class="form-grid">
+                    <label>
+                        Category
+                        <select class="form-select" @bind="_productForm.CategoryId">
+                            <option value="0">Select category</option>
+                            @foreach (var category in _categories)
+                            {
+                                <option value="@category.Id">@category.Name</option>
+                            }
+                        </select>
+                    </label>
+                    <label>Name<input class="form-control" @bind="_productForm.Name" /></label>
+                    <label>Price<input class="form-control" type="number" step="0.01" @bind="_productForm.Price" /></label>
+                    <label>
+                        Image
+                        <InputFile OnChange="OnProductImageSelectedAsync" accept="image/*" />
+                    </label>
+                </div>
+                @if (!string.IsNullOrWhiteSpace(_productForm.ImageUrl))
+                {
+                    <div class="logo-preview" style="margin-bottom:8px;">
+                        <img alt="Product image preview" src="@_productForm.ImageUrl" />
+                    </div>
+                }
+                <label>Description<textarea class="form-control" rows="2" @bind="_productForm.Description"></textarea></label>
+                <div class="checkbox-grid">
+                    <label><input type="checkbox" @bind="_productForm.IsVeg" /> Vegetarian</label>
+                    <label><input type="checkbox" @bind="_productForm.IsActive" /> Active product</label>
+                </div>
+                <button class="btn btn-primary" type="button" @onclick="SaveProductAsync">Save product</button>
+                <button class="btn btn-outline" type="button" @onclick="() => _productForm = new Product { IsActive = true, IsVeg = true }">Clear</button>
+            </div>
+        </section>
+
+        <section class="panel">
+            <h2>Product list</h2>
+            @if (_selectedProductIds.Any())
+            {
+                <div class="bulk-actions-bar" style="margin-bottom: 12px; display: flex; align-items: center; gap: 10px; background: rgba(239, 68, 68, 0.08); padding: 8px 12px; border-radius: 8px; border: 1px solid rgba(239, 68, 68, 0.2);">
+                    <span style="font-size: 0.85rem; font-weight: 600; color: var(--danger);">@_selectedProductIds.Count selected</span>
+                    <button class="btn btn-small btn-danger" type="button" @onclick="ConfirmBulkDeleteProducts"><span class="btn-ic btn-ic-trash" aria-hidden="true"></span> Delete Selected</button>
+                </div>
+            }
+            <div class="list-table">
+                <div class="list-row list-head">
+                    <span style="width: 40px; text-align: center;"><input type="checkbox" checked="@_allProductsSelected" @onchange="ToggleSelectAllProducts" /></span>
+                    <span>Product</span>
+                    <span>Category</span>
+                    <span>Price</span>
+                    <span>Status</span>
+                    <span style="text-align:right; padding-right:16px;">Actions</span>
+                </div>
+                @foreach (var product in _products)
+                {
+                    <div class="list-row">
+                        <span style="width: 40px; text-align: center;"><input type="checkbox" checked="@_selectedProductIds.Contains(product.Id)" @onchange="args => ToggleSelectProduct(product.Id, args)" /></span>
+                        <span>@product.Name</span><span>@product.CategoryName</span><span>INR @product.Price.ToString("0.00")</span><span>@(product.IsActive ? "Active" : "Inactive")</span>
+                        <span style="text-align:right;">
+                            <div class="action-buttons-wrap">
+                                <button class="btn btn-small btn-view" type="button" title="View" @onclick="() => ViewProduct(product)"><span class="btn-ic btn-ic-eye" aria-hidden="true"></span> View</button>
+                                <button class="btn btn-small btn-edit" type="button" title="Edit" @onclick="() => EditProduct(product)"><span class="btn-ic btn-ic-pencil" aria-hidden="true"></span> Edit</button>
+                                <button class="btn btn-small btn-delete" type="button" title="Delete" @onclick="() => ConfirmDeleteProduct(product)"><span class="btn-ic btn-ic-trash" aria-hidden="true"></span> Delete</button>
+                            </div>
+                        </span>
+                    </div>
+                }
+            </div>
+        </section>
+    }
+
+    @if (_activeTab == "parcel")
+    {
+        <section class="admin-grid">
+            <div class="panel">
+                <h2>Create parcel option</h2>
+                <div class="form-grid">
+                    <label>Name<input class="form-control" @bind="_parcelForm.Name" /></label>
+                    <label>Amount<input class="form-control" type="number" step="0.01" @bind="_parcelForm.Amount" /></label>
+                </div>
+                <label class="check-row"><input type="checkbox" @bind="_parcelForm.IsActive" /> Active option</label>
+                <button class="btn btn-primary" type="button" @onclick="SaveParcelAsync">Save parcel option</button>
+                <button class="btn btn-outline" type="button" @onclick="ResetParcel">Clear</button>
+            </div>
+            <div class="panel">
+                <h2>Parcel options</h2>
+                <div class="list-table compact">
+                    <div class="list-row list-head"><span>Name</span><span>Amount</span><span>Status</span><span style="text-align:right; padding-right:16px;">Actions</span></div>
+                    @foreach (var option in _parcelOptions)
+                    {
+                        <div class="list-row">
+                            <span>@option.Name</span>
+                            <span>INR @option.Amount.ToString("0.00")</span>
+                            <span>@(option.IsActive ? "Active" : "Inactive")</span>
+                            <span style="text-align:right;">
+                                <div class="action-buttons-wrap">
+                                    <button class="btn btn-small btn-edit" type="button" title="Edit" @onclick="() => EditParcel(option)"><span class="btn-ic btn-ic-pencil" aria-hidden="true"></span> Edit</button>
+                                    <button class="btn btn-small btn-delete" type="button" title="Delete" @onclick="() => ConfirmDeleteParcel(option)"><span class="btn-ic btn-ic-trash" aria-hidden="true"></span> Delete</button>
+                                </div>
+                            </span>
+                        </div>
+                    }
+                </div>
+            </div>
+        </section>
+    }
+
+    @if (_activeTab == "attendance")
+    {
+        <section class="admin-grid">
+            <div class="panel">
+                <h2>Attendance</h2>
+                <div class="form-grid">
+                    <label>Date<input class="form-control" type="date" @bind="_attendanceForm.AttendanceDate" /></label>
+                    <label>
+                        Employee
+                        <select class="form-select" @bind="_attendanceForm.EmployeeId">
+                            <option value="0">Select employee</option>
+                            @foreach (var employee in _employees)
+                            {
+                                <option value="@employee.Id">@employee.Name</option>
+                            }
+                        </select>
+                    </label>
+                    <label>
+                        Status
+                        <select class="form-select" @bind="_attendanceForm.Status">
+                            <option>Present</option>
+                            <option>Absent</option>
+                            <option>Half Day</option>
+                            <option>Leave</option>
+                        </select>
+                    </label>
+                    <label>Check in<input class="form-control" placeholder="09:30" @bind="_attendanceCheckIn" /></label>
+                    <label>Check out<input class="form-control" placeholder="18:30" @bind="_attendanceCheckOut" /></label>
+                </div>
+                <label>Notes<textarea class="form-control" rows="2" @bind="_attendanceForm.Notes"></textarea></label>
+                <button class="btn btn-primary" type="button" @onclick="SaveAttendanceAsync">Save attendance</button>
+            </div>
+
+            <div class="panel">
+                <div class="section-heading">
+                    <h2>Attendance records</h2>
+                    <button class="btn btn-outline" type="button" @onclick="LoadAttendanceAsync">Load date</button>
+                </div>
+                <div class="list-table compact">
+                    <div class="list-row list-head"><span>Employee</span><span>Date</span><span>Status</span><span>Time</span></div>
+                    @foreach (var record in _attendanceRecords)
+                    {
+                        <div class="list-row">
+                            <span>@record.EmployeeName</span>
+                            <span>@record.AttendanceDate.ToString("dd MMM yyyy")</span>
+                            <span>@record.Status</span>
+                            <span>@FormatTime(record.CheckIn) - @FormatTime(record.CheckOut)</span>
+                        </div>
+                    }
+                </div>
+            </div>
+        </section>
+    }
+
+    @if (_activeTab == "salary")
+    {
+        <section class="admin-grid">
+            <div class="panel">
+                <h2>Salary payment</h2>
+                <div class="form-grid">
+                    <label>
+                        Employee
+                        <select class="form-select" @bind="_salaryForm.EmployeeId" @bind:after="SyncSalaryFromEmployee">
+                            <option value="0">Select employee</option>
+                            @foreach (var employee in _employees)
+                            {
+                                <option value="@employee.Id">@employee.Name</option>
+                            }
+                        </select>
+                    </label>
+                    <label>Salary month<input class="form-control" type="date" @bind="_salaryForm.SalaryMonth" /></label>
+                    <label>Gross salary<input class="form-control" type="number" step="0.01" @bind="_salaryForm.GrossSalary" /></label>
+                    <label>Deductions<input class="form-control" type="number" step="0.01" @bind="_salaryForm.Deductions" /></label>
+                    <label>Net paid<input class="form-control" type="number" step="0.01" @bind="_salaryForm.NetPaid" /></label>
+                    <label>Paid on<input class="form-control" type="date" @bind="_salaryForm.PaidOn" /></label>
+                </div>
+                <label>Notes<textarea class="form-control" rows="2" @bind="_salaryForm.Notes"></textarea></label>
+                <button class="btn btn-primary" type="button" @onclick="SaveSalaryAsync">Save salary</button>
+                <button class="btn btn-outline" type="button" @onclick="ResetSalary">Clear</button>
+            </div>
+
+            <div class="panel">
+                <h2>Salary history</h2>
+                <div class="list-table compact">
+                    <div class="list-row list-head"><span>Employee</span><span>Month</span><span>Paid</span><span style="text-align:right; padding-right:16px;">Actions</span></div>
+                    @foreach (var salary in _salaryPayments)
+                    {
+                        <div class="list-row">
+                            <span>@salary.EmployeeName</span><span>@salary.SalaryMonth.ToString("MMM yyyy")</span><span>INR @salary.NetPaid.ToString("0.00")</span>
+                            <span style="text-align:right;">
+                                <div class="action-buttons-wrap">
+                                    <button class="btn btn-small btn-edit" type="button" title="Edit" @onclick="() => EditSalary(salary)"><span class="btn-ic btn-ic-pencil" aria-hidden="true"></span> Edit</button>
+                                    <button class="btn btn-small btn-delete" type="button" title="Delete" @onclick="() => ConfirmDeleteSalary(salary)"><span class="btn-ic btn-ic-trash" aria-hidden="true"></span> Delete</button>
+                                </div>
+                            </span>
+                        </div>
+                    }
+                </div>
+            </div>
+        </section>
+    }
+
+    @if (_activeTab == "orders")
+    {
+        <section class="admin-grid manager-orders-grid">
+            <div class="panel">
+                <h2>Cancellation approvals</h2>
+                @{
+                    var pending = _orders.Where(order => order.Status == OrderStatuses.CancellationRequested).ToList();
+                }
+                @if (pending.Count == 0)
+                {
+                    <div class="empty-state">No cancellation requests waiting.</div>
+                }
+                @foreach (var order in pending)
+                {
+                    <article @key="order.Id" class="order-card">
+                        <div class="order-card-head">
+                            <div><strong>@order.OrderNumber</strong><span>@order.TableName - @order.ServerName</span></div>
+                            <span class="status-badge">@order.Status</span>
+                        </div>
+                        <p><strong>Cashier reason:</strong> @order.CancellationReason</p>
+                        <label>Manager justification
+                            <textarea class="form-control" rows="2"
+                                      value="@GetJustification(order.Id)"
+                                      @oninput="args => SetJustification(order.Id, args.Value?.ToString() ?? string.Empty)"></textarea>
+                        </label>
+                        <button class="btn btn-danger" type="button" @onclick="() => CancelOrderAsync(order.Id)">Approve cancellation</button>
+                    </article>
+                }
+            </div>
+
+            <div class="panel">
+                <h2>Split / Merge bills</h2>
+                <div class="form-grid">
+                    <label>
+                        Primary bill
+                        <select class="form-select" @bind="_managerPrimaryOrderId">
+                            <option value="0">Select bill</option>
+                            @foreach (var order in _orders.Where(order => order.Status != OrderStatuses.BillSettled && order.Status != OrderStatuses.Cancelled))
+                            {
+                                <option @key="order.Id" value="@order.Id">@order.OrderNumber (@order.TableName)</option>
+                            }
+                        </select>
+                    </label>
+                    <label>
+                        Split Mode
+                        <select class="form-select" @bind="_managerSplitMode">
+                            <option value="equal">Equal Split</option>
+                            <option value="amount">Amount Split</option>
+                        </select>
+                    </label>
+                    @if (_managerSplitMode == "equal")
+                    {
+                        <label>
+                            Split count
+                            <input class="form-control" type="number" min="2" max="10" @bind="_managerSplitCount" />
+                        </label>
+                    }
+                    else
+                    {
+                        <label>
+                            Amount to split (INR)
+                            <input class="form-control" type="number" step="0.01" min="0.01" max="@((double)(_orders.FirstOrDefault(o => o.Id == _managerPrimaryOrderId)?.TotalAmount ?? 0m))" @bind="_managerSplitAmount" />
+                        </label>
+                    }
+                </div>
+                <div class="button-row">
+                    <button class="btn btn-outline" type="button" @onclick="ManagerSplitBillAsync">Split selected bill</button>
+                </div>
+
+                <label>
+                    Select bills to merge
+                    <select class="form-select form-select-sm" multiple @onchange="ManagerOnMergeSelectionChanged" disabled="@(_managerPrimaryOrderId == 0)">
+                        @foreach (var order in _managerOtherOrdersToMerge)
+                        {
+                            <option value="@order.Id">#@order.OrderNumber (@order.CustomerName) - @order.TotalAmount.ToString("C")</option>
+                        }
+                    </select>
+                </label>
+                <button class="btn btn-outline mt-2" type="button" @onclick="ManagerMergeBillsAsync" disabled="@(_managerPrimaryOrderId == 0 || _managerMergeSelectionIds.Count == 0)">Merge into primary bill</button>
+            </div>
+
+            <div class="panel manager-active-orders-panel">
+                <h2>All active orders</h2>
+                <div class="manager-orders-table-wrap">
+                    <table class="table manager-orders-table">
+                        <thead>
+                            <tr>
+                                <th>Order</th>
+                                <th>Table</th>
+                                <th>Status</th>
+                                <th>Update status</th>
+                                <th>Total</th>
+                                <th>Items</th>
+                                <th>Add item</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var order in _orders)
+                            {
+                                <tr @key="order.Id">
+                                    <td>@order.OrderNumber</td>
+                                    <td>@order.TableName</td>
+                                    <td>@(order.TableName == "Parcel Counter" && order.FulfillmentStatus == "Delivered" ? "Delivered" : order.Status)</td>
+                                    <td>
+                                        @if (CanManagerUpdateOrder(order))
+                                        {
+                                            <div class="manager-order-add-row">
+                                                <select class="form-select" value="@GetManagerOrderStatusSelection(order)" @onchange="args => SetManagerOrderStatusSelection(order.Id, args)">
+                                                    @if (!OrderStatuses.BeforeCashier.Contains(order.Status, StringComparer.OrdinalIgnoreCase))
+                                                    {
+                                                        <option value="@order.Status" disabled>@order.Status</option>
+                                                    }
+                                                    @foreach (var status in OrderStatuses.BeforeCashier)
+                                                    {
+                                                        <option value="@status">@status</option>
+                                                    }
+                                                </select>
+                                                <button class="btn btn-small" type="button" disabled="@IsManagerOrderStatusUnchanged(order)" @onclick="() => UpdateManagerOrderStatusAsync(order)">Update</button>
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <span class="muted">Cashier completes</span>
+                                        }
+                                    </td>
+                                    <td>INR @order.TotalAmount.ToString("0.00")</td>
+                                    <td>
+                                        <div class="manager-order-items">
+                                            @foreach (var item in order.Items)
+                                            {
+                                                <div @key="item.Id" class="manager-order-item-row">
+                                                    <small>@item.Quantity x @item.ProductName</small>
+                                                    <button class="btn btn-small" type="button" @onclick="() => RemoveOrderItemAsync(order.Id, item.Id)">Remove</button>
+                                                </div>
+                                            }
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div class="manager-order-add-row">
+                                            <select class="form-select" value="@GetOrderEdit(order.Id).ProductId" @onchange="args => ChangeOrderEditProduct(order.Id, args)">
+                                                <option value="0">Add item</option>
+                                                @foreach (var product in _products)
+                                                {
+                                                    <option value="@product.Id">@product.Name</option>
+                                                }
+                                            </select>
+                                            <input class="form-control" type="number" min="1" value="@GetOrderEdit(order.Id).Quantity" @onchange="args => ChangeOrderEditQuantity(order.Id, args)" />
+                                            <button class="btn btn-small" type="button" @onclick="() => AddOrderItemAsync(order.Id)">Add</button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    }
+
+    @if (_activeTab == "config")
+    {
+        <section class="admin-grid">
+            <div class="panel">
+                <h2>Application configuration</h2>
+                <div class="form-grid">
+                    <label>App name<input class="form-control" @bind="_config.AppName" /></label>
+                    <label>Delivery charge (INR)<input class="form-control" type="number" step="0.01" @bind="_config.DeliveryCharge" /></label>
+                    <label>Tax %<input class="form-control" type="number" step="0.01" @bind="_config.TaxPercent" /></label>
+                    <label>Service charge %<input class="form-control" type="number" step="0.01" @bind="_config.ServiceChargePercent" /></label>
+                </div>
+                <button class="btn btn-primary" style="margin-top:14px;" type="button" @onclick="SaveConfigAsync">Save configuration</button>
+            </div>
+        </section>
+    }
+
+    @if (_activeTab == "print")
+    {
+        <section class="admin-grid">
+            <div class="panel">
+                <h2>Receipt print template</h2>
+                <p class="muted" style="margin-bottom:14px;">Customise the thermal receipt that prints when the cashier taps "Print bill". Changes apply immediately to new prints.</p>
+                <div class="form-grid">
+                    <label>Header / Restaurant name<input class="form-control" @bind="_printTemplate.HeaderText" /></label>
+                    <label>Address<input class="form-control" @bind="_printTemplate.AddressText" /></label>
+                    <label>Phone<input class="form-control" @bind="_printTemplate.PhoneText" /></label>
+                    <label>GSTIN number<input class="form-control" @bind="_printTemplate.GstinNumber" /></label>
+                    <label>Footer message<input class="form-control" @bind="_printTemplate.FooterText" /></label>
+                    <label>
+                        Paper width
+                        <select class="form-select" @bind="_printTemplate.PaperWidthMm">
+                            <option value="58">58 mm (small)</option>
+                            <option value="80">80 mm (standard)</option>
+                        </select>
+                    </label>
+                    <label>
+                        Font size (px)
+                        <input class="form-control" type="number" min="8" max="18" @bind="_printTemplate.FontSizePx" />
+                    </label>
+                </div>
+                <div class="checkbox-grid" style="margin-top:10px;">
+                    <label class="check-row"><input type="checkbox" @bind="_printTemplate.ShowLogo" /> Show logo on receipt</label>
+                    <label class="check-row"><input type="checkbox" @bind="_printTemplate.ShowTaxBreakup" /> Show tax line</label>
+                    <label class="check-row"><input type="checkbox" @bind="_printTemplate.ShowServiceCharge" /> Show service charge line</label>
+                </div>
+
+                <div style="margin-top:14px;">
+                    <h3>Receipt logo</h3>
+                    <p class="muted">Upload a logo image (PNG/JPG). It will appear at the top of printed receipts.</p>
+                    <div style="margin-top:8px;">
+                        <InputFile id="print-logo-file" OnChange="OnLogoFileSelected" accept="image/*" style="display:none;" />
+                        <button class="btn btn-outline" type="button" @onclick="@(async () => await Js.InvokeVoidAsync("restoApp.openFilePickerById", "print-logo-file"))">Upload logo</button>
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(_printTemplate.LogoDataUrl))
+                    {
+                        <div style="margin-top:10px;padding:12px;background:var(--card);border:1px solid var(--border);border-radius:8px;display:inline-block;">
+                            <img src="@_printTemplate.LogoDataUrl" style="max-width:160px;max-height:60px;" alt="Receipt logo" />
+                            <button class="btn btn-small btn-danger" style="margin-left:10px;" type="button" @onclick="@(() => { _printTemplate.LogoDataUrl = ""; })">Remove</button>
+                        </div>
+                    }
+                </div>
+
+                <div class="button-row" style="margin-top:18px;">
+                    <button class="btn btn-primary" type="button" @onclick="SavePrintTemplateAsync">Save template</button>
+                    <button class="btn btn-outline" type="button" @onclick="TestPrintAsync">Test print</button>
+                </div>
+            </div>
+
+            <div class="panel">
+                <h2>Receipt preview</h2>
+                <div style="background:#fff;color:#000;font-family:'Courier New',Courier,monospace;font-size:@(_printTemplate.FontSizePx)px;max-width:@(_printTemplate.PaperWidthMm <= 58 ? 220 : 302)px;padding:10px;border:1px dashed #ccc;border-radius:4px;">
+                    @if (_printTemplate.ShowLogo && !string.IsNullOrWhiteSpace(_printTemplate.LogoDataUrl))
+                    {
+                        <div style="text-align:center;margin-bottom:6px;"><img src="@_printTemplate.LogoDataUrl" style="max-width:@(_printTemplate.PaperWidthMm <= 58 ? 100 : 140)px;max-height:50px;" /></div>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(_printTemplate.HeaderText))
+                    {
+                        <div style="text-align:center;font-weight:700;font-size:@(_printTemplate.FontSizePx + 4)px;">@_printTemplate.HeaderText</div>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(_printTemplate.AddressText))
+                    {
+                        <div style="text-align:center;font-size:@(_printTemplate.FontSizePx - 1)px;">@_printTemplate.AddressText</div>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(_printTemplate.PhoneText))
+                    {
+                        <div style="text-align:center;font-size:@(_printTemplate.FontSizePx - 1)px;">Tel: @_printTemplate.PhoneText</div>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(_printTemplate.GstinNumber))
+                    {
+                        <div style="text-align:center;font-size:@(_printTemplate.FontSizePx - 1)px;">GSTIN: @_printTemplate.GstinNumber</div>
+                    }
+                    <div style="border-top:2px solid #000;margin:5px 0;"></div>
+                    <div style="display:flex;justify-content:space-between;font-size:@(_printTemplate.FontSizePx - 1)px;"><span>Bill No:</span><span><strong>ORD-0001</strong></span></div>
+                    <div style="display:flex;justify-content:space-between;font-size:@(_printTemplate.FontSizePx - 1)px;"><span>Date:</span><span>@DateTime.Now.ToString("dd MMM yyyy, hh:mm tt")</span></div>
+                    <div style="display:flex;justify-content:space-between;font-size:@(_printTemplate.FontSizePx - 1)px;"><span>Table:</span><span>Table 1</span></div>
+                    <div style="border-top:1px dashed #000;margin:5px 0;"></div>
+                    <table style="width:100%;border-collapse:collapse;">
+                        <tr style="font-weight:700;border-bottom:1px solid #000;"><td>Item</td><td style="text-align:center;">Qty</td><td style="text-align:right;">Amt</td></tr>
+                        <tr><td>Paneer Tikka</td><td style="text-align:center;">2</td><td style="text-align:right;">₹440.00</td></tr>
+                        <tr><td>Chicken Biryani</td><td style="text-align:center;">1</td><td style="text-align:right;">₹320.00</td></tr>
+                        <tr><td>Filter Coffee</td><td style="text-align:center;">2</td><td style="text-align:right;">₹140.00</td></tr>
+                    </table>
+                    <div style="border-top:1px dashed #000;margin:5px 0;"></div>
+                    <table style="width:100%;">
+                        <tr><td>Subtotal</td><td></td><td style="text-align:right;">₹900.00</td></tr>
+                        @if (_printTemplate.ShowTaxBreakup)
+                        {
+                            <tr><td>Tax</td><td></td><td style="text-align:right;">₹45.00</td></tr>
+                        }
+                        @if (_printTemplate.ShowServiceCharge)
+                        {
+                            <tr><td>Service Charge</td><td></td><td style="text-align:right;">₹18.00</td></tr>
+                        }
+                    </table>
+                    <div style="border-top:2px solid #000;margin:5px 0;"></div>
+                    <table style="width:100%;"><tr style="font-weight:700;font-size:@(_printTemplate.FontSizePx + 2)px;"><td>TOTAL</td><td></td><td style="text-align:right;">₹963.00</td></tr></table>
+                    <div style="border-top:2px solid #000;margin:5px 0;"></div>
+                    @if (!string.IsNullOrWhiteSpace(_printTemplate.FooterText))
+                    {
+                        <div style="text-align:center;font-size:@(_printTemplate.FontSizePx - 1)px;margin-top:6px;">@_printTemplate.FooterText</div>
+                    }
+                </div>
+            </div>
+        </section>
+    }
+}
+
+@if (_showEmployeeEditModal)
+{
+    <div class="edit-modal-backdrop" @onclick="CloseManagerEditModals">
+        <section class="edit-modal-card" @onclick:stopPropagation="true">
+            <div class="section-heading">
+                <h2>Edit employee</h2>
+                <button class="btn btn-small" type="button" @onclick="CloseManagerEditModals">Close</button>
+            </div>
+            <div class="form-grid">
+                <label>Name<input class="form-control" @bind="_employeeForm.Name" /></label>
+                <label>Salary<input class="form-control" type="number" step="0.01" @bind="_employeeForm.Salary" /></label>
+                <label>Phone<input class="form-control" @bind="_employeeForm.Phone" /></label>
+                <label>Email<input class="form-control" @bind="_employeeForm.Email" /></label>
+            </div>
+            <label class="check-row"><input type="checkbox" @bind="_employeeForm.IsActive" /> Active employee</label>
+
+            <h3>Assign roles</h3>
+            <div class="checkbox-grid">
+                @foreach (var role in RestoRoles.All)
+                {
+                    <label>
+                        <input type="checkbox" checked="@IsRoleSelected(role)" @onchange="args => ToggleRole(role, args)" />
+                        @role
+                    </label>
+                }
+            </div>
+
+            <h3>Assign tables</h3>
+            <div class="checkbox-grid">
+                @foreach (var table in _tables)
+                {
+                    <label>
+                        <input type="checkbox" checked="@IsTableSelected(table.Id)" @onchange="args => ToggleTable(table.Id, args)" />
+                        @table.TableName
+                    </label>
+                }
+            </div>
+
+            <div class="button-row">
+                <button class="btn btn-primary" type="button" @onclick="SaveEmployeeFromModalAsync">Save employee</button>
+                <button class="btn btn-outline" type="button" @onclick="CloseManagerEditModals">Cancel</button>
+            </div>
+        </section>
+    </div>
+}
+
+@if (_showTableEditModal)
+{
+    <div class="edit-modal-backdrop" @onclick="CloseManagerEditModals">
+        <section class="edit-modal-card" @onclick:stopPropagation="true">
+            <div class="section-heading">
+                <h2>Edit table</h2>
+                <button class="btn btn-small" type="button" @onclick="CloseManagerEditModals">Close</button>
+            </div>
+            <div class="form-grid">
+                <label>Table name<input class="form-control" @bind="_tableForm.TableName" /></label>
+                <label>Seats<input class="form-control" type="number" @bind="_tableForm.Seats" /></label>
+                <label>
+                    Status
+                    <select class="form-select" @bind="_tableForm.Status">
+                        <option>Available</option>
+                        <option>Reserved</option>
+                        <option>Occupied</option>
+                        <option>Billing</option>
+                        <option>Closed</option>
+                    </select>
+                </label>
+                <label>
+                    Assigned server
+                    <select class="form-select" @bind="_tableForm.AssignedEmployeeId">
+                        <option value="">Unassigned</option>
+                        @foreach (var employee in _employees.Where(employee => employee.RoleNames.Contains(RestoRoles.Server)))
+                        {
+                            <option value="@employee.Id">@employee.Name</option>
+                        }
+                    </select>
+                </label>
+            </div>
+            <div class="button-row">
+                <button class="btn btn-primary" type="button" @onclick="SaveTableFromModalAsync">Save table</button>
+                <button class="btn btn-outline" type="button" @onclick="CloseManagerEditModals">Cancel</button>
+            </div>
+        </section>
+    </div>
+}
+
+@if (_showCategoryEditModal)
+{
+    <div class="edit-modal-backdrop" @onclick="CloseManagerEditModals">
+        <section class="edit-modal-card" @onclick:stopPropagation="true">
+            <div class="section-heading">
+                <h2>Edit category</h2>
+                <button class="btn btn-small" type="button" @onclick="CloseManagerEditModals">Close</button>
+            </div>
+            <div class="form-grid">
+                <label>Name<input class="form-control" @bind="_categoryForm.Name" /></label>
+                <label>Description<input class="form-control" @bind="_categoryForm.Description" /></label>
+            </div>
+            <label class="check-row"><input type="checkbox" @bind="_categoryForm.IsActive" /> Active category</label>
+            <div class="button-row">
+                <button class="btn btn-primary" type="button" @onclick="SaveCategoryFromModalAsync">Save category</button>
+                <button class="btn btn-outline" type="button" @onclick="CloseManagerEditModals">Cancel</button>
+            </div>
+        </section>
+    </div>
+}
+
+@if (_showProductEditModal)
+{
+    <div class="edit-modal-backdrop" @onclick="CloseManagerEditModals">
+        <section class="edit-modal-card" @onclick:stopPropagation="true">
+            <div class="section-heading">
+                <h2>Edit product</h2>
+                <button class="btn btn-small" type="button" @onclick="CloseManagerEditModals">Close</button>
+            </div>
+            <div class="form-grid">
+                <label>
+                    Category
+                    <select class="form-select" @bind="_productForm.CategoryId">
+                        <option value="0">Select category</option>
+                        @foreach (var category in _categories)
+                        {
+                            <option value="@category.Id">@category.Name</option>
+                        }
+                    </select>
+                </label>
+                <label>Name<input class="form-control" @bind="_productForm.Name" /></label>
+                <label>Price<input class="form-control" type="number" step="0.01" @bind="_productForm.Price" /></label>
+                <label>
+                    Image
+                    <InputFile OnChange="OnProductImageSelectedAsync" accept="image/*" />
+                </label>
+            </div>
+            @if (!string.IsNullOrWhiteSpace(_productForm.ImageUrl))
+            {
+                <div class="logo-preview" style="margin-bottom:8px;">
+                    <img alt="Product image preview" src="@_productForm.ImageUrl" />
+                </div>
+            }
+            <label>Description<textarea class="form-control" rows="2" @bind="_productForm.Description"></textarea></label>
+            <div class="checkbox-grid">
+                <label><input type="checkbox" @bind="_productForm.IsVeg" /> Vegetarian</label>
+                <label><input type="checkbox" @bind="_productForm.IsActive" /> Active product</label>
+            </div>
+            <div class="button-row">
+                <button class="btn btn-primary" type="button" @onclick="SaveProductFromModalAsync">Save product</button>
+                <button class="btn btn-outline" type="button" @onclick="CloseManagerEditModals">Cancel</button>
+            </div>
+        </section>
+    </div>
+}
+
+@if (_showParcelEditModal)
+{
+    <div class="edit-modal-backdrop" @onclick="CloseManagerEditModals">
+        <section class="edit-modal-card" @onclick:stopPropagation="true">
+            <div class="section-heading">
+                <h2>Edit parcel option</h2>
+                <button class="btn btn-small" type="button" @onclick="CloseManagerEditModals">Close</button>
+            </div>
+            <div class="form-grid">
+                <label>Name<input class="form-control" @bind="_parcelForm.Name" /></label>
+                <label>Amount<input class="form-control" type="number" step="0.01" @bind="_parcelForm.Amount" /></label>
+            </div>
+            <label class="check-row"><input type="checkbox" @bind="_parcelForm.IsActive" /> Active option</label>
+            <div class="button-row">
+                <button class="btn btn-primary" type="button" @onclick="SaveParcelFromModalAsync">Save parcel option</button>
+                <button class="btn btn-outline" type="button" @onclick="CloseManagerEditModals">Cancel</button>
+            </div>
+        </section>
+    </div>
+}
+
+@if (_showSalaryEditModal)
+{
+    <div class="edit-modal-backdrop" @onclick="CloseManagerEditModals">
+        <section class="edit-modal-card" @onclick:stopPropagation="true">
+            <div class="section-heading">
+                <h2>Edit salary payment</h2>
+                <button class="btn btn-small" type="button" @onclick="CloseManagerEditModals">Close</button>
+            </div>
+            <div class="form-grid">
+                <label>
+                    Employee
+                    <select class="form-select" @bind="_salaryForm.EmployeeId" @bind:after="SyncSalaryFromEmployee">
+                        <option value="0">Select employee</option>
+                        @foreach (var employee in _employees)
+                        {
+                            <option value="@employee.Id">@employee.Name</option>
+                        }
+                    </select>
+                </label>
+                <label>Salary month<input class="form-control" type="date" @bind="_salaryForm.SalaryMonth" /></label>
+                <label>Gross salary<input class="form-control" type="number" step="0.01" @bind="_salaryForm.GrossSalary" /></label>
+                <label>Deductions<input class="form-control" type="number" step="0.01" @bind="_salaryForm.Deductions" /></label>
+                <label>Net paid<input class="form-control" type="number" step="0.01" @bind="_salaryForm.NetPaid" /></label>
+                <label>Paid on<input class="form-control" type="date" @bind="_salaryForm.PaidOn" /></label>
+            </div>
+            <label>Notes<textarea class="form-control" rows="2" @bind="_salaryForm.Notes"></textarea></label>
+            <div class="button-row">
+                <button class="btn btn-primary" type="button" @onclick="SaveSalaryFromModalAsync">Save salary</button>
+                <button class="btn btn-outline" type="button" @onclick="CloseManagerEditModals">Cancel</button>
+            </div>
+        </section>
+    </div>
+}
+
+@if (_showTableViewModal && _viewTable != null)
+{
+    <div class="edit-modal-backdrop" @onclick="CloseManagerViewModals">
+        <section class="edit-modal-card" @onclick:stopPropagation="true">
+            <div class="section-heading">
+                <h2>Table Details</h2>
+                <button class="btn btn-small" type="button" @onclick="CloseManagerViewModals">Close</button>
+            </div>
+            <div class="details-grid">
+                <div class="details-row"><strong>Table Name:</strong> <span>@_viewTable.TableName</span></div>
+                <div class="details-row"><strong>Seats:</strong> <span>@_viewTable.Seats</span></div>
+                <div class="details-row"><strong>Status:</strong> <span class="badge badge-status">@_viewTable.Status</span></div>
+                <div class="details-row"><strong>Assigned Server:</strong> <span>@(string.IsNullOrWhiteSpace(_viewTable.AssignedEmployeeName) ? "Unassigned" : _viewTable.AssignedEmployeeName)</span></div>
+            </div>
+            <div class="button-row" style="margin-top:16px;">
+                <button class="btn btn-outline" type="button" @onclick="CloseManagerViewModals">Close</button>
+            </div>
+        </section>
+    </div>
+}
+
+@if (_showCategoryViewModal && _viewCategory != null)
+{
+    <div class="edit-modal-backdrop" @onclick="CloseManagerViewModals">
+        <section class="edit-modal-card" @onclick:stopPropagation="true">
+            <div class="section-heading">
+                <h2>Category Details</h2>
+                <button class="btn btn-small" type="button" @onclick="CloseManagerViewModals">Close</button>
+            </div>
+            <div class="details-grid">
+                <div class="details-row"><strong>Name:</strong> <span>@_viewCategory.Name</span></div>
+                <div class="details-row"><strong>Description:</strong> <span>@_viewCategory.Description</span></div>
+                <div class="details-row"><strong>Status:</strong> <span class="badge badge-status">@(_viewCategory.IsActive ? "Active" : "Inactive")</span></div>
+            </div>
+            <div class="button-row" style="margin-top:16px;">
+                <button class="btn btn-outline" type="button" @onclick="CloseManagerViewModals">Close</button>
+            </div>
+        </section>
+    </div>
+}
+
+@if (_showProductViewModal && _viewProduct != null)
+{
+    <div class="edit-modal-backdrop" @onclick="CloseManagerViewModals">
+        <section class="edit-modal-card" @onclick:stopPropagation="true">
+            <div class="section-heading">
+                <h2>Product Details</h2>
+                <button class="btn btn-small" type="button" @onclick="CloseManagerViewModals">Close</button>
+            </div>
+            @if (!string.IsNullOrWhiteSpace(_viewProduct.ImageUrl))
+            {
+                <div class="product-view-image" style="text-align: center; margin-bottom: 12px;">
+                    <img alt="Product Image" src="@_viewProduct.ImageUrl" style="max-width: 100%; max-height: 180px; border-radius: 8px; border: 1px solid var(--border);" />
+                </div>
+            }
+            <div class="details-grid">
+                <div class="details-row"><strong>Product Name:</strong> <span>@_viewProduct.Name</span></div>
+                <div class="details-row"><strong>Category:</strong> <span>@_viewProduct.CategoryName</span></div>
+                <div class="details-row"><strong>Price:</strong> <span>INR @_viewProduct.Price.ToString("0.00")</span></div>
+                <div class="details-row"><strong>Dietary:</strong> <span>@(_viewProduct.IsVeg ? "Vegetarian 🟢" : "Non-Vegetarian 🔴")</span></div>
+                <div class="details-row"><strong>Status:</strong> <span class="badge badge-status">@(_viewProduct.IsActive ? "Active" : "Inactive")</span></div>
+                <div class="details-row"><strong>Description:</strong> <span>@_viewProduct.Description</span></div>
+            </div>
+            <div class="button-row" style="margin-top:16px;">
+                <button class="btn btn-outline" type="button" @onclick="CloseManagerViewModals">Close</button>
+            </div>
+        </section>
+    </div>
+}
+
+@if (_showDeleteConfirmModal)
+{
+    <div class="edit-modal-backdrop" @onclick="CancelDelete">
+        <section class="edit-modal-card" style="max-width: 450px;" @onclick:stopPropagation="true">
+            <div class="section-heading">
+                <h2 style="color: var(--danger);">Confirm Delete</h2>
+                <button class="btn btn-small" type="button" @onclick="CancelDelete">Close</button>
+            </div>
+            @if (_isBulkDelete)
+            {
+                var count = _deleteTargetType == "Category" ? _selectedCategoryIds.Count : _selectedProductIds.Count;
+                <p style="margin: 16px 0; font-size: 0.95rem;">Are you sure you want to permanently delete the <strong>@count</strong> selected @(_deleteTargetType.ToLower())(s)?</p>
+            }
+            else
+            {
+                <p style="margin: 16px 0; font-size: 0.95rem;">Are you sure you want to permanently delete the @_deleteTargetType <strong>@_deleteTargetName</strong>?</p>
+            }
+            <div class="button-row" style="gap:10px;">
+                <button class="btn btn-danger" type="button" @onclick="ExecuteDeleteAsync">Yes, Delete</button>
+                <button class="btn btn-outline" type="button" @onclick="CancelDelete">Cancel</button>
+            </div>
+        </section>
+    </div>
+}
+
+@code {
+    private readonly Dictionary<string, string> _tabs = new()
+    {
+        ["employees"] = "Employees",
+        ["tables"] = "Tables",
+        ["reservations"] = "Reservations",
+        ["menu"] = "Menu",
+        ["parcel"] = "Parcel",
+        ["attendance"] = "Attendance",
+        ["salary"] = "Salary",
+        ["orders"] = "Orders",
+        ["config"] = "Config",
+        ["print"] = "Print Template"
+    };
+
+    private string _activeTab = "employees";
+    private AppConfig _config = new();
+    private List<Employee> _employees = [];
+    private List<DiningTable> _tables = [];
+    private List<TableReservation> _pendingReservations = [];
+    private List<MenuCategory> _categories = [];
+    private List<Product> _products = [];
+    private List<AttendanceRecord> _attendanceRecords = [];
+    private List<SalaryPayment> _salaryPayments = [];
+    private List<RestaurantOrder> _orders = [];
+    private List<ParcelOption> _parcelOptions = [];
+    private PrintTemplate _printTemplate = new();
+    private ParcelOption _parcelForm = new() { IsActive = true };
+    private string _filterEmployees = "";
+    private Employee _employeeForm = new() { IsActive = true };
+    private DiningTable _tableForm = new();
+    private MenuCategory _categoryForm = new() { IsActive = true };
+    private Product _productForm = new() { IsActive = true, IsVeg = true };
+    private AttendanceRecord _attendanceForm = new();
+    private string _attendanceCheckIn = "";
+    private string _attendanceCheckOut = "";
+    private SalaryPayment _salaryForm = NewSalary();
+    private readonly Dictionary<int, string> _justifications = new();
+    private readonly Dictionary<int, string> _managerOrderStatusSelections = [];
+    private string _message = "";
+    private string _messageClass = "status-message";
+    private OrderNotificationTicker? _ticker;
+    private int _lastCancellationCount;
+    private bool _loading;
+    private bool _hasLoadedReservations;
+    private readonly HashSet<int> _knownPendingReservationIds = [];
+    private readonly Dictionary<int, int> _reservationTableSelections = [];
+    private readonly Dictionary<int, int> _reservationServerSelections = [];
+    private bool _scanProductsBusy;
+    private bool _bulkUploadBusy;
+    private int _managerPrimaryOrderId;
+    private int _managerSplitCount = 2;
+    private string _managerSplitMode = "equal";
+    private decimal _managerSplitAmount = 0m;
+    private readonly HashSet<int> _managerMergeSelectionIds = [];
+    private IEnumerable<RestaurantOrder> _managerOtherOrdersToMerge => _managerPrimaryOrderId == 0 ? []
+        : _orders.Where(order => order.Id != _managerPrimaryOrderId && order.TableId == _orders.FirstOrDefault(o => o.Id == _managerPrimaryOrderId)?.TableId && order.Status != OrderStatuses.BillSettled && order.Status != OrderStatuses.Cancelled);
+
+    private void ManagerOnMergeSelectionChanged(ChangeEventArgs e)
+    {
+        _managerMergeSelectionIds.Clear();
+        if (e.Value is null)
+        {
+            return;
+        }
+
+        if (e.Value is System.Collections.IEnumerable enumerable && e.Value is not string)
+        {
+            foreach (var item in enumerable)
+            {
+                if (item is not null)
+                {
+                    var valStr = item.ToString();
+                    if (int.TryParse(valStr, out var parsedId))
+                    {
+                        _managerMergeSelectionIds.Add(parsedId);
+                    }
+                }
+            }
+        }
+        else
+        {
+            var valStr = e.Value.ToString();
+            if (!string.IsNullOrEmpty(valStr))
+            {
+                var values = valStr.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                foreach (var value in values)
+                {
+                    if (int.TryParse(value, out var parsedId))
+                    {
+                        _managerMergeSelectionIds.Add(parsedId);
+                    }
+                }
+            }
+        }
+    }
+    private readonly Dictionary<int, BillItemEditRequest> _orderEdits = [];
+    private bool _showEmployeeEditModal;
+    private bool _showTableEditModal;
+    private bool _showCategoryEditModal;
+    private bool _showProductEditModal;
+    private bool _showTableViewModal;
+    private bool _showCategoryViewModal;
+    private bool _showProductViewModal;
+    private DiningTable? _viewTable;
+    private MenuCategory? _viewCategory;
+    private Product? _viewProduct;
+
+    private bool _showDeleteConfirmModal;
+    private string _deleteTargetType = "";
+    private int _deleteTargetId;
+    private string _deleteTargetName = "";
+    private bool _showParcelEditModal;
+    private bool _showSalaryEditModal;
+
+    private readonly HashSet<int> _selectedCategoryIds = new();
+    private readonly HashSet<int> _selectedProductIds = new();
+    private bool _isBulkDelete;
+    private bool _allCategoriesSelected => _categories.Any() && _categories.All(c => _selectedCategoryIds.Contains(c.Id));
+    private bool _allProductsSelected => _products.Any() && _products.All(p => _selectedProductIds.Contains(p.Id));
+
+    private void ToggleSelectCategory(int id, ChangeEventArgs args)
+    {
+        var checkedVal = args.Value is bool val && val;
+        if (checkedVal)
+        {
+            _selectedCategoryIds.Add(id);
+        }
+        else
+        {
+            _selectedCategoryIds.Remove(id);
+        }
+    }
+
+    private void ToggleSelectAllCategories(ChangeEventArgs args)
+    {
+        var checkedVal = args.Value is bool val && val;
+        if (checkedVal)
+        {
+            foreach (var category in _categories)
+            {
+                _selectedCategoryIds.Add(category.Id);
+            }
+        }
+        else
+        {
+            _selectedCategoryIds.Clear();
+        }
+    }
+
+    private void ToggleSelectProduct(int id, ChangeEventArgs args)
+    {
+        var checkedVal = args.Value is bool val && val;
+        if (checkedVal)
+        {
+            _selectedProductIds.Add(id);
+        }
+        else
+        {
+            _selectedProductIds.Remove(id);
+        }
+    }
+
+    private void ToggleSelectAllProducts(ChangeEventArgs args)
+    {
+        var checkedVal = args.Value is bool val && val;
+        if (checkedVal)
+        {
+            foreach (var product in _products)
+            {
+                _selectedProductIds.Add(product.Id);
+            }
+        }
+        else
+        {
+            _selectedProductIds.Clear();
+        }
+    }
+
+
+    private bool _initializedForSession;
+
+    protected override void OnInitialized()
+    {
+        Session.Changed += OnSessionChanged;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await InitializeForSessionAsync();
+    }
+
+    private void OnSessionChanged()
+    {
+        if (Session.IsRestorationComplete && !_initializedForSession)
+        {
+            _ = InvokeAsync(InitializeForSessionAsync);
+        }
+    }
+
+    private async Task InitializeForSessionAsync()
+    {
+        if (!Session.IsRestorationComplete || _initializedForSession)
+        {
+            return;
+        }
+
+        _initializedForSession = true;
+        if (!Session.HasRole(RestoRoles.Manager))
+        {
+            Navigation.NavigateTo(Session.IsAuthenticated ? "dashboard" : "login");
+            return;
+        }
+
+        _loading = true;
+        try
+        {
+            await LoadAsync();
+        }
+        finally
+        {
+            _loading = false;
+        }
+
+        _lastCancellationCount = _orders.Count(order => order.Status == OrderStatuses.CancellationRequested);
+        _ticker = new OrderNotificationTicker(TimeSpan.FromSeconds(7));
+        _ticker.Start(PollAsync);
+    }
+
+    private BillItemEditRequest GetOrderEdit(int orderId)
+    {
+        if (!_orderEdits.TryGetValue(orderId, out var edit))
+        {
+            edit = new BillItemEditRequest { OrderId = orderId, Quantity = 1 };
+            _orderEdits[orderId] = edit;
+        }
+
+        return edit;
+    }
+
+    private bool CanManagerUpdateOrder(RestaurantOrder order) =>
+        !string.Equals(order.Status, OrderStatuses.CancellationRequested, StringComparison.OrdinalIgnoreCase)
+        && !string.Equals(order.Status, OrderStatuses.BillSettled, StringComparison.OrdinalIgnoreCase)
+        && !string.Equals(order.Status, OrderStatuses.Cancelled, StringComparison.OrdinalIgnoreCase);
+
+    private string GetManagerOrderStatusSelection(RestaurantOrder order) =>
+        _managerOrderStatusSelections.TryGetValue(order.Id, out var status) ? status : order.Status;
+
+    private void SetManagerOrderStatusSelection(int orderId, ChangeEventArgs args)
+    {
+        var status = args.Value?.ToString();
+        if (status is not null && OrderStatuses.BeforeCashier.Contains(status, StringComparer.OrdinalIgnoreCase))
+        {
+            _managerOrderStatusSelections[orderId] = status;
+        }
+    }
+
+    private bool IsManagerOrderStatusUnchanged(RestaurantOrder order) =>
+        string.Equals(GetManagerOrderStatusSelection(order), order.Status, StringComparison.OrdinalIgnoreCase);
+
+    private async Task UpdateManagerOrderStatusAsync(RestaurantOrder order)
+    {
+        var status = GetManagerOrderStatusSelection(order);
+        if (!OrderStatuses.BeforeCashier.Contains(status, StringComparer.OrdinalIgnoreCase))
+        {
+            ShowError("Choose a workflow status before the cashier stage.");
+            return;
+        }
+
+        try
+        {
+            await DataService.UpdateManagerOrderStatusAsync(order.Id, status, Session.CurrentUser!.Id);
+            await LoadAsync();
+            ShowSuccess($"Order {order.OrderNumber} moved to {status}.");
+        }
+        catch (Exception exception)
+        {
+            ShowError(exception.Message);
+        }
+    }
+
+    private void ChangeOrderEditProduct(int orderId, ChangeEventArgs args)
+    {
+        var edit = GetOrderEdit(orderId);
+        edit.ProductId = int.TryParse(args.Value?.ToString(), out var parsed) ? parsed : 0;
+    }
+
+    private void ChangeOrderEditQuantity(int orderId, ChangeEventArgs args)
+    {
+        var edit = GetOrderEdit(orderId);
+        edit.Quantity = int.TryParse(args.Value?.ToString(), out var parsed) ? Math.Max(1, parsed) : 1;
+    }
+
+    private async Task AddOrderItemAsync(int orderId)
+    {
+        var edit = GetOrderEdit(orderId);
+        if (edit.ProductId <= 0)
+        {
+            ShowError("Select an item to add.");
+            return;
+        }
+
+        try
+        {
+            await DataService.AddItemToBillAsync(orderId, edit.ProductId, Math.Max(1, edit.Quantity), Session.CurrentUser!.Id);
+            await LoadAsync();
+            ShowSuccess("Item added to bill.");
+        }
+        catch (Exception exception)
+        {
+            ShowError(exception.Message);
+        }
+    }
+
+    private async Task OpenScanProductsPickerAsync()
+    {
+        try
+        {
+            await Js.InvokeVoidAsync("restoApp.openFilePickerById", "scan-products-file");
+        }
+        catch (Exception exception)
+        {
+            ShowError($"Could not open file picker: {exception.Message}");
+        }
+    }
+
+    private async Task OnScanProductsSelectedAsync(InputFileChangeEventArgs args)
+    {
+        var files = args.GetMultipleFiles(5);
+        if (files.Count == 0)
+        {
+            return;
+        }
+
+        _scanProductsBusy = true;
+        _loading = true;
+        try
+        {
+            const long maxBytes = 15 * 1024 * 1024;
+            var merged = new ScannedProductImportResult();
+
+            foreach (var file in files)
+            {
+                var contentType = string.IsNullOrWhiteSpace(file.ContentType)
+                    ? (file.Name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) ? "application/pdf" : "image/png")
+                    : file.ContentType;
+
+                var isPdf = file.Name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase)
+                            || contentType.Contains("pdf", StringComparison.OrdinalIgnoreCase);
+                var isImage = contentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase);
+                if (!isPdf && !isImage)
+                {
+                    continue;
+                }
+
+                await using var stream = file.OpenReadStream(maxAllowedSize: maxBytes);
+                using var ms = new MemoryStream();
+                await stream.CopyToAsync(ms);
+
+                var bytes = ms.ToArray();
+                var parsed = await MenuParser.ParseMenuAsync(bytes, file.Name);
+
+                if (!string.IsNullOrWhiteSpace(parsed?.Error))
+                {
+                    ShowError($"{file.Name}: {parsed.Error}");
+                    continue;
+                }
+
+                if (parsed?.Products is null || parsed.Products.Count == 0)
+                {
+                    continue;
+                }
+
+                foreach (var prod in parsed.Products)
+                {
+                    merged.Products.Add(new ScannedProductItem
+                    {
+                        Category = prod.Category,
+                        Name = prod.Name,
+                        Description = prod.Description,
+                        Price = prod.Price,
+                        IsVeg = prod.IsVeg,
+                        ImageUrl = prod.ImageUrl
+                    });
+                }
+            }
+
+            if (merged.Products.Count == 0)
+            {
+                ShowError("No product details could be parsed from the selected file(s).");
+                return;
+            }
+
+            await ImportScannedProductsAsync(merged);
+        }
+        catch (Exception exception)
+        {
+            ShowError($"Scan failed: {exception.Message}");
+        }
+        finally
+        {
+            _scanProductsBusy = false;
+            _loading = false;
+        }
+    }
+
+    private async Task ImportScannedProductsAsync(ScannedProductImportResult parsed)
+    {
+        var imported = 0;
+        var normalized = parsed.Products
+            .Where(item => !string.IsNullOrWhiteSpace(item.Name) && item.Price > 0)
+            .GroupBy(item => $"{item.Category?.Trim().ToLowerInvariant()}|{item.Name?.Trim().ToLowerInvariant()}")
+            .Select(group => group.First())
+            .ToList();
+
+        foreach (var item in normalized)
+        {
+            var name = (item.Name ?? "").Trim();
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                continue;
+            }
+
+            var categoryName = string.IsNullOrWhiteSpace(item.Category) ? "Scanned Menu" : item.Category.Trim();
+            var category = _categories.FirstOrDefault(c => string.Equals(c.Name, categoryName, StringComparison.OrdinalIgnoreCase));
+            if (category is null)
+            {
+                var newCategory = new MenuCategory
+                {
+                    Name = categoryName,
+                    Description = "Imported by OCR scan",
+                    IsActive = true
+                };
+
+                await DataService.SaveCategoryAsync(newCategory);
+                _categories = await DataService.GetCategoriesAsync();
+                category = _categories.FirstOrDefault(c => string.Equals(c.Name, categoryName, StringComparison.OrdinalIgnoreCase));
+            }
+
+            if (category is null)
+            {
+                continue;
+            }
+
+            var existing = _products.FirstOrDefault(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase));
+            var target = existing is null
+                ? new Product { IsActive = true, IsVeg = item.IsVeg }
+                : new Product
+                {
+                    Id = existing.Id,
+                    IsActive = existing.IsActive,
+                    IsVeg = existing.IsVeg
+                };
+
+            target.CategoryId = category.Id;
+            target.Name = name;
+            target.Description = (item.Description ?? "").Trim();
+            target.Price = item.Price > 0 ? item.Price : 0;
+            target.IsVeg = item.IsVeg;
+            target.ImageUrl = string.IsNullOrWhiteSpace(item.ImageUrl) ? target.ImageUrl : item.ImageUrl;
+
+            await DataService.SaveProductAsync(target);
+            imported++;
+        }
+
+        await LoadAsync();
+        ShowSuccess(imported > 0
+            ? $"Scanned and saved {imported} product(s)."
+            : "Scan completed, but no valid products were found.");
+    }
+
+    private async Task RemoveOrderItemAsync(int orderId, int orderItemId)
+    {
+        try
+        {
+            await DataService.RemoveItemFromBillAsync(orderId, orderItemId, int.MaxValue, Session.CurrentUser!.Id);
+            await LoadAsync();
+            ShowSuccess("Item removed from bill.");
+        }
+        catch (Exception exception)
+        {
+            ShowError(exception.Message);
+        }
+    }
+
+    private async Task ManagerSplitBillAsync()
+    {
+        if (_managerPrimaryOrderId == 0)
+        {
+            ShowError("Select a bill to split.");
+            return;
+        }
+
+        try
+        {
+            if (_managerSplitMode == "equal")
+            {
+                await DataService.SplitBillAsync(_managerPrimaryOrderId, Math.Max(2, _managerSplitCount), Session.CurrentUser!.Id);
+                ShowSuccess("Bill split completed.");
+            }
+            else
+            {
+                var order = _orders.FirstOrDefault(o => o.Id == _managerPrimaryOrderId);
+                if (order == null) return;
+
+                if (_managerSplitAmount <= 0)
+                {
+                    ShowError("Please specify a valid split amount greater than zero.");
+                    return;
+                }
+                if (_managerSplitAmount >= order.TotalAmount)
+                {
+                    ShowError($"Split amount must be less than the total bill amount (INR {order.TotalAmount:0.00}).");
+                    return;
+                }
+                await DataService.SplitBillByAmountAsync(_managerPrimaryOrderId, _managerSplitAmount, Session.CurrentUser!.Id);
+                ShowSuccess($"Bill split off INR {_managerSplitAmount:0.00} completed.");
+            }
+            _managerSplitAmount = 0m;
+            await LoadAsync();
+        }
+        catch (Exception exception)
+        {
+            ShowError(exception.Message);
+        }
+    }
+
+    private async Task ManagerMergeBillsAsync()
+    {
+        if (_managerPrimaryOrderId == 0)
+        {
+            ShowError("Select a primary bill.");
+            return;
+        }
+
+        var ids = _managerMergeSelectionIds.ToList();
+
+        if (ids.Count == 0)
+        {
+            ShowError("Provide at least one merge bill ID.");
+            return;
+        }
+
+        try
+        {
+            await DataService.MergeBillsAsync(_managerPrimaryOrderId, ids, Session.CurrentUser!.Id);
+            _managerMergeSelectionIds.Clear();
+            await LoadAsync();
+            ShowSuccess("Bills merged successfully.");
+        }
+        catch (Exception exception)
+        {
+            ShowError(exception.Message);
+        }
+    }
+
+    private async Task PollAsync()
+    {
+        try
+        {
+            var refreshed = await DataService.GetOrdersAsync(OrderStatuses.Active);
+            _orders = refreshed;
+            var reservations = await DataService.GetTableReservationsAsync(pendingOnly: true);
+            var newReservations = reservations
+                .Where(reservation => _knownPendingReservationIds.Add(reservation.Id))
+                .ToList();
+            _pendingReservations = reservations;
+
+            var pendingNow = refreshed.Count(order => order.Status == OrderStatuses.CancellationRequested);
+            if (pendingNow > _lastCancellationCount)
+            {
+                ShowSuccess($"{pendingNow} cancellation request(s) waiting for your approval.");
+            }
+
+            if (_hasLoadedReservations && newReservations.Count > 0)
+            {
+                Toast.ShowInfo($"{newReservations.Count} new table reservation(s) need assignment.");
+                try
+                {
+                    await Js.InvokeVoidAsync("restoApp.playNotificationSound");
+                }
+                catch (Exception exception)
+                {
+                    Logger.LogDebug(exception, "Could not play the manager reservation notification sound.");
+                }
+            }
+
+            _lastCancellationCount = pendingNow;
+            await InvokeAsync(StateHasChanged);
+        }
+        catch (Exception exception)
+        {
+            Logger.LogWarning(exception, "Could not refresh manager orders and table reservations.");
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Session.Changed -= OnSessionChanged;
+        if (_ticker is not null)
+        {
+            await _ticker.DisposeAsync();
+        }
+    }
+
+    private string GetJustification(int orderId) => _justifications.TryGetValue(orderId, out var value) ? value : "";
+
+    private void SetJustification(int orderId, string value)
+    {
+        _justifications[orderId] = value;
+    }
+
+    private IEnumerable<DiningTable> AvailableReservationTables(TableReservation reservation)
+    {
+        return _tables.Where(table =>
+            table.Seats >= reservation.GuestCount
+            && string.Equals(table.Status, "Available", StringComparison.OrdinalIgnoreCase));
+    }
+
+    private IEnumerable<Employee> ReservationServers()
+    {
+        return _employees.Where(employee =>
+            employee.IsActive
+            && employee.RoleNames.Contains(RestoRoles.Server, StringComparer.OrdinalIgnoreCase));
+    }
+
+    private int GetReservationTableSelection(TableReservation reservation)
+    {
+        if (_reservationTableSelections.TryGetValue(reservation.Id, out var selectedTableId)
+            && AvailableReservationTables(reservation).Any(table => table.Id == selectedTableId))
+        {
+            return selectedTableId;
+        }
+
+        selectedTableId = AvailableReservationTables(reservation).FirstOrDefault()?.Id ?? 0;
+        _reservationTableSelections[reservation.Id] = selectedTableId;
+        return selectedTableId;
+    }
+
+    private int GetReservationServerSelection(int reservationId)
+    {
+        if (_reservationServerSelections.TryGetValue(reservationId, out var selectedServerId)
+            && ReservationServers().Any(employee => employee.Id == selectedServerId))
+        {
+            return selectedServerId;
+        }
+
+        selectedServerId = ReservationServers().FirstOrDefault()?.Id ?? 0;
+        _reservationServerSelections[reservationId] = selectedServerId;
+        return selectedServerId;
+    }
+
+    private void SetReservationTableSelection(int reservationId, ChangeEventArgs args)
+    {
+        _reservationTableSelections[reservationId] = int.TryParse(args.Value?.ToString(), out var tableId) ? tableId : 0;
+    }
+
+    private void SetReservationServerSelection(int reservationId, ChangeEventArgs args)
+    {
+        _reservationServerSelections[reservationId] = int.TryParse(args.Value?.ToString(), out var employeeId) ? employeeId : 0;
+    }
+
+    private bool CanAssignReservation(TableReservation reservation)
+    {
+        return GetReservationTableSelection(reservation) > 0
+            && GetReservationServerSelection(reservation.Id) > 0;
+    }
+
+    private async Task AssignReservationAsync(TableReservation reservation)
+    {
+        try
+        {
+            await DataService.AssignTableReservationAsync(
+                reservation.Id,
+                GetReservationTableSelection(reservation),
+                GetReservationServerSelection(reservation.Id));
+            ShowSuccess($"Table assigned for {reservation.GuestName}. The server has been notified.");
+            await LoadAsync();
+        }
+        catch (Exception exception)
+        {
+            ShowError(exception.Message);
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _selectedCategoryIds.Clear();
+            _selectedProductIds.Clear();
+            _message = "";
+            _loading = true;
+
+            var configTask = DataService.GetAppConfigAsync();
+            var employeesTask = DataService.GetEmployeesAsync();
+            var tablesTask = DataService.GetTablesAsync();
+            var categoriesTask = DataService.GetCategoriesAsync();
+            var productsTask = DataService.GetProductsAsync();
+            var salaryPaymentsTask = DataService.GetSalaryPaymentsAsync();
+            var ordersTask = DataService.GetOrdersAsync(OrderStatuses.Active);
+            var parcelOptionsTask = DataService.GetParcelOptionsAsync();
+            var reservationsTask = DataService.GetTableReservationsAsync(pendingOnly: true);
+            var attendanceTask = DataService.GetAttendanceAsync(_attendanceForm.AttendanceDate == default ? DateTime.Today : _attendanceForm.AttendanceDate);
+
+            await Task.WhenAll(configTask, employeesTask, tablesTask, categoriesTask, productsTask, salaryPaymentsTask, ordersTask, parcelOptionsTask, reservationsTask, attendanceTask);
+
+            _config = await configTask;
+            _employees = await employeesTask;
+            _tables = await tablesTask;
+            _categories = await categoriesTask;
+            _products = await productsTask;
+            _salaryPayments = await salaryPaymentsTask;
+            _orders = await ordersTask;
+            foreach (var order in _orders)
+            {
+                _managerOrderStatusSelections[order.Id] = order.Status;
+            }
+            _parcelOptions = await parcelOptionsTask;
+            _pendingReservations = await reservationsTask;
+            _attendanceRecords = await attendanceTask;
+            var firstReservationLoad = !_hasLoadedReservations;
+            _knownPendingReservationIds.Clear();
+            foreach (var reservation in _pendingReservations)
+            {
+                _knownPendingReservationIds.Add(reservation.Id);
+                _reservationTableSelections.TryAdd(
+                    reservation.Id,
+                    AvailableReservationTables(reservation).FirstOrDefault()?.Id ?? 0);
+                _reservationServerSelections.TryAdd(
+                    reservation.Id,
+                    ReservationServers().FirstOrDefault()?.Id ?? 0);
+            }
+            _hasLoadedReservations = true;
+            if (firstReservationLoad && _pendingReservations.Count > 0)
+            {
+                Toast.ShowInfo($"{_pendingReservations.Count} table reservation(s) need assignment.");
+            }
+
+            try { _printTemplate = await DataService.GetPrintTemplateAsync(); } catch { }
+        }
+        catch (Exception exception)
+        {
+            ShowError(exception.Message);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task SaveEmployeeAsync()
+    {
+        if (_employeeForm.RoleNames.Count == 0)
+        {
+            ShowError("Assign at least one role.");
+            return;
+        }
+
+        try
+        {
+            await DataService.SaveEmployeeAsync(_employeeForm);
+            ResetEmployee();
+            await LoadAsync();
+            ShowSuccess("Employee saved.");
+        }
+        catch (Exception exception)
+        {
+            ShowError(exception.Message);
+        }
+    }
+
+    private void EditEmployee(Employee employee)
+    {
+        _employeeForm = new Employee
+        {
+            Id = employee.Id,
+            Name = employee.Name,
+            Username = employee.Username,
+            Phone = employee.Phone,
+            Email = employee.Email,
+            Salary = employee.Salary,
+            IsActive = employee.IsActive,
+            RoleNames = employee.RoleNames.ToList(),
+            AssignedTableIds = employee.AssignedTableIds.ToList()
+        };
+        _showEmployeeEditModal = true;
+    }
+
+    private void ResetEmployee()
+    {
+        _employeeForm = new Employee { IsActive = true };
+    }
+
+    private bool IsRoleSelected(string role) => _employeeForm.RoleNames.Contains(role);
+
+    private void ToggleRole(string role, ChangeEventArgs args)
+    {
+        var selected = Convert.ToBoolean(args.Value);
+        if (selected && !_employeeForm.RoleNames.Contains(role))
+        {
+            _employeeForm.RoleNames.Add(role);
+        }
+        else if (!selected)
+        {
+            _employeeForm.RoleNames.Remove(role);
+        }
+    }
+
+    private bool IsTableSelected(int tableId) => _employeeForm.AssignedTableIds.Contains(tableId);
+
+    private void ToggleTable(int tableId, ChangeEventArgs args)
+    {
+        var selected = Convert.ToBoolean(args.Value);
+        if (selected && !_employeeForm.AssignedTableIds.Contains(tableId))
+        {
+            _employeeForm.AssignedTableIds.Add(tableId);
+        }
+        else if (!selected)
+        {
+            _employeeForm.AssignedTableIds.Remove(tableId);
+        }
+    }
+
+    private async Task SaveTableAsync()
+    {
+        try
+        {
+            await DataService.SaveTableAsync(_tableForm);
+            _tableForm = new DiningTable();
+            await LoadAsync();
+            ShowSuccess("Table saved.");
+        }
+        catch (Exception exception)
+        {
+            ShowError(exception.Message);
+        }
+    }
+
+    private void EditTable(DiningTable table)
+    {
+        _tableForm = new DiningTable
+        {
+            Id = table.Id,
+            TableName = table.TableName,
+            Seats = table.Seats,
+            Status = table.Status,
+            AssignedEmployeeId = table.AssignedEmployeeId
+        };
+        _showTableEditModal = true;
+    }
+
+    private async Task SaveCategoryAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_categoryForm.Name))
+        {
+            ShowError("Category name is required.");
+            return;
+        }
+
+        var isDuplicateCategory = _categories.Any(c => 
+            c.Name.Trim().Equals(_categoryForm.Name.Trim(), StringComparison.OrdinalIgnoreCase) && 
+            c.Id != _categoryForm.Id);
+
+        if (isDuplicateCategory)
+        {
+            ShowError("A category with this name already exists.");
+            return;
+        }
+
+        try
+        {
+            await DataService.SaveCategoryAsync(_categoryForm);
+            _categoryForm = new MenuCategory { IsActive = true };
+            await LoadAsync();
+            ShowSuccess("Category saved.");
+        }
+        catch (Exception exception)
+        {
+            ShowError(exception.Message);
+        }
+    }
+
+    private void EditCategory(MenuCategory category)
+    {
+        _categoryForm = new MenuCategory { Id = category.Id, Name = category.Name, Description = category.Description, IsActive = category.IsActive };
+        _showCategoryEditModal = true;
+    }
+
+    private async Task SaveProductAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_productForm.Name))
+        {
+            ShowError("Product name is required.");
+            return;
+        }
+
+        if (_productForm.CategoryId <= 0)
+        {
+            ShowError("Please select a category.");
+            return;
+        }
+
+        if (_productForm.Price < 0)
+        {
+            ShowError("Product price cannot be negative.");
+            return;
+        }
+
+        var isDuplicateProduct = _products.Any(p => 
+            p.Name.Trim().Equals(_productForm.Name.Trim(), StringComparison.OrdinalIgnoreCase) && 
+            p.Id != _productForm.Id);
+
+        if (isDuplicateProduct)
+        {
+            ShowError("A product with this name already exists.");
+            return;
+        }
+
+        try
+        {
+            await DataService.SaveProductAsync(_productForm);
+            _productForm = new Product { IsActive = true, IsVeg = true };
+            await LoadAsync();
+            ShowSuccess("Product saved.");
+        }
+        catch (Exception exception)
+        {
+            ShowError(exception.Message);
+        }
+    }
+
+    private async Task OnProductImageSelectedAsync(InputFileChangeEventArgs args)
+    {
+        try
+        {
+            var file = args.File;
+            if (file is null)
+            {
+                return;
+            }
+
+            const long maxBytes = 2 * 1024 * 1024;
+            await using var stream = file.OpenReadStream(maxAllowedSize: maxBytes);
+            using var ms = new MemoryStream();
+            await stream.CopyToAsync(ms);
+            var bytes = ms.ToArray();
+
+            var contentType = string.IsNullOrWhiteSpace(file.ContentType) ? "image/png" : file.ContentType;
+            _productForm.ImageUrl = $"data:{contentType};base64,{Convert.ToBase64String(bytes)}";
+        }
+        catch (Exception exception)
+        {
+            ShowError($"Image upload failed: {exception.Message}");
+        }
+    }
+
+    private async Task SaveParcelAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_parcelForm.Name))
+        {
+            ShowError("Parcel option name is required.");
+            return;
+        }
+
+        try
+        {
+            await DataService.SaveParcelOptionAsync(_parcelForm);
+            _parcelOptions = await DataService.GetParcelOptionsAsync();
+            ResetParcel();
+            ShowSuccess("Parcel option saved.");
+        }
+        catch (Exception exception)
+        {
+            ShowError(exception.Message);
+        }
+    }
+
+    private void EditParcel(ParcelOption option)
+    {
+        _parcelForm = new ParcelOption
+        {
+            Id = option.Id,
+            Name = option.Name,
+            Amount = option.Amount,
+            IsActive = option.IsActive
+        };
+        _showParcelEditModal = true;
+    }
+
+    private void ResetParcel()
+    {
+        _parcelForm = new ParcelOption { IsActive = true };
+    }
+
+    private IEnumerable<Employee> FilterEmployees()
+    {
+        if (string.IsNullOrWhiteSpace(_filterEmployees))
+        {
+            return _employees;
+        }
+
+        var term = _filterEmployees.Trim();
+        return _employees.Where(e =>
+            e.Name.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+            e.Username.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+            e.Phone.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+            string.Join(", ", e.RoleNames).Contains(term, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private void EditProduct(Product product)
+    {
+        _productForm = new Product
+        {
+            Id = product.Id,
+            CategoryId = product.CategoryId,
+            Name = product.Name,
+            Description = product.Description,
+            Price = product.Price,
+            IsVeg = product.IsVeg,
+            IsActive = product.IsActive,
+            ImageUrl = product.ImageUrl
+        };
+        _showProductEditModal = true;
+    }
+
+    private async Task LoadAttendanceAsync()
+    {
+        _attendanceRecords = await DataService.GetAttendanceAsync(_attendanceForm.AttendanceDate == default ? DateTime.Today : _attendanceForm.AttendanceDate);
+    }
+
+    private async Task SaveAttendanceAsync()
+    {
+        try
+        {
+            _attendanceForm.CheckIn = ParseTime(_attendanceCheckIn);
+            _attendanceForm.CheckOut = ParseTime(_attendanceCheckOut);
+            await DataService.SaveAttendanceAsync(_attendanceForm);
+            _attendanceForm = new AttendanceRecord();
+            _attendanceCheckIn = "";
+            _attendanceCheckOut = "";
+            await LoadAttendanceAsync();
+            ShowSuccess("Attendance saved.");
+        }
+        catch (Exception exception)
+        {
+            ShowError(exception.Message);
+        }
+    }
+
+    private void SyncSalaryFromEmployee()
+    {
+        var employee = _employees.FirstOrDefault(employee => employee.Id == _salaryForm.EmployeeId);
+        if (employee is not null)
+        {
+            _salaryForm.GrossSalary = employee.Salary;
+            _salaryForm.NetPaid = Math.Max(0, employee.Salary - _salaryForm.Deductions);
+        }
+    }
+
+    private async Task SaveSalaryAsync()
+    {
+        try
+        {
+            _salaryForm.NetPaid = _salaryForm.NetPaid == 0 ? Math.Max(0, _salaryForm.GrossSalary - _salaryForm.Deductions) : _salaryForm.NetPaid;
+            await DataService.SaveSalaryPaymentAsync(_salaryForm);
+            ResetSalary();
+            await LoadAsync();
+            ShowSuccess("Salary payment saved.");
+        }
+        catch (Exception exception)
+        {
+            ShowError(exception.Message);
+        }
+    }
+
+    private void EditSalary(SalaryPayment salary)
+    {
+        _salaryForm = new SalaryPayment
+        {
+            Id = salary.Id,
+            EmployeeId = salary.EmployeeId,
+            SalaryMonth = salary.SalaryMonth,
+            GrossSalary = salary.GrossSalary,
+            Deductions = salary.Deductions,
+            NetPaid = salary.NetPaid,
+            PaidOn = salary.PaidOn,
+            Notes = salary.Notes
+        };
+        _showSalaryEditModal = true;
+    }
+
+    private bool IsSuccessMessage()
+    {
+        return _messageClass.Contains("success", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private void CloseManagerEditModals()
+    {
+        _showEmployeeEditModal = false;
+        _showTableEditModal = false;
+        _showCategoryEditModal = false;
+        _showProductEditModal = false;
+        _showParcelEditModal = false;
+        _showSalaryEditModal = false;
+    }
+
+    private void ViewTable(DiningTable table)
+    {
+        _viewTable = table;
+        _showTableViewModal = true;
+    }
+
+    private void ViewCategory(MenuCategory category)
+    {
+        _viewCategory = category;
+        _showCategoryViewModal = true;
+    }
+
+    private void ViewProduct(Product product)
+    {
+        _viewProduct = product;
+        _showProductViewModal = true;
+    }
+
+    private void CloseManagerViewModals()
+    {
+        _showTableViewModal = false;
+        _showCategoryViewModal = false;
+        _showProductViewModal = false;
+        _viewTable = null;
+        _viewCategory = null;
+        _viewProduct = null;
+    }
+
+    private void ConfirmDeleteTable(DiningTable table)
+    {
+        _isBulkDelete = false;
+        _deleteTargetType = "Table";
+        _deleteTargetId = table.Id;
+        _deleteTargetName = table.TableName;
+        _showDeleteConfirmModal = true;
+    }
+
+    private void ConfirmDeleteCategory(MenuCategory category)
+    {
+        _isBulkDelete = false;
+        _deleteTargetType = "Category";
+        _deleteTargetId = category.Id;
+        _deleteTargetName = category.Name;
+        _showDeleteConfirmModal = true;
+    }
+
+    private void ConfirmDeleteProduct(Product product)
+    {
+        _isBulkDelete = false;
+        _deleteTargetType = "Product";
+        _deleteTargetId = product.Id;
+        _deleteTargetName = product.Name;
+        _showDeleteConfirmModal = true;
+    }
+
+    private void ConfirmDeleteEmployee(Employee employee)
+    {
+        _isBulkDelete = false;
+        _deleteTargetType = "Employee";
+        _deleteTargetId = employee.Id;
+        _deleteTargetName = employee.Name;
+        _showDeleteConfirmModal = true;
+    }
+
+    private void ConfirmDeleteParcel(ParcelOption option)
+    {
+        _isBulkDelete = false;
+        _deleteTargetType = "Parcel";
+        _deleteTargetId = option.Id;
+        _deleteTargetName = option.Name;
+        _showDeleteConfirmModal = true;
+    }
+
+    private void ConfirmDeleteSalary(SalaryPayment salary)
+    {
+        _isBulkDelete = false;
+        _deleteTargetType = "Salary";
+        _deleteTargetId = salary.Id;
+        _deleteTargetName = $"{salary.EmployeeName} - {salary.SalaryMonth:MMM yyyy}";
+        _showDeleteConfirmModal = true;
+    }
+
+    private void ConfirmBulkDeleteCategories()
+    {
+        _isBulkDelete = true;
+        _deleteTargetType = "Category";
+        _showDeleteConfirmModal = true;
+    }
+
+    private void ConfirmBulkDeleteProducts()
+    {
+        _isBulkDelete = true;
+        _deleteTargetType = "Product";
+        _showDeleteConfirmModal = true;
+    }
+
+    private void CancelDelete()
+    {
+        _showDeleteConfirmModal = false;
+        _deleteTargetType = "";
+        _deleteTargetId = 0;
+        _deleteTargetName = "";
+        _isBulkDelete = false;
+    }
+
+    private async Task ExecuteDeleteAsync()
+    {
+        try
+        {
+            if (_isBulkDelete)
+            {
+                if (_deleteTargetType == "Category")
+                {
+                    var (deleted, failed) = await DataService.DeleteCategoriesAsync(_selectedCategoryIds);
+                    if (failed > 0)
+                    {
+                        if (deleted > 0)
+                            ShowSuccess($"Deleted {deleted} category(ies). {failed} could not be deleted because they contain active products.");
+                        else
+                            ShowError($"Failed to delete selected categories because they contain active products.");
+                    }
+                    else
+                    {
+                        ShowSuccess($"Deleted {deleted} category(ies) successfully.");
+                    }
+                }
+                else if (_deleteTargetType == "Product")
+                {
+                    var (deleted, failed) = await DataService.DeleteProductsAsync(_selectedProductIds);
+                    if (failed > 0)
+                    {
+                        if (deleted > 0)
+                            ShowSuccess($"Deleted {deleted} product(s). {failed} could not be deleted because they are referenced in active orders.");
+                        else
+                            ShowError($"Failed to delete selected products because they are referenced in active orders.");
+                    }
+                    else
+                    {
+                        ShowSuccess($"Deleted {deleted} product(s) successfully.");
+                    }
+                }
+            }
+            else
+            {
+                if (_deleteTargetType == "Table")
+                {
+                    await DataService.DeleteTableAsync(_deleteTargetId);
+                    ShowSuccess("Table deleted successfully.");
+                }
+                else if (_deleteTargetType == "Category")
+                {
+                    await DataService.DeleteCategoryAsync(_deleteTargetId);
+                    ShowSuccess("Category deleted successfully.");
+                }
+                else if (_deleteTargetType == "Product")
+                {
+                    await DataService.DeleteProductAsync(_deleteTargetId);
+                    ShowSuccess("Product deleted successfully.");
+                }
+                else if (_deleteTargetType == "Employee")
+                {
+                    await DataService.DeleteEmployeeAsync(_deleteTargetId);
+                    ShowSuccess("Employee deleted successfully.");
+                }
+                else if (_deleteTargetType == "Parcel")
+                {
+                    await DataService.DeleteParcelOptionAsync(_deleteTargetId);
+                    ShowSuccess("Parcel option deleted successfully.");
+                }
+                else if (_deleteTargetType == "Salary")
+                {
+                    await DataService.DeleteSalaryPaymentAsync(_deleteTargetId);
+                    ShowSuccess("Salary payment deleted successfully.");
+                }
+            }
+            
+            _showDeleteConfirmModal = false;
+            _isBulkDelete = false;
+            await LoadAsync();
+        }
+        catch (Exception)
+        {
+            ShowError($"Cannot delete this {_deleteTargetType.ToLower()} because it has references or dependencies in the database.");
+            _showDeleteConfirmModal = false;
+            _isBulkDelete = false;
+        }
+    }
+
+    private async Task SaveEmployeeFromModalAsync()
+    {
+        await SaveEmployeeAsync();
+        if (IsSuccessMessage())
+        {
+            CloseManagerEditModals();
+        }
+    }
+
+    private async Task SaveTableFromModalAsync()
+    {
+        await SaveTableAsync();
+        if (IsSuccessMessage())
+        {
+            CloseManagerEditModals();
+        }
+    }
+
+    private async Task SaveCategoryFromModalAsync()
+    {
+        await SaveCategoryAsync();
+        if (IsSuccessMessage())
+        {
+            CloseManagerEditModals();
+        }
+    }
+
+    private async Task SaveProductFromModalAsync()
+    {
+        await SaveProductAsync();
+        if (IsSuccessMessage())
+        {
+            CloseManagerEditModals();
+        }
+    }
+
+    private async Task SaveParcelFromModalAsync()
+    {
+        await SaveParcelAsync();
+        if (IsSuccessMessage())
+        {
+            CloseManagerEditModals();
+        }
+    }
+
+    private async Task SaveSalaryFromModalAsync()
+    {
+        await SaveSalaryAsync();
+        if (IsSuccessMessage())
+        {
+            CloseManagerEditModals();
+        }
+    }
+
+    private void ResetSalary()
+    {
+        _salaryForm = NewSalary();
+    }
+
+    private async Task CancelOrderAsync(int orderId)
+    {
+        var justification = GetJustification(orderId);
+        if (string.IsNullOrWhiteSpace(justification))
+        {
+            ShowError("Manager justification is required before cancelling a bill.");
+            return;
+        }
+
+        try
+        {
+            await DataService.ManagerCancelOrderAsync(orderId, Session.CurrentUser!.Id, justification);
+            _justifications.Remove(orderId);
+            await LoadAsync();
+            ShowSuccess("Bill cancelled with manager justification.");
+        }
+        catch (Exception exception)
+        {
+            ShowError(exception.Message);
+        }
+    }
+
+    private string TabClass(string tab) => tab == _activeTab ? "active" : "";
+
+    private static SalaryPayment NewSalary()
+    {
+        return new SalaryPayment
+        {
+            SalaryMonth = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1),
+            PaidOn = DateTime.Today
+        };
+    }
+
+    private static TimeSpan? ParseTime(string value)
+    {
+        return TimeSpan.TryParse(value, out var parsed) ? parsed : null;
+    }
+
+    private static string FormatTime(TimeSpan? value) => value?.ToString(@"hh\:mm") ?? "--";
+
+    private void ShowSuccess(string message)
+    {
+        _messageClass = "status-message success";
+        _message = message;
+        Toast.ShowSuccess(message);
+    }
+
+    private void ShowError(string message)
+    {
+        _messageClass = "status-message danger";
+        _message = message;
+        Toast.ShowError(message);
+    }
+
+    private async Task SavePrintTemplateAsync()
+    {
+        try
+        {
+            _loading = true;
+            await DataService.SavePrintTemplateAsync(_printTemplate);
+            ShowSuccess("Print template saved successfully.");
+        }
+        catch (Exception exception)
+        {
+            ShowError(exception.Message);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task OnLogoFileSelected(InputFileChangeEventArgs args)
+    {
+        try
+        {
+            var file = args.File;
+            if (file is null) return;
+
+            const long maxBytes = 2 * 1024 * 1024; // 2MB logo limit
+            var contentType = file.ContentType;
+            if (string.IsNullOrWhiteSpace(contentType)) contentType = "image/png";
+
+            await using var stream = file.OpenReadStream(maxAllowedSize: maxBytes);
+            using var ms = new MemoryStream();
+            await stream.CopyToAsync(ms);
+            var bytes = ms.ToArray();
+            _printTemplate.LogoDataUrl = $"data:{contentType};base64,{Convert.ToBase64String(bytes)}";
+            ShowSuccess("Logo uploaded successfully. Make sure to click 'Save template' to persist changes.");
+        }
+        catch (Exception exception)
+        {
+            ShowError($"Failed to process logo file: {exception.Message}");
+        }
+    }
+
+    private async Task TestPrintAsync()
+    {
+        try
+        {
+            var mockOrder = new RestaurantOrder
+            {
+                OrderNumber = "TEST-0001",
+                TableName = "Table 1 (Dine-in)",
+                ServerName = Session.CurrentUser?.Name ?? "Manager",
+                SubTotal = 900.00m,
+                DiscountAmount = 0.00m,
+                ParcelAmount = 0.00m,
+                TaxAmount = 45.00m,
+                ServiceChargeAmount = 18.00m,
+                TotalAmount = 963.00m,
+                PaymentMethod = "UPI",
+                CreatedAt = DateTime.Now,
+                Items = new List<OrderItem>
+                {
+                    new OrderItem { ProductName = "Paneer Tikka", Quantity = 2, LineTotal = 440.00m },
+                    new OrderItem { ProductName = "Chicken Biryani", Quantity = 1, LineTotal = 320.00m },
+                    new OrderItem { ProductName = "Filter Coffee", Quantity = 2, LineTotal = 140.00m }
+                }
+            };
+
+            var orderJson = JsonSerializer.Serialize(mockOrder, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
+            var templateJson = JsonSerializer.Serialize(_printTemplate, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
+            await Js.InvokeVoidAsync("restoReports.printThermalReceipt", orderJson, templateJson);
+        }
+        catch (Exception exception)
+        {
+            ShowError($"Test print failed: {exception.Message}");
+        }
+    }
+
+    private async Task SaveConfigAsync()
+    {
+        try
+        {
+            _loading = true;
+            await DataService.SaveAppConfigAsync(_config);
+            Session.SetAppLogo(_config.LogoUrl);
+            ShowSuccess("Application configuration saved.");
+        }
+        catch (Exception exception)
+        {
+            ShowError(exception.Message);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task OpenBulkUploadPickerAsync()
+    {
+        try
+        {
+            await Js.InvokeVoidAsync("restoApp.openFilePickerById", "bulk-upload-file");
+        }
+        catch (Exception exception)
+        {
+            ShowError($"Could not open file picker: {exception.Message}");
+        }
+    }
+
+    private async Task OnBulkUploadSelectedAsync(InputFileChangeEventArgs args)
+    {
+        var file = args.File;
+        if (file is null)
+        {
+            return;
+        }
+
+        _bulkUploadBusy = true;
+        _loading = true;
+        try
+        {
+            const long maxBytes = 10 * 1024 * 1024;
+            var contentType = string.IsNullOrWhiteSpace(file.ContentType) ? "text/csv" : file.ContentType;
+
+            await using var stream = file.OpenReadStream(maxAllowedSize: maxBytes);
+            using var ms = new MemoryStream();
+            await stream.CopyToAsync(ms);
+            var bytes = ms.ToArray();
+            var dataUrl = $"data:{contentType};base64,{Convert.ToBase64String(bytes)}";
+
+            var parsed = await Js.InvokeAsync<ScannedProductImportResult>(
+                "restoApp.parseBulkUploadSpreadsheet",
+                dataUrl,
+                contentType,
+                file.Name);
+
+            if (!string.IsNullOrWhiteSpace(parsed?.Error))
+            {
+                ShowError($"{file.Name}: {parsed.Error}");
+                return;
+            }
+
+            if (parsed?.Products is null || parsed.Products.Count == 0)
+            {
+                ShowError("No valid products found in the uploaded file. Check the column headers match the template.");
+                return;
+            }
+
+            await ImportScannedProductsAsync(parsed);
+        }
+        catch (Exception exception)
+        {
+            ShowError($"Bulk upload failed: {exception.Message}");
+        }
+        finally
+        {
+            _bulkUploadBusy = false;
+            _loading = false;
+        }
+    }
+
+    private async Task DownloadBulkTemplateAsync()
+    {
+        try
+        {
+            await Js.InvokeVoidAsync("restoApp.downloadBulkUploadTemplate");
+        }
+        catch (Exception exception)
+        {
+            ShowError($"Template download failed: {exception.Message}");
+        }
+    }
+
+    private sealed class ScannedProductImportResult
+    {
+        public List<ScannedProductItem> Products { get; set; } = [];
+        public string Error { get; set; } = "";
+    }
+
+    private sealed class ScannedProductItem
+    {
+        public string Category { get; set; } = "";
+        public string Name { get; set; } = "";
+        public string Description { get; set; } = "";
+        public decimal Price { get; set; }
+        public bool IsVeg { get; set; } = true;
+        public string ImageUrl { get; set; } = "";
+    }
+}

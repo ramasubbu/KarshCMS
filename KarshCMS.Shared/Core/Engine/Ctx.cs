@@ -134,19 +134,25 @@ public sealed class Ctx(HttpContext http, Site site)
     }
     public void SignOut() => Http.Response.Cookies.Delete("kc_auth");
 
-    public async Task Init()
+    /// <summary>The person whose sign-in cookie came with the request, or the anonymous user.</summary>
+    public static async Task<User> Visitor(Site site, HttpContext http)
     {
-        Sid = Http.Request.Cookies["kc_sid"] is { Length: 32 } s && s.All(char.IsAsciiHexDigit) ? s : "";
         long uid = 0; var stamp = "";
-        if (Http.Request.Cookies["kc_auth"] is { Length: > 0 } auth)
+        if (http.Request.Cookies["kc_auth"] is { Length: > 0 } auth)
             try
             {
-                var p = Site.Protector.Unprotect(auth).Split('|');
+                var p = site.Protector.Unprotect(auth).Split('|');
                 if (long.Parse(p[1]) > Site.Now) { uid = long.Parse(p[0]); stamp = p[2]; }
             }
             catch (Exception) { /* forged or expired cookie */ }
-        User = await Site.LoadUser(uid);
-        if (User.Id > 0 && User.Stamp != stamp) User = await Site.LoadUser(0);
+        var user = await site.LoadUser(uid);
+        return user.Id > 0 && user.Stamp != stamp ? await site.LoadUser(0) : user;
+    }
+
+    public async Task Init()
+    {
+        Sid = Http.Request.Cookies["kc_sid"] is { Length: 32 } s && s.All(char.IsAsciiHexDigit) ? s : "";
+        User = await Visitor(Site, Http);
 
         Path = (Http.Request.Path ?? "/").Trim('/');
         var multi = await Site.On("locale"); var langs = (await Site.SysRows("sys_language", "[weight],[id]")).Where(l => l.B("enabled") && multi).ToList();

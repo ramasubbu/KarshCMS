@@ -1,0 +1,108 @@
+# Made from the project KarshTeamsUp. Its own sign-in tables are not here: every person is a KarshCMS user.
+name: Karsh Teams Up
+package: Karsh projects
+description: Teams, channels, meetings, calendar events and files from the KarshTeamsUp project. Chat and calls use the CMS rooms.
+tagline: Your team, in step.
+depends: realtime
+features: chat, meet
+home: chat
+
+entity kteam_file_transfers "File transfer" "File transfers" title=file_name date=sent_on group="Stock"
+  file_id text "File"
+  file_name text "File name"
+  sent_by text "Sent by"
+  channel ref(kteam_channels) "Channel"
+  to_user user "To user"
+  compressed_content html "Compressed content"
+  original_size int "Original size"
+  compressed_size int "Compressed size"
+  sent_on datetime "Sent on"
+
+entity kteam_channels "Channel" "Channels" title=name
+  name text "Name" required
+  description long "Description"
+  type select(Public|Private|Direct message|Group) "Type"
+  team ref(kteam_teams) "Team"
+  is_active bool "Active" default=1
+
+entity kteam_channel_members "Channel member" "Channel members" title=user+joined_on parent=kteam_channels
+  user user "User"
+  joined_on datetime "Joined on"
+  is_admin bool "Admin"
+  can_post bool "Can post" default=1
+  last_read_message_time datetime "Last read message time"
+
+entity kteam_teams "Team" "Teams" title=name
+  name text "Name" required
+  description long "Description"
+  avatar_url image "Avatar URL"
+  is_active bool "Active" default=1
+
+entity kteam_team_members "Team member" "Team members" title=user+joined_on parent=kteam_teams
+  user user "User"
+  role select(Owner|Admin|Member) "Role"
+  joined_on datetime "Joined on"
+
+entity kteam_meetings "Meeting" "Meetings" title=title date=start_time
+  title text "Title" required
+  description long "Description"
+  start_time datetime "Start time"
+  end_time datetime "End time"
+  meeting_url url "Meeting URL"
+  organizer user "Organizer"
+  team ref(kteam_teams) "Team"
+  channel ref(kteam_channels) "Channel"
+  status status(Scheduled|In progress|Completed|Cancelled) "Status"
+
+entity kteam_meeting_participants "Meeting participant" "Meeting participants" title=name date=joined_at owner=user
+  user user "User"
+  display_name text "Display name"
+  name text "Name"
+  email email "Email"
+  is_host bool "Host"
+  is_muted bool "Muted"
+  is_video_off bool "Video off"
+  joined_at datetime "Joined at"
+
+entity kteam_calendar_events "Calendar event" "Calendar events" title=title date=start_date
+  title text "Title" required
+  description long "Description"
+  start_date date "Start date"
+  end_date date "End date"
+  is_all_day bool "All day"
+  location text "Location"
+  type select(General|Meeting|Birthday|Holiday|Deadline|Reminder) "Type"
+
+entity kteam_event_participants "Event participant" "Event participants" title=user parent=kteam_calendar_events
+  user user "User"
+  status status(Invited|Accepted|Declined|Joined|Left) "Status"
+
+# ---- rules
+
+# ---- figures and reports
+kpi "Teams" count kteam_teams
+kpi "Meetings: scheduled" count kteam_meetings where status = 'Scheduled'
+chart "Meetings by status" kteam_meetings by status
+kpi "Calendar events" count kteam_calendar_events
+kpi "File transfers" count kteam_file_transfers
+report "File transfers" kteam_file_transfers columns file_name,file_id,sent_by,channel,to_user,original_size
+report "File transfers by channel" kteam_file_transfers by channel
+report "Channels" kteam_channels columns name,type,team
+report "Teams" kteam_teams columns name
+report "Meetings" kteam_meetings columns title,start_time,end_time,organizer,team,channel,status
+report "Meetings by status" kteam_meetings by status
+report "Meetings by team" kteam_meetings by team
+report "Meeting participants" kteam_meeting_participants columns name,user,display_name,joined_at
+report "Calendar events" kteam_calendar_events columns title,start_date,end_date,location,type
+report "Calendar events by type" kteam_calendar_events by type
+
+# ---- working screens
+screen "Today" todo items="Meetings: kteam_meetings where status = 'Scheduled'" about="Everything waiting for you"
+screen "Meeting board" flow of=kteam_meetings states="Scheduled>In progress>Completed" skip="Cancelled" show=start_time,end_time,organizer,team about="Move each meeting to its next step"
+screen "Meetings month by month" pivot of=kteam_meetings rows=team cols=start_time about="Totals for each month"
+screen "File transfers month by month" pivot of=kteam_file_transfers rows=channel cols=sent_on about="Totals for each month"
+
+# ---- people
+role "Karsh Teams Up manager" view,create,edit,delete: kteam_file_transfers, kteam_channels, kteam_channel_members, kteam_teams, kteam_team_members, kteam_meetings, kteam_meeting_participants, kteam_calendar_events, kteam_event_participants
+role "Karsh Teams Up staff" view,create,edit: kteam_file_transfers, kteam_channels, kteam_channel_members, kteam_teams, kteam_team_members, kteam_meetings, kteam_meeting_participants, kteam_calendar_events, kteam_event_participants
+ai "Summarise this team" on kteam_teams "Summarise this record in five short points for the person handling it, then suggest the next step. Use only what the record says."

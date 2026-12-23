@@ -1,0 +1,116 @@
+@page "/settings/email-template"
+@inject ErpWorkspace Workspace
+@inject ToastService Toasts
+
+<PageTitle>User invitation email · Karsh ERP</PageTitle>
+<div class="module-heading">
+    <div><div class="eyebrow">WORKSPACE SETTINGS <span class="eyebrow-dot">•</span> EMAIL</div><h1>User invitation email</h1><p class="page-lede">Customize the HTML email that helps new users set up their account.</p></div>
+    <a class="btn btn-secondary" href="settings">Back to settings</a>
+</div>
+
+@if (!Workspace.IsAuthenticated)
+{
+    <div class="not-found-card"><h2>Sign in required</h2><p>Sign in with an administrator account to edit this template.</p><a class="btn btn-primary" href="login">Sign in</a></div>
+}
+else if (!Workspace.CanManageAdmin)
+{
+    <div class="not-found-card"><h2>Administrator access required</h2><p>You do not have permission to change workspace email settings.</p><a class="btn btn-secondary" href="./">Back to dashboard</a></div>
+}
+else
+{
+    <section class="panel template-editor-panel">
+        <div class="template-editor-heading"><div><h2>Email content</h2><p>Changes apply to invitations sent in this workspace.</p></div><span class="template-status">@(TemplateRecordId == 0 ? "Default template" : "Workspace template")</span></div>
+        @if (!string.IsNullOrWhiteSpace(SaveMessage)) { <div class="auth-success" role="status">@SaveMessage</div> }
+        @if (!string.IsNullOrWhiteSpace(SaveError)) { <div class="auth-alert" role="alert">@SaveError</div> }
+        <form class="settings-form" @onsubmit="SaveTemplateAsync" @onsubmit:preventDefault>
+            <label class="form-field"><span>Email subject</span><input maxlength="200" required @bind="Subject" /></label>
+            <label class="form-field"><span>HTML body</span><textarea class="html-template-editor" rows="20" maxlength="20000" required @bind="HtmlBody"></textarea></label>
+            <div class="template-tokens"><b>Available placeholders</b><span><code>{{Name}}</code> recipient name</span><span><code>{{Email}}</code> recipient email</span><span><code>{{TenantName}}</code> workspace name</span><span><code>{{ActivationUrl}}</code> one-time password setup link</span></div>
+            <p class="form-hint">Only use these placeholders for recipient-specific values. The setup link expires after one hour. Active scripts, forms, and unsafe links are not allowed.</p>
+            <div class="modal-actions"><button class="btn btn-primary" type="submit" disabled="@Saving">@if (Saving) { <span class="button-spinner" aria-hidden="true"></span><span>Loading...</span> } else { <span>Save email template</span> }</button></div>
+        </form>
+    </section>
+}
+
+@code {
+    private const string SettingName = "User invitation email";
+    private string Subject = "Your Karsh ERP account is ready";
+    private string HtmlBody = """
+        <div style="background:#f5f6fa;padding:32px;font-family:Arial,sans-serif;color:#25263a">
+          <div style="max-width:560px;margin:0 auto;background:#fff;border:1px solid #e8e9f0;border-radius:14px;padding:32px">
+            <div style="font-size:22px;font-weight:700;color:#123b35">Karsh ERP</div>
+            <h1 style="font-size:22px;margin:28px 0 12px">Welcome, {{Name}}</h1>
+            <p>Your workspace account has been created. Sign in with <b>{{Email}}</b> after choosing a password.</p>
+            <p style="margin:28px 0"><a href="{{ActivationUrl}}" style="display:inline-block;background:#123b35;color:#fff;text-decoration:none;padding:12px 20px;border-radius:8px">Set your password</a></p>
+            <p style="font-size:13px;color:#77798b">This one-time link expires after one hour. If you did not expect this invitation, you can ignore this message.</p>
+          </div>
+        </div>
+        """;
+    private long TemplateRecordId;
+    private bool Saving;
+    private string? SaveMessage;
+    private string? SaveError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Workspace.InitializeAsync();
+        LoadExistingTemplate();
+    }
+
+    private void LoadExistingTemplate()
+    {
+        var existing = Workspace.Get("settings").FirstOrDefault(record =>
+            record["Name"].Equals(SettingName, StringComparison.OrdinalIgnoreCase) &&
+            record["Module"].Equals("Email", StringComparison.OrdinalIgnoreCase));
+        if (existing is null) return;
+        TemplateRecordId = existing.Id;
+        Subject = existing["Type"];
+        HtmlBody = existing["Value"];
+    }
+
+    private async Task SaveTemplateAsync()
+    {
+        if (!Workspace.CanManageAdmin || Saving) return;
+        SaveError = null;
+        SaveMessage = null;
+        if (string.IsNullOrWhiteSpace(Subject) || Subject.Contains('\r') || Subject.Contains('\n') ||
+            string.IsNullOrWhiteSpace(HtmlBody) || HtmlBody.Length > 20000 || HasUnsafeMarkup(HtmlBody))
+        {
+            SaveError = "Enter a valid subject and safe HTML body. Scripts, forms, and unsafe links are not allowed.";
+            Toasts.Error(SaveError);
+            return;
+        }
+
+        Saving = true;
+        try
+        {
+            var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["Name"] = SettingName,
+                ["Module"] = "Email",
+                ["Value"] = HtmlBody,
+                ["Type"] = Subject.Trim(),
+                ["Status"] = "Active",
+                ["Updated"] = DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm 'UTC'")
+            };
+            if (TemplateRecordId == 0)
+                TemplateRecordId = await Workspace.CreateAsync("settings", values);
+            else
+                await Workspace.UpdateAsync("settings", TemplateRecordId, values);
+            SaveMessage = "The invitation email template was saved.";
+            Toasts.Success(SaveMessage);
+        }
+        catch (InvalidOperationException)
+        {
+            SaveError = Workspace.LastApiError ?? "The invitation email template could not be saved.";
+            Toasts.Error(SaveError);
+        }
+        finally { Saving = false; }
+    }
+
+    private static bool HasUnsafeMarkup(string html) =>
+        System.Text.RegularExpressions.Regex.IsMatch(
+            html,
+            @"<\s*(script|iframe|object|embed|form|base|meta)\b|<[^>]+\bon[a-z]+\s*=|(?:javascript|vbscript)\s*:|data\s*:\s*text/html",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+}

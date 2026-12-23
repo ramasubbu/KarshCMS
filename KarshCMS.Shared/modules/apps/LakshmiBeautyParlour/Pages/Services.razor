@@ -1,0 +1,176 @@
+@page "/services"
+@layout SiteLayout
+@implements IDisposable
+@inject IParlourService ParlourService
+@inject ILogger<Services> Logger
+
+<PageTitle>Beauty services | Lakshmi Parlour</PageTitle>
+<HeadContent>
+    <meta name="description" content="Explore thoughtful skin, hair, bridal, makeup, nail and beauty services from Lakshmi Parlour." />
+</HeadContent>
+
+<main class="inner-page">
+    <SitePageBanner PageKey="services" CssClass="service-page-hero"
+                    DefaultEyebrow="The service edit"
+                    DefaultTitle="A little care,"
+                    DefaultAccent="just for you."
+                    DefaultIntro="Thoughtful beauty for everyday rituals and the days that stay with you. Tell us what you have in mind and we’ll help you find the right appointment."
+                    CtaText="Book Appointment" CtaHref="booking" ShowLoadingIndicator="false" />
+
+    <section class="section service-menu-page">
+        <div class="section-heading">
+            <div>
+                <p class="eyebrow"><span class="eyebrow-line"></span> Find your feel-good</p>
+                <h2>Our services</h2>
+            </div>
+            <p class="section-intro">Every service begins with a conversation. We’ll confirm details and availability with you before anything is booked.</p>
+        </div>
+
+        @if (_loadingData)
+        {
+            <LoadingNotice />
+        }
+        else
+        {
+                    <div class="service-filters" role="search">
+                        <label class="field">
+                            <span>Search services</span>
+                            <InputText @bind-Value="_searchText" placeholder="Try bridal, hair or skin" />
+                        </label>
+                        <label class="field">
+                            <span>Service type</span>
+                            <InputSelect @bind-Value="_selectedCategory">
+                                <option value="">All services</option>
+                                @foreach (var category in _services.Select(service => service.Category).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(category => category))
+                                {
+                                    <option value="@category">@category</option>
+                                }
+                            </InputSelect>
+                        </label>
+                    </div>
+                    <aside class="market-price-note" aria-label="Reference price guide">
+                        <p class="eyebrow"><span class="eyebrow-line"></span> Price guide</p>
+                        <p>Reference marketplace filters group makeup listings as under ₹10,000, ₹10,000–₹20,000, ₹20,000–₹30,000 and ₹30,000+. Visible Bridal HD examples range from ₹9,000 to ₹45,000 across artists and cities. These are reference listings, not Lakshmi Parlour rates; request a quote for current local pricing.</p>
+                    </aside>
+                    @if (!string.IsNullOrWhiteSpace(_status))
+                    {
+                        <p class="inline-notice" role="status">@_status</p>
+                    }
+                    <div class="service-menu-grid">
+                        @for (var index = 0; index < FilteredServices.Count; index++)
+                        {
+                            var service = FilteredServices[index];
+                            var image = ImageForService(service);
+                            <article class="service-menu-card">
+                                <span class="menu-card-number">@((index + 1).ToString("00"))</span>
+                                <span class="menu-card-icon" aria-hidden="true">@service.Icon</span>
+                                @if (image is not null)
+                                {
+                                    <img class="service-menu-photo" src="@ImageSource(image)" alt="@image.AltText" loading="lazy" />
+                                }
+                                else
+                                {
+                                    <img class="service-menu-photo service-photo-fallback" src="@DefaultServiceImage(service)" alt="@service.Name" loading="lazy" />
+                                }
+                                <p class="service-kicker">@service.Category</p>
+                                <h2>@service.Name</h2>
+                                <p>@service.Description</p>
+                                <p class="service-price">@(service.Price is null ? "Request a quote" : $"From ₹{service.Price.Value:N0}")</p>
+                                <a class="arrow-link" href="booking">@($"Ask about {service.Name.ToLowerInvariant()}") <span aria-hidden="true">↗</span></a>
+                            </article>
+                        }
+                        @if (FilteredServices.Count == 0)
+                        {
+                            <p class="empty-state">No services match those filters. Try another search or choose all services.</p>
+                        }
+                    </div>
+        }
+    </section>
+
+    <section class="service-callout">
+        <p class="eyebrow"><span class="eyebrow-line"></span> Good to know</p>
+        <h2>Based in Bengaluru.<br /><em>Here to hear from all of India.</em></h2>
+        <p>Share your city and the service you’re interested in. Our team will confirm availability, service details and any travel arrangements directly with you.</p>
+        <a class="button button-dark" href="booking">Tell us what you’re looking for <span aria-hidden="true">↗</span></a>
+    </section>
+</main>
+
+@code {
+    private readonly CancellationTokenSource _lifetime = new();
+    private IReadOnlyList<BeautyService> _services = [];
+    private IReadOnlyList<ParlourImage> _images = [];
+    private string? _status;
+    private bool _loadingData = true;
+    private string _searchText = "";
+    private string _selectedCategory = "";
+    [SupplyParameterFromQuery(Name = "category")] public string? Category { get; set; }
+    private IReadOnlyList<BeautyService> FilteredServices =>
+        _services.Where(service =>
+                (string.IsNullOrWhiteSpace(_selectedCategory) || string.Equals(service.Category, _selectedCategory, StringComparison.OrdinalIgnoreCase)) &&
+                (string.IsNullOrWhiteSpace(_searchText) ||
+                 service.Name.Contains(_searchText, StringComparison.OrdinalIgnoreCase) ||
+                 service.Category.Contains(_searchText, StringComparison.OrdinalIgnoreCase) ||
+                 service.Description.Contains(_searchText, StringComparison.OrdinalIgnoreCase)))
+            .ToArray();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _selectedCategory = Category ?? "";
+        try
+        {
+            _services = await ParlourService.GetServicesAsync(_lifetime.Token);
+            _images = await ParlourService.GetImagesAsync(24, _lifetime.Token);
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
+        {
+        }
+        catch (ParlourConfigurationException exception)
+        {
+            Logger.LogError(exception, "The service menu could not be loaded because the service is not configured.");
+            _status = "Our service menu is temporarily unavailable.";
+        }
+        catch (ParlourServiceException exception)
+        {
+            Logger.LogError(exception, "The service menu could not be loaded.");
+            _status = "Our service menu is temporarily unavailable.";
+        }
+        finally { _loadingData = false; }
+    }
+
+    private static string ServicePhotoStyle(BeautyService service)
+    {
+        var position = service.Id switch
+        {
+            "engagement-hd" or "engagement-airbrush" or "engagement-ultra-hd" or "engagement-ultra-hd-plus" or "engagement-signature" => "50% 0%",
+            "party-hd" or "party-airbrush" or "party-ultra-hd" or "party-ultra-hd-plus" or "party-basic" or "celebrity-makeup" or "celebrity-bridal" or "celebrity-engagement" or "celebrity-party" or "fashion-makeup" or "commercial-makeup" => "100% 0%",
+            "skin" or "pre-bridal" or "pre-bridal-care" => "0% 100%",
+            "hair" or "hair-styling" or "bridal-hair" => "50% 100%",
+            "saree-draping" => "100% 100%",
+            _ => "0% 0%"
+        };
+        return $"--photo-position:{position}";
+    }
+
+    private ParlourImage? ImageForService(BeautyService service) =>
+        string.IsNullOrWhiteSpace(service.ImageKey)
+            ? null
+            : _images.FirstOrDefault(image => image.Key == service.ImageKey);
+
+    private static string ImageSource(ParlourImage image) =>
+        $"data:{image.ContentType};base64,{image.Base64Content}";
+
+    private static string DefaultServiceImage(BeautyService service)
+    {
+        var image = service.Id.Contains("hair", StringComparison.OrdinalIgnoreCase) ? "bridal-hair"
+            : service.Id.Contains("saree", StringComparison.OrdinalIgnoreCase) || service.Id.Contains("drap", StringComparison.OrdinalIgnoreCase) ? "saree-draping"
+            : service.Id.Contains("party", StringComparison.OrdinalIgnoreCase) || service.Id.Contains("occasion", StringComparison.OrdinalIgnoreCase) ? "party-makeup"
+            : service.Id.Contains("engagement", StringComparison.OrdinalIgnoreCase) ? "engagement-makeup" : "bridal-beauty";
+        return $"_content/LakshmiBeautyParlour.Shared/images/{image}.jpg";
+    }
+
+    public void Dispose()
+    {
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+    }
+}

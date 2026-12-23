@@ -1,0 +1,135 @@
+# Made from the project KarshGstBook. Its own sign-in tables are not here: every person is a KarshCMS user.
+name: Karsh GST Book
+package: Karsh projects
+description: Organisations, parties, products, invoices, purchases, bank entries and GST returns from the KarshGstBook project.
+tagline: GST done from your own entries.
+
+entity kgst_organizations "Organization" "Organizations" title=name
+  name text "Name" required
+  trade_name text "Trade name"
+  pan text "PAN"
+  gstin text "GSTIN" required
+  state text "State" required
+  opening_bank_balance money "Opening bank balance"
+
+entity kgst_parties "Party" "Parties" title=name
+  name text "Name" required
+  gstin text "GSTIN"
+  party_type select(Customer|Vendor) "Party type"
+  email email "Email"
+  phone phone "Phone"
+  is_active bool "Active" default=1
+
+entity kgst_products "Product" "Products" title=name
+  name text "Name" required
+  hsn_sac_code text "HSN SAC code"
+  gst_rate decimal "GST rate"
+  unit_price money "Unit price"
+  unit text "Unit"
+
+entity kgst_invoices "Invoice" "Invoices" title=number date=invoice_date group="Money"
+  number auto(INV-) "Number"
+  party ref(kgst_parties) "Party" required
+  invoice_date date "Invoice date"
+  due_date date "Due date"
+  taxable_amount money "Taxable amount"
+  cgst_amount money "CGST amount"
+  sgst_amount money "SGST amount"
+  igst_amount money "IGST amount"
+  cess_amount money "Cess amount"
+  total_amount formula(taxable_amount + cgst_amount + sgst_amount + igst_amount + cess_amount) "Total amount" money
+  status status(Draft|Sent|Part paid|Paid|Overdue|Cancelled) "Status"
+
+entity kgst_purchases "Purchase" "Purchases" title=party+bill_date date=bill_date group="Purchasing"
+  bill_number text "Bill number" required
+  party ref(kgst_parties) "Party" required
+  bill_date date "Bill date"
+  taxable_amount money "Taxable amount"
+  total_tax money "Total tax"
+  total_amount formula(taxable_amount + total_tax) "Total amount" money
+  status status(Pending|Draft|Approved|Ordered|Received|Cancelled) "Status"
+  itc_eligible bool "Itc eligible"
+
+entity kgst_bank_transactions "Bank transaction" "Bank transactions" title=description date=transaction_date group="Money"
+  description long "Description"
+  transaction_date date "Transaction date"
+  amount money "Amount"
+  type select(Receipt|Invoice|Payment) "Type"
+  status status(Unmatched|Open|In progress|On hold|Completed|Closed) "Status"
+
+entity kgst_gst_returns "GST return" "GST returns" title=return_type date=due_date
+  return_type select(GSTR-1|GSTR-3 B|GSTR-2 B) "Return type"
+  gstin text "GSTIN" required
+  return_period text "Return period" required
+  due_date date "Due date"
+  status status(Not started|Active|Inactive) "Status"
+  taxable_sales decimal "Taxable sales"
+  output_tax money "Output tax"
+  input_tax_credit money "Input tax credit"
+  tax_payable money "Tax payable"
+  health_score int "Health score"
+
+entity kgst_gst_health_checks "GST health check" "GST health checks" title=name
+  name text "Name" required
+  detail text "Detail" required
+  status status(Good|Active|Inactive) "Status"
+  action_label text "Action label"
+
+entity kgst_support_tickets "Support ticket" "Support tickets" title=number date=entry_date
+  number auto(ST-) "Number"
+  subject text "Subject" required
+  description long "Description"
+  category text "Category" required
+  priority select(Normal|Low|High|Urgent) "Priority"
+  status status(Open|In progress|On hold|Completed|Closed) "Status"
+  entry_date date "Date" default=today
+
+# ---- rules
+rule "Post to accounts: Invoice" on kgst_invoices when becomes('status','Paid') do post "Receipt" dr "Cash" total_amount cr "Sales" total_amount
+
+# ---- figures and reports
+kpi "Invoices this month" sum kgst_invoices.total_amount where invoice_date >= monthstart
+chart "Invoices by status" kgst_invoices by status
+chart "Total amount by date: Invoices" kgst_invoices by invoice_date sum total_amount
+kpi "Purchases this month" sum kgst_purchases.total_amount where bill_date >= monthstart
+chart "Purchases by status" kgst_purchases by status
+chart "Total amount by date: Purchases" kgst_purchases by bill_date sum total_amount
+kpi "GST returns: not started" count kgst_gst_returns where status = 'Not started'
+chart "GST returns by status" kgst_gst_returns by status
+kpi "Bank transactions this month" sum kgst_bank_transactions.amount where transaction_date >= monthstart
+chart "Bank transactions by status" kgst_bank_transactions by status
+kpi "Parties" count kgst_parties
+kpi "Support tickets: open" count kgst_support_tickets where status = 'Open'
+report "Organizations" kgst_organizations columns name,trade_name,pan,gstin,state,opening_bank_balance sum opening_bank_balance
+report "Parties" kgst_parties columns name,gstin,party_type,phone
+report "Parties by party type" kgst_parties by party_type
+report "Products" kgst_products columns name,hsn_sac_code,gst_rate,unit,unit_price
+report "Invoices" kgst_invoices columns number,party,invoice_date,due_date,igst_amount,cess_amount,taxable_amount,cgst_amount,sgst_amount sum taxable_amount,cgst_amount,sgst_amount
+report "Invoices by status" kgst_invoices by status sum total_amount
+report "Invoices by party" kgst_invoices by party sum total_amount
+report "Purchases" kgst_purchases columns party,bill_date,bill_number,status,taxable_amount,total_tax,total_amount sum taxable_amount,total_tax,total_amount
+report "Purchases by status" kgst_purchases by status sum total_amount
+report "Purchases by party" kgst_purchases by party sum total_amount
+report "Bank transactions" kgst_bank_transactions columns transaction_date,type,status,amount sum amount
+report "Bank transactions by status" kgst_bank_transactions by status sum amount
+report "GST returns" kgst_gst_returns columns return_type,gstin,return_period,due_date,status,taxable_sales,output_tax,input_tax_credit,tax_payable sum output_tax,input_tax_credit,tax_payable
+report "GST returns by status" kgst_gst_returns by status
+report "GST health checks" kgst_gst_health_checks columns name,detail,status,action_label
+report "Support tickets" kgst_support_tickets columns number,subject,category,priority,status,entry_date
+report "Support tickets by status" kgst_support_tickets by status
+
+# ---- working screens
+screen "Today" todo items="Invoices: kgst_invoices where status = 'Draft'; Purchases: kgst_purchases where status = 'Pending'; Bank transactions: kgst_bank_transactions where status = 'Open'; Support tickets: kgst_support_tickets where status = 'Open'" about="Everything waiting for you"
+screen "Invoice board" flow of=kgst_invoices states="Draft>Sent>Part paid>Paid>Overdue" skip="Cancelled" show=party,invoice_date,due_date,taxable_amount about="Move each invoice to its next step"
+screen "Purchase board" flow of=kgst_purchases states="Pending>Draft>Approved>Ordered>Received" skip="Cancelled" show=party,bill_date,taxable_amount,total_tax about="Move each purchase to its next step"
+screen "GST return board" flow of=kgst_gst_returns states="Not started>Active" skip="Inactive" show=due_date,output_tax,input_tax_credit,tax_payable about="Move each gst return to its next step"
+screen "Party file" profile of=kgst_parties show=name,gstin,party_type,email,phone about="Everything about one party, in order of time"
+screen "Invoices month by month" pivot of=kgst_invoices rows=party cols=invoice_date sum=total_amount about="Totals for each month"
+screen "Purchases month by month" pivot of=kgst_purchases rows=party cols=bill_date sum=total_amount about="Totals for each month"
+screen "GST returns month by month" pivot of=kgst_gst_returns rows=status cols=due_date about="Totals for each month"
+screen "GST calculator" tool name=gst about="Work out CGST, SGST and IGST"
+
+# ---- people
+role "Karsh GST Book manager" view,create,edit,delete: kgst_organizations, kgst_parties, kgst_products, kgst_invoices, kgst_purchases, kgst_bank_transactions, kgst_gst_returns, kgst_gst_health_checks, kgst_support_tickets
+role "Karsh GST Book staff" view,create,edit: kgst_organizations, kgst_parties, kgst_products, kgst_invoices, kgst_purchases, kgst_bank_transactions, kgst_gst_returns, kgst_gst_health_checks, kgst_support_tickets
+ai "Summarise this invoice" on kgst_invoices "Summarise this record in five short points for the person handling it, then suggest the next step. Use only what the record says."

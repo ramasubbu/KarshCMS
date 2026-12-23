@@ -1,0 +1,251 @@
+@page "/rentals"
+@inject NavigationManager Nav
+@inject LanguageService Lang
+@inject AppStateService AppState
+@implements IDisposable
+
+<div class="safe-area-container">
+    <div class="container py-2">
+        <div class="d-flex align-items-center justify-content-between mb-4 pt-2">
+            <div>
+                <h3 class="fw-extrabold text-dark mb-1" style="color: #1e5e3a;">@Lang["Rentals"]</h3>
+                <p class="text-secondary mb-0 small">@Lang["TractorRentalEasy"] • @Lang["TrustedService"]</p>
+            </div>
+            <div class="d-flex gap-2">
+                <button class="btn btn-outline-success rounded-pill font-monospace btn-sm" @onclick='() => Nav.NavigateTo("rentals/list-equipment")'>
+                    + @Lang["EarnMoney"]
+                </button>
+                <button class="btn btn-success rounded-pill font-monospace btn-sm" @onclick='() => Nav.NavigateTo("rentals/my-bookings")'>
+                    @Lang["MyBookings"] (@AppState.Bookings.Count)
+                </button>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm rounded-4 mb-4 p-3 bg-white">
+            <div class="row g-2 align-items-center">
+                <div class="col-12 col-md-5">
+                    <div class="input-group">
+                        <span class="input-group-text bg-light border-end-0"><i class="bi bi-search text-muted"></i></span>
+                        <input type="text" class="form-control bg-light border-start-0" placeholder="@Lang["Search"]..." @bind="searchQuery" @bind:event="oninput" />
+                    </div>
+                </div>
+                
+                <div class="col-12 col-md-7">
+                    <div class="d-flex gap-2 overflow-x-auto pb-1">
+                        @foreach (var cat in categories)
+                        {
+                            <button class="btn btn-sm @(selectedCategory == cat ? "btn-success" : "btn-light border") rounded-pill px-3" @onclick="() => selectedCategory = cat">
+                                @(cat == "All" ? Lang["All"] : cat)
+                            </button>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-4 mb-5">
+            @foreach (var item in FilteredTractors)
+            {
+                <div class="col-12 col-md-6 col-xl-4">
+                    <div class="card h-100 border-0 rounded-4 shadow-sm overflow-hidden hover-shadow transition">
+                        <div class="position-relative">
+                            <img src="@item.ImageUrl" class="card-img-top" alt="@item.Name" style="height: 190px; object-fit: cover;" />
+                            <span class="position-absolute top-0 start-0 m-3 badge bg-dark bg-opacity-75 rounded-pill px-3 py-2 fs-6">
+                                ⚡ @item.HorsePower @Lang["HorsePower"] • @item.DriveType
+                            </span>
+                            @if (item.HasDriver)
+                            {
+                                <span class="position-absolute top-0 end-0 m-3 badge bg-success rounded-pill px-3 py-2">
+                                    👨‍🌾 @Lang["DriverIncluded"]
+                                </span>
+                            }
+                        </div>
+
+                        <div class="card-body p-4 d-flex flex-column justify-content-between">
+                            <div>
+                                <div class="d-flex justify-content-between align-items-start mb-2">
+                                    <div>
+                                        <span class="badge bg-light text-success border fw-bold mb-1">@item.Brand</span>
+                                        <h5 class="fw-bold text-dark mb-0">@item.Name</h5>
+                                    </div>
+                                    <div class="text-end">
+                                        <div class="fw-extrabold text-success fs-5">₹@item.HourlyRate <span class="fs-6 text-muted fw-normal">/@Lang["PerHour"]</span></div>
+                                        <div class="small text-muted">₹@item.AcreRate / @Lang["PerAcre"]</div>
+                                    </div>
+                                </div>
+
+                                <p class="small text-secondary mb-3">@item.Features</p>
+
+                                <div class="d-flex align-items-center justify-content-between small text-muted bg-light p-2 rounded-3 mb-3">
+                                    <div><i class="bi bi-geo-alt-fill text-danger me-1"></i> @item.Location</div>
+                                    <div><i class="bi bi-star-fill text-warning me-1"></i> @item.Rating (@item.TotalRentals)</div>
+                                </div>
+                            </div>
+
+                            <button class="btn btn-green-primary w-100 py-2 fs-6 fw-bold" @onclick="() => OpenBookingModal(item)">
+                                @Lang["BookNow"] <i class="bi bi-arrow-right ms-1"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@if (selectedTractorForBooking != null)
+{
+    <div class="modal fade show d-block bg-dark bg-opacity-50" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content rounded-4 border-0 shadow-lg">
+                <div class="modal-header border-bottom-0 pb-0">
+                    <h5 class="modal-title fw-bold text-success">@Lang["BookNow"] - @selectedTractorForBooking.Name</h5>
+                    <button type="button" class="btn-close" @onclick="CloseBookingModal"></button>
+                </div>
+
+                <div class="modal-body p-4">
+                    <div class="d-flex align-items-center gap-3 p-3 bg-light rounded-3 mb-4 border">
+                        <img src="@selectedTractorForBooking.ImageUrl" class="rounded-3" style="width: 70px; height: 70px; object-fit: cover;" />
+                        <div>
+                            <div class="fw-bold text-dark fs-6">@selectedTractorForBooking.Name</div>
+                            <div class="small text-muted">@selectedTractorForBooking.HorsePower @Lang["HorsePower"] • ₹@selectedTractorForBooking.HourlyRate / @Lang["PerHour"]</div>
+                            <div class="small text-success fw-semibold">@Lang["OwnerName"]: @selectedTractorForBooking.OwnerName</div>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold text-secondary small">@Lang["AddLandParcel"]</label>
+                        <select class="form-select py-2 rounded-3" @bind="bookingParcelId">
+                            @foreach (var p in AppState.Parcels)
+                            {
+                                <option value="@p.Id">@p.ParcelName (@p.AreaSize @p.Unit - @p.Village)</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="form-label fw-bold text-secondary small">@Lang["SowingDate"] / Start Date</label>
+                            <input type="date" class="form-control py-2 rounded-3" @bind="bookingDate" />
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label fw-bold text-secondary small">@Lang["PerHour"] Needed</label>
+                            <input type="number" min="1" max="24" class="form-control py-2 rounded-3" @bind="hoursNeeded" @bind:event="oninput" />
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold text-secondary small">Payment Method</label>
+                        <select class="form-select py-2 rounded-3" @bind="paymentMethod">
+                            <option value="Cash After Service">Cash After Service</option>
+                            <option value="UPI / Online">UPI / QR Code</option>
+                            <option value="Pay Later">Pay Later (Post Harvest)</option>
+                        </select>
+                    </div>
+
+                    <div class="form-check form-switch mb-4">
+                        <input class="form-check-input" type="checkbox" id="driverCheck" @bind="includeDriver" />
+                        <label class="form-check-label fw-semibold text-dark" for="driverCheck">@Lang["DriverIncluded"]</label>
+                    </div>
+
+                    <div class="p-3 bg-success-subtle text-success-emphasis rounded-3 border border-success mb-3">
+                        <div class="d-flex justify-content-between small mb-1">
+                            <span>@Lang["RatePerHour"]:</span>
+                            <span>₹@selectedTractorForBooking.HourlyRate × @hoursNeeded hrs</span>
+                        </div>
+                        <div class="d-flex justify-content-between fw-extrabold fs-5 text-success">
+                            <span>@Lang["TotalAmount"]:</span>
+                            <span>₹@(selectedTractorForBooking.HourlyRate * hoursNeeded)</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="modal-footer border-top-0 pt-0">
+                    <button type="button" class="btn btn-light rounded-pill px-4" @onclick="CloseBookingModal">@Lang["Cancel"]</button>
+                    <button type="button" class="btn btn-green-primary rounded-pill px-4 py-2" @onclick="ConfirmBooking" disabled="@isSubmitting">
+                        @if (isSubmitting)
+                        {
+                            <span class="spinner-border spinner-border-sm me-2"></span>
+                        }
+                        @Lang["ConfirmBooking"]
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private string searchQuery = "";
+    private string selectedCategory = "All";
+    private List<string> categories = new() { "All", "Tractors", "Rotavator", "Harvester", "Cultivator" };
+
+    private TractorItem? selectedTractorForBooking;
+    private string bookingParcelId = "p-1";
+    private DateTime bookingDate = DateTime.Today.AddDays(1);
+    private int hoursNeeded = 4;
+    private bool includeDriver = true;
+    private string paymentMethod = "Cash After Service";
+    private bool isSubmitting = false;
+
+    private IEnumerable<TractorItem> FilteredTractors => AppState.Tractors.Where(t =>
+        (selectedCategory == "All" || t.Category.Equals(selectedCategory, StringComparison.OrdinalIgnoreCase)) &&
+        (string.IsNullOrWhiteSpace(searchQuery) || t.Name.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) || t.Brand.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) || t.Location.Contains(searchQuery, StringComparison.OrdinalIgnoreCase))
+    );
+
+    protected override async Task OnInitializedAsync()
+    {
+        Lang.OnLanguageChanged += StateHasChanged;
+        await AppState.LoadInitialDataAsync();
+    }
+
+    private void OpenBookingModal(TractorItem item)
+    {
+        selectedTractorForBooking = item;
+        bookingParcelId = AppState.ActiveParcel?.Id ?? "p-1";
+        hoursNeeded = 4;
+        includeDriver = true;
+    }
+
+    private void CloseBookingModal()
+    {
+        selectedTractorForBooking = null;
+    }
+
+    private async Task ConfirmBooking()
+    {
+        if (selectedTractorForBooking == null) return;
+        isSubmitting = true;
+
+        var parcel = AppState.Parcels.FirstOrDefault(p => p.Id == bookingParcelId) ?? AppState.ActiveParcel;
+
+        var newBooking = new RentalBooking
+        {
+            TractorId = selectedTractorForBooking.Id,
+            TractorName = selectedTractorForBooking.Name,
+            TractorBrand = selectedTractorForBooking.Brand,
+            ParcelId = parcel?.Id ?? "p-1",
+            ParcelName = parcel?.ParcelName ?? "Bijadandi Farm",
+            StartDate = bookingDate,
+            EndDate = bookingDate,
+            HoursRequested = hoursNeeded,
+            TotalAmount = selectedTractorForBooking.HourlyRate * hoursNeeded,
+            IncludeDriver = includeDriver,
+            Status = "Confirmed",
+            PaymentMethod = paymentMethod,
+            PaymentStatus = "Pending",
+            DeliveryLocation = $"{parcel?.ParcelName}, {parcel?.Village ?? "Mandla"}"
+        };
+
+        await AppState.BookTractorAsync(newBooking);
+        isSubmitting = false;
+        selectedTractorForBooking = null;
+
+        Nav.NavigateTo("rentals/my-bookings");
+    }
+
+    public void Dispose()
+    {
+        Lang.OnLanguageChanged -= StateHasChanged;
+    }
+}

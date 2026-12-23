@@ -24,4 +24,11 @@ h1,h2,h3,.brand b{font-family:var(--head)}
 .row-footer{background:#1f1a17;color:#e9dcc8;border:0}
 .row-footer a,.row-footer .menu a{color:#e9dcc8}
 .row-footer .menu a[aria-current]{background:none;text-decoration:underline}
+@media(min-width:760px){.tile.product{grid-template-columns:minmax(0,1fr) auto;column-gap:1.1rem;align-items:center}
+.product>a{grid-template-columns:72px minmax(0,1fr);align-items:center;column-gap:1.1rem}
+.product .noimg,.product a img{width:72px;height:72px;aspect-ratio:1;border-radius:50%;font-size:1.5rem;margin:0;grid-row:auto}
+.product a b{font:700 1.15rem var(--head)}
+.tile.product>.price{grid-column:2;grid-row:1}
+.tile.product>form{grid-column:2}
+.tile.product>form:last-child{justify-self:end}}
 .row-footer::before,body:not(.path-front) .row-header::after{content:"";display:block;height:12px;background:url(pattern.svg) 0 0/24px 12px repeat-x}

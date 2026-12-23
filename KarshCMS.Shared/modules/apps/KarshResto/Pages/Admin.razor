@@ -1,0 +1,884 @@
+@page "/admin"
+@implements IDisposable
+@inject KarshRestoDataService DataService
+@inject UserSession Session
+@inject NavigationManager Navigation
+@inject IJSRuntime Js
+@inject ToastService Toast
+@inject RazorpayPaymentService Razorpay
+@using Microsoft.AspNetCore.Components.Forms
+
+<PageTitle>Super admin</PageTitle>
+
+@if (_loading)
+{
+    <div class="loader-overlay"><div class="spinner"></div></div>
+}
+
+@if (Session.HasRole(RestoRoles.SuperAdmin))
+{
+    <section class="page-heading">
+        <div>
+            <span class="eyebrow">Super admin</span>
+            <h4>Reports, payment, offers, and app configuration</h4>
+            <p>Control the public content, UPI billing details, discount policy, and revenue reports.</p>
+        </div>
+        <button class="btn btn-outline" type="button" @onclick="LoadAsync">Refresh</button>
+    </section>
+
+    <section class="admin-grid">
+        <div class="panel">
+            <h2>Application configuration</h2>
+            <div class="form-grid">
+                <label>App name<input class="form-control" @bind="_config.AppName" /></label>
+                <label>
+                    Logo (upload)
+                    <InputFile OnChange="OnLogoSelectedAsync" accept="image/*" />
+                    @if (!string.IsNullOrWhiteSpace(_config.LogoUrl))
+                    {
+                        <div class="logo-preview">
+                            <img alt="Logo preview" src="@_config.LogoUrl" />
+                        </div>
+                    }
+                </label>
+                <label>UPI ID<input class="form-control" @bind="_config.UpiId" /></label>
+                <label>UPI payee name<input class="form-control" @bind="_config.UpiPayeeName" /></label>
+                <label>Tax %<input class="form-control" type="number" step="0.01" @bind="_config.TaxPercent" /></label>
+                <label>Service charge %<input class="form-control" type="number" step="0.01" @bind="_config.ServiceChargePercent" /></label>
+                <label>Delivery charge (INR)<input class="form-control" type="number" step="0.01" @bind="_config.DeliveryCharge" /></label>
+            </div>
+            <label class="check-row"><input type="checkbox" @bind="_config.GuestParcelOrderingEnabled" /> Enable guest parcel ordering on the homepage</label>
+            <fieldset class="admin-payment-settings">
+                <legend>Razorpay payment gateway</legend>
+                <p>Changes are stored in the database. Secret keys are encrypted before storage and are never shown again.</p>
+                <div class="form-grid">
+                    <label>
+                        Mode
+                        <select class="form-select" @bind="_razorpayMode">
+                            <option value="Sandbox">Sandbox</option>
+                            <option value="Live">Live</option>
+                        </select>
+                    </label>
+                    <label>Payout account number<input class="form-control" @bind="_razorpayPayoutAccountNumber" maxlength="80" /></label>
+                    <label>Sandbox key ID<input class="form-control" @bind="_razorpaySandboxKeyId" maxlength="120" /></label>
+                    <label>
+                        Sandbox key secret
+                        <input class="form-control" type="password" @bind="_razorpaySandboxKeySecret" autocomplete="new-password" placeholder="@(_razorpaySettings.SandboxSecretConfigured ? "Configured — enter only to replace" : "Enter sandbox key secret")" />
+                    </label>
+                    <label>Live key ID<input class="form-control" @bind="_razorpayLiveKeyId" maxlength="120" /></label>
+                    <label>
+                        Live key secret
+                        <input class="form-control" type="password" @bind="_razorpayLiveKeySecret" autocomplete="new-password" placeholder="@(_razorpaySettings.LiveSecretConfigured ? "Configured — enter only to replace" : "Enter live key secret")" />
+                    </label>
+                </div>
+                <div class="button-row">
+                    <button class="btn btn-primary" type="button" disabled="@_loading" @onclick="SaveRazorpaySettingsAsync">Save Razorpay settings</button>
+                </div>
+            </fieldset>
+            <label>Hero title<input class="form-control" @bind="_config.HeroTitle" /></label>
+            <label>Hero subtitle<textarea class="form-control" rows="3" @bind="_config.HeroSubtitle"></textarea></label>
+            <label>About content<textarea class="form-control" rows="3" @bind="_config.AboutContent"></textarea></label>
+            <label>Services content<textarea class="form-control" rows="3" @bind="_config.ServicesContent"></textarea></label>
+            <div class="form-grid">
+                <label>Phone<input class="form-control" @bind="_config.ContactPhone" /></label>
+                <label>Email<input class="form-control" @bind="_config.ContactEmail" /></label>
+            </div>
+            <label>Address<input class="form-control" @bind="_config.Address" /></label>
+            <button class="btn btn-primary" type="button" @onclick="SaveConfigAsync">Save configuration</button>
+
+            <hr />
+            <h3>Parcel packaging fees</h3>
+            <div class="form-grid">
+                <label>Option name<input class="form-control" @bind="_parcelForm.Name" maxlength="120" /></label>
+                <label>Fee per item (INR)<input class="form-control" type="number" min="0" step="0.01" @bind="_parcelForm.Amount" /></label>
+            </div>
+            <label class="check-row"><input type="checkbox" @bind="_parcelForm.IsActive" /> Available for guest orders</label>
+            <div class="button-row">
+                <button class="btn btn-primary" type="button" @onclick="SaveParcelOptionAsync">@(_parcelForm.Id == 0 ? "Add parcel fee" : "Save parcel fee")</button>
+                <button class="btn btn-outline" type="button" @onclick="ResetParcelForm">Clear</button>
+            </div>
+            <div class="list-table compact">
+                <div class="list-row list-head"><span>Packaging</span><span>Fee</span><span>Status</span><span></span></div>
+                @foreach (var parcelOption in _parcelOptions)
+                {
+                    <div class="list-row">
+                        <span>@parcelOption.Name</span>
+                        <span>₹@parcelOption.Amount.ToString("0.00")</span>
+                        <span>@(parcelOption.IsActive ? "Active" : "Inactive")</span>
+                        <button class="btn btn-small action-icon-btn action-edit" type="button" title="Edit parcel fee" aria-label="Edit parcel fee" @onclick="() => EditParcelOption(parcelOption)"><span class="btn-ic btn-ic-pencil" aria-hidden="true"></span></button>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <div class="panel">
+            <h2>Discount offers</h2>
+            <div class="form-grid">
+                <label>Title<input class="form-control" @bind="_offerForm.Title" /></label>
+                <label>Discount %<input class="form-control" type="number" step="0.01" @bind="_offerForm.DiscountPercent" /></label>
+                <label>Starts on<input class="form-control" type="date" @bind="_offerForm.StartsOn" /></label>
+                <label>Ends on<input class="form-control" type="date" @bind="_offerForm.EndsOn" /></label>
+            </div>
+            <label class="check-row"><input type="checkbox" @bind="_offerForm.IsActive" /> Active offer</label>
+            <button class="btn btn-primary" type="button" @onclick="SaveOfferAsync">@(_offerForm.Id == 0 ? "Create offer" : "Update offer")</button>
+            <button class="btn btn-outline" type="button" @onclick="ResetOffer">Clear</button>
+
+            <div class="list-table compact">
+                <div class="list-row list-head">
+                    <span>Offer</span><span>Discount</span><span>Status</span><span></span>
+                </div>
+                @foreach (var offer in _offers)
+                {
+                    <div class="list-row">
+                        <span>@offer.Title</span>
+                        <span>@offer.DiscountPercent.ToString("0.##")%</span>
+                        <span>@(offer.IsActive ? "Active" : "Inactive")</span>
+                        <button class="btn btn-small action-icon-btn action-edit" type="button" title="Edit" aria-label="Edit" @onclick="() => EditOffer(offer)"><span class="btn-ic btn-ic-pencil" aria-hidden="true"></span></button>
+                    </div>
+                }
+            </div>
+
+            @if (_showOfferEditModal)
+            {
+                <div class="edit-modal-backdrop" @onclick="CloseOfferEditModal">
+                    <div class="edit-modal-card" @onclick:stopPropagation="true">
+                        <div class="section-heading">
+                            <div>
+                                <span class="eyebrow">Discount offers</span>
+                                <h2>Edit offer</h2>
+                            </div>
+                        </div>
+                        <div class="form-grid">
+                            <label>Title<input class="form-control" @bind="_offerEditForm.Title" /></label>
+                            <label>Discount %<input class="form-control" type="number" step="0.01" @bind="_offerEditForm.DiscountPercent" /></label>
+                            <label>Starts on<input class="form-control" type="date" @bind="_offerEditForm.StartsOn" /></label>
+                            <label>Ends on<input class="form-control" type="date" @bind="_offerEditForm.EndsOn" /></label>
+                        </div>
+                        <label class="check-row"><input type="checkbox" @bind="_offerEditForm.IsActive" /> Active offer</label>
+                        <div class="button-row">
+                            <button class="btn btn-primary" type="button" @onclick="SaveEditedOfferAsync">Update offer</button>
+                            <button class="btn btn-outline" type="button" @onclick="CloseOfferEditModal">Cancel</button>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </section>
+
+    <section class="panel" id="admin-revenue-report-section">
+        <div class="section-heading">
+            <div>
+                <span class="eyebrow">Revenue reports</span>
+                <h2>Bill settlement report</h2>
+            </div>
+            <div class="button-row">
+                <button class="btn btn-outline" type="button" @onclick="PrintRevenueReportAsync">Print report</button>
+                <button class="btn btn-primary" type="button" @onclick="ExportRevenueReportAsync">Export Excel</button>
+            </div>
+        </div>
+        <div class="filter-row">
+            <label>From<input class="form-control" type="date" @bind="_reportFromDate" /></label>
+            <label>To<input class="form-control" type="date" @bind="_reportToDate" /></label>
+            <label>
+                Payment
+                <select class="form-select" @bind="_reportPaymentMethod">
+                    <option value="">All</option>
+                    <option value="@PaymentMethods.Upi">UPI</option>
+                    <option value="@PaymentMethods.Cash">Cash</option>
+                    <option value="@PaymentMethods.Card">Card</option>
+                </select>
+            </label>
+            <label>
+                Server
+                <select class="form-select" @bind="_reportServerId">
+                    <option value="">All servers</option>
+                    @foreach (var employee in _employees.Where(employee => employee.RoleNames.Contains(RestoRoles.Server)))
+                    {
+                        <option value="@employee.Id">@employee.Name</option>
+                    }
+                </select>
+            </label>
+            <button class="btn btn-primary" type="button" @onclick="LoadReportAsync">Run report</button>
+        </div>
+
+        <div class="metrics-grid metrics-grid-compact report-metrics-grid">
+            <article class="metric-card metric-card-compact report-metric-card report-metric-revenue">
+                <span class="metric-icon card-ic card-ic-rupee" aria-hidden="true"></span>
+                <div>
+                    <span>Gross revenue</span>
+                    <strong>INR @_report.GrossRevenue.ToString("0.00")</strong>
+                </div>
+            </article>
+            <article class="metric-card metric-card-compact report-metric-card report-metric-bills">
+                <span class="metric-icon card-ic card-ic-orders" aria-hidden="true"></span>
+                <div>
+                    <span>Settled bills</span>
+                    <strong>@_report.SettledBills</strong>
+                </div>
+            </article>
+            <article class="metric-card metric-card-compact report-metric-card report-metric-discount">
+                <span class="metric-icon card-ic card-ic-kitchen" aria-hidden="true"></span>
+                <div>
+                    <span>Discounts</span>
+                    <strong>INR @_report.Discounts.ToString("0.00")</strong>
+                </div>
+            </article>
+            <article class="metric-card metric-card-compact report-metric-card report-metric-tax">
+                <span class="metric-icon card-ic card-ic-receipt" aria-hidden="true"></span>
+                <div>
+                    <span>Tax</span>
+                    <strong>INR @_report.TaxCollected.ToString("0.00")</strong>
+                </div>
+            </article>
+            <article class="metric-card metric-card-compact report-metric-card report-metric-service">
+                <span class="metric-icon card-ic card-ic-bell" aria-hidden="true"></span>
+                <div>
+                    <span>Service charges</span>
+                    <strong>INR @_report.ServiceCharges.ToString("0.00")</strong>
+                </div>
+            </article>
+        </div>
+
+        <div class="list-table">
+            <div class="list-row list-head">
+                <span>Bill</span><span>Date</span><span>Server</span><span>Payment</span><span>Total</span>
+            </div>
+            @foreach (var order in _report.Orders)
+            {
+                <div class="list-row">
+                    <span>@order.OrderNumber</span>
+                    <span>@order.UpdatedAt.ToString("dd MMM yyyy HH:mm")</span>
+                    <span>@order.ServerName</span>
+                    <span>@order.PaymentMethod</span>
+                    <span>INR @order.TotalAmount.ToString("0.00")</span>
+                </div>
+            }
+        </div>
+
+        <table id="admin-revenue-report-export" class="report-export-table">
+            <thead>
+                <tr>
+                    <th>Bill</th>
+                    <th>Date</th>
+                    <th>Server</th>
+                    <th>Payment</th>
+                    <th>Total</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var order in _report.Orders)
+                {
+                    <tr>
+                        <td>@order.OrderNumber</td>
+                        <td>@order.UpdatedAt.ToString("dd MMM yyyy HH:mm")</td>
+                        <td>@order.ServerName</td>
+                        <td>@order.PaymentMethod</td>
+                        <td>@order.TotalAmount.ToString("0.00")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </section>
+
+    <section class="panel">
+        <div class="section-heading">
+            <div>
+                <span class="eyebrow">Bill controls</span>
+                <h2>Split / merge and item edits</h2>
+            </div>
+        </div>
+
+        <div class="form-grid">
+            <label>
+                Primary bill
+                <select class="form-select" @bind="_adminPrimaryOrderId">
+                    <option value="0">Select bill</option>
+                    @foreach (var order in _editableOrders)
+                    {
+                        <option value="@order.Id">@order.OrderNumber (@order.TableName)</option>
+                    }
+                </select>
+            </label>
+            <label>
+                Split Mode
+                <select class="form-select" @bind="_adminSplitMode">
+                    <option value="equal">Equal Split</option>
+                    <option value="amount">Amount Split</option>
+                </select>
+            </label>
+            @if (_adminSplitMode == "equal")
+            {
+                <label>
+                    Split count
+                    <input class="form-control" type="number" min="2" max="10" @bind="_adminSplitCount" />
+                </label>
+            }
+            else
+            {
+                <label>
+                    Amount to split (INR)
+                    <input class="form-control" type="number" step="0.01" min="0.01" max="@((double)(_editableOrders.FirstOrDefault(o => o.Id == _adminPrimaryOrderId)?.TotalAmount ?? 0m))" @bind="_adminSplitAmount" />
+                </label>
+            }
+        </div>
+
+        <div class="button-row">
+            <button class="btn btn-outline" type="button" @onclick="AdminSplitBillAsync" disabled="@(_adminPrimaryOrderId == 0)">Split bill</button>
+        </div>
+        <div class="row align-items-end g-2 mb-3 mt-2">
+            <div class="col-auto">
+                <label class="form-label mb-1">Select bills to merge</label>
+                <select class="form-select form-select-sm" multiple @onchange="AdminOnMergeSelectionChanged" disabled="@(_adminPrimaryOrderId == 0)">
+                    @foreach (var order in _adminOtherOrdersToMerge)
+                    {
+                        <option value="@order.Id">#@order.OrderNumber (@order.TableName) - @order.TotalAmount.ToString("C")</option>
+                    }
+                </select>
+            </div>
+            <div class="col-auto">
+                <button class="btn btn-outline" type="button" @onclick="AdminMergeBillsAsync" disabled="@(_adminPrimaryOrderId == 0 || _adminMergeSelectionIds.Count == 0)">Merge bills</button>
+            </div>
+        </div>
+
+        @if (_adminPrimaryOrder is not null)
+        {
+            <div class="bill-tools">
+                @foreach (var item in _adminPrimaryOrder.Items)
+                {
+                    <div class="button-row" style="margin-bottom:4px;">
+                        <small>@item.Quantity x @item.ProductName</small>
+                        <button class="btn btn-small" type="button" @onclick="() => AdminRemoveOrderItemAsync(item.Id)">Remove</button>
+                    </div>
+                }
+
+                <div class="button-row">
+                    <select class="form-select" @bind="_adminAddProductId">
+                        <option value="0">Add item</option>
+                        @foreach (var product in _allProducts)
+                        {
+                            <option value="@product.Id">@product.Name</option>
+                        }
+                    </select>
+                    <input class="form-control" type="number" min="1" @bind="_adminAddQuantity" />
+                    <button class="btn btn-small" type="button" @onclick="AdminAddOrderItemAsync">Add item</button>
+                </div>
+            </div>
+        }
+    </section>
+}
+
+@code {
+    private AppConfig _config = new();
+    private RazorpayAdminSettings _razorpaySettings = new("Sandbox", "", "", "", false, false);
+    private string _razorpayMode = "Sandbox";
+    private string _razorpayPayoutAccountNumber = "";
+    private string _razorpaySandboxKeyId = "";
+    private string _razorpaySandboxKeySecret = "";
+    private string _razorpayLiveKeyId = "";
+    private string _razorpayLiveKeySecret = "";
+    private List<ParcelOption> _parcelOptions = [];
+    private ParcelOption _parcelForm = new() { IsActive = true };
+    private List<DiscountOffer> _offers = [];
+    private List<Employee> _employees = [];
+    private DiscountOffer _offerForm = NewOffer();
+    private DateTime _reportFromDate = DateTime.Today.AddDays(-7);
+    private DateTime _reportToDate = DateTime.Today;
+    private string _reportPaymentMethod = "";
+    private string _reportServerId = "";
+    private RevenueReport _report = new();
+    private string _message = "";
+    private string _messageClass = "status-message";
+    private bool _loading;
+    private bool _showOfferEditModal;
+    private bool _initializedForSession;
+    private DiscountOffer _offerEditForm = NewOffer();
+    private List<RestaurantOrder> _editableOrders = [];
+    private List<Product> _allProducts = [];
+    private int _adminPrimaryOrderId;
+    private int _adminSplitCount = 2;
+    private string _adminSplitMode = "equal";
+    private decimal _adminSplitAmount = 0m;
+    private readonly HashSet<int> _adminMergeSelectionIds = [];
+    private IEnumerable<RestaurantOrder> _adminOtherOrdersToMerge => _adminPrimaryOrderId == 0 ? []
+        : _editableOrders.Where(order => order.Id != _adminPrimaryOrderId && order.TableId == _editableOrders.FirstOrDefault(o => o.Id == _adminPrimaryOrderId)?.TableId);
+
+    private void AdminOnMergeSelectionChanged(ChangeEventArgs e)
+    {
+        _adminMergeSelectionIds.Clear();
+        if (e.Value is null)
+        {
+            return;
+        }
+
+        if (e.Value is System.Collections.IEnumerable enumerable && e.Value is not string)
+        {
+            foreach (var item in enumerable)
+            {
+                if (item is not null)
+                {
+                    var valStr = item.ToString();
+                    if (int.TryParse(valStr, out var parsedId))
+                    {
+                        _adminMergeSelectionIds.Add(parsedId);
+                    }
+                }
+            }
+        }
+        else
+        {
+            var valStr = e.Value.ToString();
+            if (!string.IsNullOrEmpty(valStr))
+            {
+                var values = valStr.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                foreach (var value in values)
+                {
+                    if (int.TryParse(value, out var parsedId))
+                    {
+                        _adminMergeSelectionIds.Add(parsedId);
+                    }
+                }
+            }
+        }
+    }
+    private int _adminAddProductId;
+    private int _adminAddQuantity = 1;
+
+    private RestaurantOrder? _adminPrimaryOrder => _editableOrders.FirstOrDefault(order => order.Id == _adminPrimaryOrderId);
+
+    protected override void OnInitialized()
+    {
+        Session.Changed += OnSessionChanged;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await InitializeForSessionAsync();
+    }
+
+    private void OnSessionChanged()
+    {
+        if (Session.IsRestorationComplete && !_initializedForSession)
+        {
+            _ = InvokeAsync(InitializeForSessionAsync);
+        }
+    }
+
+    private async Task InitializeForSessionAsync()
+    {
+        if (!Session.IsRestorationComplete || _initializedForSession)
+        {
+            return;
+        }
+
+        _initializedForSession = true;
+        if (!Session.HasRole(RestoRoles.SuperAdmin))
+        {
+            Navigation.NavigateTo(Session.IsAuthenticated ? "dashboard" : "login");
+            return;
+        }
+
+        _loading = true;
+        try
+        {
+            await LoadAsync();
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    public void Dispose()
+    {
+        Session.Changed -= OnSessionChanged;
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _message = "";
+            _loading = true;
+
+            var configTask = DataService.GetAppConfigAsync();
+            var parcelOptionsTask = DataService.GetParcelOptionsAsync();
+            var offersTask = DataService.GetDiscountOffersAsync();
+            var employeesTask = DataService.GetEmployeesAsync();
+            var productsTask = DataService.GetProductsAsync(activeOnly: true);
+            var ordersTask = DataService.GetOrdersAsync();
+            
+            var serverId = int.TryParse(_reportServerId, out var parsedServerId) ? parsedServerId : (int?)null;
+            var reportTask = DataService.GetRevenueReportAsync(_reportFromDate, _reportToDate, _reportPaymentMethod, serverId);
+
+            await Task.WhenAll(configTask, parcelOptionsTask, offersTask, employeesTask, productsTask, ordersTask, reportTask);
+
+            _config = await configTask;
+            _parcelOptions = await parcelOptionsTask;
+            _razorpaySettings = await Razorpay.GetAdminSettingsAsync();
+            _razorpayMode = _razorpaySettings.Mode;
+            _razorpayPayoutAccountNumber = _razorpaySettings.PayoutAccountNumber;
+            _razorpaySandboxKeyId = _razorpaySettings.SandboxKeyId;
+            _razorpayLiveKeyId = _razorpaySettings.LiveKeyId;
+            _offers = await offersTask;
+            _employees = await employeesTask;
+            _allProducts = await productsTask;
+
+            var orders = await ordersTask;
+            _editableOrders = orders.Where(order => order.Status != OrderStatuses.BillSettled && order.Status != OrderStatuses.Cancelled).ToList();
+
+            _report = await reportTask;
+        }
+        catch (Exception exception)
+        {
+            ShowError(exception.Message);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task AdminSplitBillAsync()
+    {
+        if (_adminPrimaryOrderId == 0)
+        {
+            ShowError("Select a primary bill.");
+            return;
+        }
+
+        try
+        {
+            if (_adminSplitMode == "equal")
+            {
+                await DataService.SplitBillAsync(_adminPrimaryOrderId, Math.Max(2, _adminSplitCount), Session.CurrentUser!.Id);
+                ShowSuccess("Bill split completed.");
+            }
+            else
+            {
+                var order = _editableOrders.FirstOrDefault(o => o.Id == _adminPrimaryOrderId);
+                if (order == null) return;
+
+                if (_adminSplitAmount <= 0)
+                {
+                    ShowError("Please specify a valid split amount greater than zero.");
+                    return;
+                }
+                if (_adminSplitAmount >= order.TotalAmount)
+                {
+                    ShowError($"Split amount must be less than the total bill amount (INR {order.TotalAmount:0.00}).");
+                    return;
+                }
+                await DataService.SplitBillByAmountAsync(_adminPrimaryOrderId, _adminSplitAmount, Session.CurrentUser!.Id);
+                ShowSuccess($"Bill split off INR {_adminSplitAmount:0.00} completed.");
+            }
+            _adminSplitAmount = 0m;
+            await LoadAsync();
+        }
+        catch (Exception exception)
+        {
+            ShowError(exception.Message);
+        }
+    }
+
+    private async Task AdminMergeBillsAsync()
+    {
+        if (_adminPrimaryOrderId == 0)
+        {
+            ShowError("Select a primary bill.");
+            return;
+        }
+
+        var ids = _adminMergeSelectionIds.ToList();
+
+        if (ids.Count == 0)
+        {
+            ShowError("Provide merge bill IDs.");
+            return;
+        }
+
+        try
+        {
+            await DataService.MergeBillsAsync(_adminPrimaryOrderId, ids, Session.CurrentUser!.Id);
+            _adminMergeSelectionIds.Clear();
+            await LoadAsync();
+            ShowSuccess("Bills merged.");
+        }
+        catch (Exception exception)
+        {
+            ShowError(exception.Message);
+        }
+    }
+
+    private async Task AdminAddOrderItemAsync()
+    {
+        if (_adminPrimaryOrderId == 0 || _adminAddProductId == 0)
+        {
+            ShowError("Select bill and item.");
+            return;
+        }
+
+        try
+        {
+            await DataService.AddItemToBillAsync(_adminPrimaryOrderId, _adminAddProductId, Math.Max(1, _adminAddQuantity), Session.CurrentUser!.Id);
+            await LoadAsync();
+            ShowSuccess("Item added.");
+        }
+        catch (Exception exception)
+        {
+            ShowError(exception.Message);
+        }
+    }
+
+    private async Task AdminRemoveOrderItemAsync(int orderItemId)
+    {
+        if (_adminPrimaryOrderId == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            await DataService.RemoveItemFromBillAsync(_adminPrimaryOrderId, orderItemId, int.MaxValue, Session.CurrentUser!.Id);
+            await LoadAsync();
+            ShowSuccess("Item removed.");
+        }
+        catch (Exception exception)
+        {
+            ShowError(exception.Message);
+        }
+    }
+
+    private async Task SaveConfigAsync()
+    {
+        try
+        {
+            _loading = true;
+            await DataService.SaveAppConfigAsync(_config);
+            Session.SetAppLogo(_config.LogoUrl);
+            ShowSuccess("Application configuration saved.");
+        }
+        catch (Exception exception)
+        {
+            ShowError(exception.Message);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task SaveRazorpaySettingsAsync()
+    {
+        try
+        {
+            _loading = true;
+            await Razorpay.SaveAdminSettingsAsync(new RazorpayAdminSettingsInput(
+                _razorpayMode,
+                _razorpayPayoutAccountNumber,
+                _razorpaySandboxKeyId,
+                _razorpaySandboxKeySecret,
+                _razorpayLiveKeyId,
+                _razorpayLiveKeySecret));
+            _razorpaySandboxKeySecret = "";
+            _razorpayLiveKeySecret = "";
+            _razorpaySettings = await Razorpay.GetAdminSettingsAsync();
+            ShowSuccess("Razorpay settings saved. Key secrets are encrypted in the database.");
+        }
+        catch (Exception exception)
+        {
+            ShowError(exception.Message);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task SaveParcelOptionAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_parcelForm.Name) || _parcelForm.Amount < 0)
+        {
+            ShowError("Enter a parcel option name and a non-negative fee.");
+            return;
+        }
+
+        try
+        {
+            _loading = true;
+            await DataService.SaveParcelOptionAsync(_parcelForm);
+            _parcelOptions = await DataService.GetParcelOptionsAsync();
+            ResetParcelForm();
+            ShowSuccess("Parcel fee saved.");
+        }
+        catch (Exception exception)
+        {
+            ShowError(exception.Message);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void EditParcelOption(ParcelOption parcelOption)
+    {
+        _parcelForm = new ParcelOption
+        {
+            Id = parcelOption.Id,
+            Name = parcelOption.Name,
+            Amount = parcelOption.Amount,
+            IsActive = parcelOption.IsActive
+        };
+    }
+
+    private void ResetParcelForm()
+    {
+        _parcelForm = new ParcelOption { IsActive = true };
+    }
+
+    private async Task OnLogoSelectedAsync(InputFileChangeEventArgs args)
+    {
+        try
+        {
+            var file = args.File;
+            if (file is null)
+            {
+                return;
+            }
+
+            const long maxBytes = 4 * 1024 * 1024; // allow up to 4 MB logo uploads
+            await using var stream = file.OpenReadStream(maxAllowedSize: maxBytes);
+            using var ms = new MemoryStream();
+            await stream.CopyToAsync(ms);
+            var bytes = ms.ToArray();
+
+            var contentType = string.IsNullOrWhiteSpace(file.ContentType) ? "image/png" : file.ContentType;
+            _config.LogoUrl = $"data:{contentType};base64,{Convert.ToBase64String(bytes)}";
+            Session.SetAppLogo(_config.LogoUrl);
+            ShowSuccess("Logo loaded. Click Save configuration to persist.");
+        }
+        catch (Exception exception)
+        {
+            ShowError($"Logo upload failed: {exception.Message}");
+        }
+    }
+
+    private async Task SaveOfferAsync()
+    {
+        try
+        {
+            _loading = true;
+            await DataService.SaveDiscountOfferAsync(_offerForm);
+            _offers = await DataService.GetDiscountOffersAsync();
+            ResetOffer();
+            ShowSuccess("Discount offer saved.");
+        }
+        catch (Exception exception)
+        {
+            ShowError(exception.Message);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task LoadReportAsync()
+    {
+        try
+        {
+            _loading = true;
+            var serverId = int.TryParse(_reportServerId, out var parsedServerId) ? parsedServerId : (int?)null;
+            _report = await DataService.GetRevenueReportAsync(_reportFromDate, _reportToDate, _reportPaymentMethod, serverId);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void EditOffer(DiscountOffer offer)
+    {
+        _offerEditForm = new DiscountOffer
+        {
+            Id = offer.Id,
+            Title = offer.Title,
+            DiscountPercent = offer.DiscountPercent,
+            StartsOn = offer.StartsOn,
+            EndsOn = offer.EndsOn,
+            IsActive = offer.IsActive
+        };
+
+        _showOfferEditModal = true;
+    }
+
+    private async Task SaveEditedOfferAsync()
+    {
+        try
+        {
+            _loading = true;
+            await DataService.SaveDiscountOfferAsync(_offerEditForm);
+            _offers = await DataService.GetDiscountOffersAsync();
+            _showOfferEditModal = false;
+            _offerEditForm = NewOffer();
+            ShowSuccess("Discount offer updated.");
+        }
+        catch (Exception exception)
+        {
+            ShowError(exception.Message);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void CloseOfferEditModal()
+    {
+        _showOfferEditModal = false;
+        _offerEditForm = NewOffer();
+    }
+
+    private void ResetOffer()
+    {
+        _offerForm = NewOffer();
+    }
+
+    private static DiscountOffer NewOffer()
+    {
+        return new DiscountOffer
+        {
+            StartsOn = DateTime.Today,
+            EndsOn = DateTime.Today.AddDays(30),
+            IsActive = true
+        };
+    }
+
+    private void ShowSuccess(string message)
+    {
+        _messageClass = "status-message success";
+        _message = message;
+        Toast.ShowSuccess(message);
+    }
+
+    private void ShowError(string message)
+    {
+        _messageClass = "status-message danger";
+        _message = message;
+        Toast.ShowError(message);
+    }
+
+    private async Task PrintRevenueReportAsync()
+    {
+        await Js.InvokeVoidAsync("restoReports.printSectionResponsive", "admin-revenue-report-section", "Revenue report");
+    }
+
+    private async Task ExportRevenueReportAsync()
+    {
+        await Js.InvokeVoidAsync(
+            "restoReports.exportTableResponsive",
+            "admin-revenue-report-export",
+            $"revenue-report-{DateTime.Now:yyyyMMddHHmmss}",
+            "Revenue Report");
+    }
+}

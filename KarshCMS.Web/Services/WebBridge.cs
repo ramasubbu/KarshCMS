@@ -10,13 +10,20 @@ public static class WebBridge
     [System.Diagnostics.DebuggerDisableUserUnhandledExceptions]
     public static async Task Handle(HttpContext h, CmsHost cms)
     {
+        var c = Read(h);
+        c.Response.Open = () => { Head(h, c.Response); return Task.FromResult(h.Response.Body); };
+        await cms.Handle(c);
+        if (!c.Response.HasStarted && !h.Response.HasStarted) Head(h, c.Response);
+    }
+
+    /// <summary>The request in the CMS's own form.</summary>
+    public static Cms.HttpContext Read(HttpContext h)
+    {
         var c = new Cms.HttpContext { Ip = h.Connection.RemoteIpAddress?.ToString() ?? "", RequestAborted = h.RequestAborted, IsWebSocket = h.WebSockets.IsWebSocketRequest, AcceptWebSocket = () => h.WebSockets.AcceptWebSocketAsync() };
         var q = c.Request; q.Method = h.Request.Method; q.Scheme = h.Request.Scheme; q.Path = h.Request.Path.Value ?? "/"; q.QueryString = h.Request.QueryString.Value ?? ""; q.Host = new Cms.HostName(h.Request.Host.Value ?? ""); q.Body = h.Request.Body;
         foreach (var (k, v) in h.Request.Headers) q.Headers[k] = new Cms.StringValues(v.Select(x => x ?? "").ToArray());
         q.ReadForm = () => Form(h.Request);
-        c.Response.Open = () => { Head(h, c.Response); return Task.FromResult(h.Response.Body); };
-        await cms.Handle(c);
-        if (!c.Response.HasStarted && !h.Response.HasStarted) Head(h, c.Response);
+        return c;
     }
 
     private static void Head(HttpContext h, Cms.HttpResponse r)

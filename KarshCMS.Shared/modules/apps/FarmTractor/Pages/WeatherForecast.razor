@@ -1,0 +1,86 @@
+@page "/weather"
+@inject AppStateService AppState
+
+<div class="safe-area-container">
+    <div class="container py-2">
+        
+        <div class="d-flex align-items-center justify-content-between mb-4 pt-2">
+            <div>
+                <h3 class="fw-extrabold text-dark mb-1" style="color: #1e5e3a;">@Lang["Weather"]</h3>
+                <p class="text-secondary mb-0 small">@Lang["WeatherSub"]</p>
+            </div>
+            <span class="badge bg-success-subtle text-success border px-3 py-2">
+                📍 @AppState.Weather.Location
+            </span>
+        </div>
+
+        <div class="card border-0 rounded-4 shadow-sm p-4 text-white mb-4" style="background: linear-gradient(135deg, #10b981 0%, #1e5e3a 100%);">
+            <div class="row align-items-center">
+                <div class="col-7">
+                    <span class="badge bg-white bg-opacity-25 rounded-pill px-3 py-1 mb-2">@Lang["TodayWeather"]</span>
+                    <h1 class="display-3 fw-bold mb-0">@AppState.Weather.TemperatureC°C</h1>
+                    <div class="fs-5 fw-semibold">@AppState.Weather.Condition</div>
+                    <div class="small opacity-75 mt-1">@Lang["High"]: @AppState.Weather.HighTempC°C • @Lang["Low"]: @AppState.Weather.LowTempC°C</div>
+                </div>
+
+                <div class="col-5 text-end">
+                    <i class="bi bi-cloud-sun-fill display-1 opacity-75"></i>
+                </div>
+            </div>
+
+            <hr class="my-3 opacity-25" />
+
+            <div class="row text-center g-2 small">
+                <div class="col-4">
+                    <div class="opacity-75">@Lang["RainProbability"]</div>
+                    <div class="fw-bold fs-6">🌧️ @AppState.Weather.RainProbabilityPercent%</div>
+                </div>
+                <div class="col-4 border-start border-end border-white border-opacity-25">
+                    <div class="opacity-75">@Lang["Humidity"]</div>
+                    <div class="fw-bold fs-6">💧 @AppState.Weather.HumidityPercent%</div>
+                </div>
+                <div class="col-4">
+                    <div class="opacity-75">@Lang["WindSpeed"]</div>
+                    <div class="fw-bold fs-6">💨 @AppState.Weather.WindSpeedKmH km/h</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card border-0 rounded-4 shadow-sm p-4 mb-4 bg-white">
+            <div class="d-flex align-items-center gap-3">
+                <div class="p-3 bg-success-subtle text-success rounded-circle">
+                    <i class="bi bi-shield-shaded fs-3"></i>
+                </div>
+                <div>
+                    <h6 class="fw-bold text-dark mb-1">@Lang["SprayTiming"]</h6>
+                    <p class="text-secondary small mb-0">@AppState.Weather.SprayAdvisory</p>
+                </div>
+            </div>
+        </div>
+
+        <h5 class="fw-bold text-dark mb-3">@Lang["FiveDayForecast"]</h5>
+        <div class="d-flex flex-column gap-2 mb-5">
+            @foreach (var day in AppState.Weather.Forecast)
+            {
+                <div class="d-flex align-items-center justify-content-between p-3 bg-white rounded-3 border shadow-sm">
+                    <div class="d-flex align-items-center gap-3" style="min-width: 140px;">
+                        <span class="fs-3">@day.Icon</span>
+                        <div>
+                            <div class="fw-bold text-dark">@day.DayName</div>
+                            <div class="small text-muted">@day.Condition</div>
+                        </div>
+                    </div>
+
+                    <div class="text-center small text-secondary">
+                        <div>🌧️ @Lang["Rain"]: @day.RainChance%</div>
+                    </div>
+
+                    <div class="fw-bold text-dark text-end" style="min-width: 90px;">
+                        <span class="text-danger">@day.HighTemp°</span> / <span class="text-primary">@day.LowTemp°</span>
+                    </div>
+                </div>
+            }
+        </div>
+
+    </div>
+</div>

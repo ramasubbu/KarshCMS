@@ -1,0 +1,94 @@
+@page "/reports/profit"
+@using KarshRetailer.Shared.Models
+@using KarshRetailer.Shared.Services
+@inject IDashboardService DashboardService
+@inject JsInteropService JsInterop
+
+<PageTitle>Profit Report - Karsh Retailer</PageTitle>
+
+<div class="page-header">
+    <h1><span class="header-icon mdi mdi-chart-areaspline"></span> Profit Report</h1>
+    <button class="btn btn-secondary" @onclick="ExportPdf"><span class="mdi mdi-file-pdf-box"></span> Export PDF</button>
+</div>
+
+<div class="page-content animate-fade-in" id="profitReport">
+    <div class="filters-bar">
+        <input type="date" class="form-control" @bind="fromDate" @bind:after="LoadData" />
+        <input type="date" class="form-control" @bind="toDate" @bind:after="LoadData" />
+        <select class="form-control" @bind="groupBy" @bind:after="LoadData">
+            <option value="day">Daily</option>
+            <option value="week">Weekly</option>
+            <option value="month">Monthly</option>
+        </select>
+    </div>
+
+    <div class="stat-cards">
+        <div class="stat-card"><div class="stat-card-icon cyan"><span class="mdi mdi-currency-inr"></span></div><div class="stat-card-label">Total Revenue</div><div class="stat-card-value">₹@totalRevenue.ToString("N0")</div></div>
+        <div class="stat-card"><div class="stat-card-icon green"><span class="mdi mdi-trending-up"></span></div><div class="stat-card-label">Total Profit</div><div class="stat-card-value text-success">₹@totalProfit.ToString("N0")</div></div>
+        <div class="stat-card"><div class="stat-card-icon purple"><span class="mdi mdi-percent"></span></div><div class="stat-card-label">Avg Margin</div><div class="stat-card-value">@(totalRevenue > 0 ? (totalProfit / totalRevenue * 100).ToString("N1") : "0")%</div></div>
+    </div>
+
+    <div class="card">
+        <div class="card-header"><h3>Revenue vs Profit Trend</h3></div>
+        <div class="card-body"><div class="chart-container"><canvas id="profitChart"></canvas></div></div>
+    </div>
+
+    <div class="card mt-4">
+        <div class="card-header"><h3>Detailed Breakdown</h3></div>
+        <div class="card-body" style="padding:0;">
+            <div class="data-table-wrapper">
+                <table class="data-table">
+                    <thead><tr><th>Period</th><th>Revenue</th><th>Profit</th><th>Margin %</th><th>Bills</th></tr></thead>
+                    <tbody>
+                        @foreach (var r in revenueData)
+                        {
+                            <tr>
+                                <td style="color:var(--text-primary);">@r.Label</td>
+                                <td class="font-bold">₹@r.Revenue.ToString("N2")</td>
+                                <td class="text-success font-bold">₹@r.Profit.ToString("N2")</td>
+                                <td>@(r.Revenue > 0 ? (r.Profit / r.Revenue * 100).ToString("N1") : "0")%</td>
+                                <td>@r.BillCount</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private List<RevenueData> revenueData = new();
+    private DateTime fromDate = DateTime.Now.AddDays(-30);
+    private DateTime toDate = DateTime.Now;
+    private string groupBy = "day";
+    private decimal totalRevenue, totalProfit;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) { await LoadData(); StateHasChanged(); await Task.Delay(100); await RenderChart(); }
+    }
+
+    private async Task LoadData()
+    {
+        revenueData = (await DashboardService.GetRevenueDataAsync(fromDate, toDate, groupBy)).ToList();
+        totalRevenue = revenueData.Sum(r => r.Revenue);
+        totalProfit = revenueData.Sum(r => r.Profit);
+    }
+
+    private async Task RenderChart()
+    {
+        try
+        {
+            var labels = revenueData.Select(r => r.Label).ToArray();
+            await JsInterop.CreateBarChartAsync("profitChart", labels,
+                new object[] {
+                    new { label = "Revenue", data = revenueData.Select(r => r.Revenue).ToArray() },
+                    new { label = "Profit", data = revenueData.Select(r => r.Profit).ToArray() }
+                });
+        }
+        catch { }
+    }
+
+    private async Task ExportPdf() => await JsInterop.ExportElementToPdfAsync("profitReport", "profit-report.pdf");
+}

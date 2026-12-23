@@ -1,0 +1,2030 @@
+@page "/studio"
+@page "/user"
+@layout SiteLayout
+@implements IDisposable
+@inject IParlourService ParlourService
+@inject KarshCMS.Core.Products.ProductAccount Account
+@inject ILogger<Studio> Logger
+@inject NavigationManager Navigation
+@inject SiteBrandState BrandState
+@inject IJSRuntime JS
+
+<PageTitle>@AdminPageTitle | @BrandState.SiteName</PageTitle>
+
+<main class="inner-page">
+    <section class="page-hero studio-page-hero">
+        <p class="eyebrow eyebrow-light"><span class="eyebrow-line"></span> Owner workspace</p>
+        <h1>The Admin<br /><em>Studio Desk.</em></h1>
+        <p>Manage gallery photos and review guest stories before they appear publicly.</p>
+        <span class="page-hero-ornament" aria-hidden="true">&nbsp;</span>
+    </section>
+
+    <section class="section studio-content">
+        @if (_loadingData && !_authorized)
+        {
+            <div class="app-loading-indicator" role="status" aria-live="polite"><span class="loading-spinner" aria-hidden="true"></span><span>Loading...</span></div>
+        }
+        @if (!_authorized)
+        {
+            <div class="studio-login-card">
+                <span class="contact-card-mark" aria-hidden="true">✳</span>
+                <p class="eyebrow"><span class="eyebrow-line"></span> Private studio access</p>
+                <h2>Welcome back.</h2>
+                <p>The studio desk is for managers of the parlour. Use your KarshCMS account.</p>
+                @if (!string.IsNullOrWhiteSpace(_status))
+                {
+                    <p class="form-status form-status-error" role="alert">@_status</p>
+                }
+                <button class="button button-dark submit-button" type="button" disabled="@_busy" @onclick='() => Account.SignIn("user")'>
+                    @if (_busy) { <span class="loading-spinner" aria-hidden="true"></span><span>Loading...</span> } else { <span>Open the studio desk</span><span aria-hidden="true">✳</span> }
+                </button>
+            </div>
+        }
+        else
+        {
+            <div class="studio-admin-shell">
+                <aside class="studio-admin-sidebar">
+                    <p class="studio-admin-label">Workspace</p>
+                    <nav class="studio-admin-nav" aria-label="Studio manager pages">
+                        <a class="@AdminMenuClass("overview")" href="user?section=overview">Dashboard</a>
+                        <a class="@AdminMenuClass("settings")" href="user?section=settings">Site configuration</a>
+                        <a class="@AdminMenuClass("pages")" href="user?section=pages">Page Content</a>
+                        <a class="@AdminMenuClass("service-categories")" href="user?section=service-categories">Service category</a>
+                        <a class="@AdminMenuClass("gallery-categories")" href="user?section=gallery-categories">Gallery category</a>
+                        <a class="@AdminMenuClass("services")" href="user?section=services">Manage Service <span>@_services.Count</span></a>
+                        <a class="@AdminMenuClass("gallery")" href="user?section=gallery">Manage Gallery <span>@_imageTotalCount</span></a>
+                        <a class="@AdminMenuClass("bookings")" href="user?section=bookings">Manage Booking <span>@NonCompletedBookingCount</span></a>
+                        <a class="@AdminMenuClass("reviews")" href="user?section=reviews">Manage Guest Stories <span>@(_pendingTestimonials.Count + _publishedTestimonials.Count + _demoTestimonials.Count)</span></a>
+                        <a class="@AdminMenuClass("messages")" href="user?section=messages">Manage Messages <span>@_messages.Count</span></a>
+                        <a class="@AdminMenuClass("email")" href="user?section=email">Send Email</a>
+                        <button class="studio-admin-link studio-nav-signout" type="button" @onclick="LockAsync"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5.5A1.5 1.5 0 0 0 4 5.5v13A1.5 1.5 0 0 0 5.5 20H10M14 8l4 4-4 4m4-4H9" /></svg>Sign Out</button>
+                    </nav>
+                </aside>
+                <div class="studio-admin-page">
+                    <div class="studio-heading">
+                        <div><p class="eyebrow"><span class="eyebrow-line"></span> Content studio</p><h2>@AdminPageTitle</h2></div>
+                    </div>
+
+                    @if (_loadingData || _busy)
+                    {
+                        <div class="app-loading-indicator" role="status" aria-live="polite"><span class="loading-spinner" aria-hidden="true"></span><span>Loading...</span></div>
+                    }
+
+            @if (!string.IsNullOrWhiteSpace(_status))
+            {
+                <p class="@(_statusIsError ? "form-status form-status-error" : "form-status")" role="status">@_status</p>
+            }
+
+            @if (IsSection("overview"))
+            {
+                <section class="studio-overview">
+                    <div class="studio-overview-welcome"><p class="service-kicker">Welcome to your workspace</p><h3>@BrandState.SiteName</h3><p>Manage your website identity, page content, services, appointments and guest communication.</p></div>
+                    <div class="studio-overview-grid">
+                        <a href="user?section=settings"><span class="dashboard-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6 7 7m10 10 1.4 1.4m0-12.8L17 7M7 17l-1.4 1.4"/><circle cx="12" cy="12" r="4"/></svg></span><strong>@BrandState.SiteName</strong><span>Site configuration</span></a>
+                        <a href="user?section=pages"><span class="dashboard-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM15 3v5h5M9 12h7M9 16h7"/></svg></span><strong>@_pageContents.Count</strong><span>Page content</span></a>
+                        <a href="user?section=service-categories"><span class="dashboard-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 2.5 5.2 5.8.8-4.2 4.1 1 5.8-5.1-2.7-5.1 2.7 1-5.8L3.7 9l5.8-.8z"/></svg></span><strong>@_serviceCategories.Count</strong><span>Service categories</span></a>
+                        <a href="user?section=gallery-categories"><span class="dashboard-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m4 18 5-5 3 3 3-4 5 6"/></svg></span><strong>@_galleryCategories.Count</strong><span>Gallery categories</span></a>
+                        <a href="user?section=services"><span class="dashboard-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h16M7 4v6m10-6v6M5 12h14v8H5z"/></svg></span><strong>@_services.Count</strong><span>Manage services</span></a>
+                        <a href="user?section=gallery"><span class="dashboard-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></span><strong>@_imageTotalCount</strong><span>Manage gallery</span></a>
+                        <a href="user?section=bookings"><span class="dashboard-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-13 4h3m-3 3h7"/></svg></span><strong>@NonCompletedBookingCount</strong><span>Bookings to complete</span></a>
+                        <a href="user?section=reviews"><span class="dashboard-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg></span><strong>@(_pendingTestimonials.Count + _publishedTestimonials.Count + _demoTestimonials.Count)</strong><span>Guest stories</span></a>
+                        <a href="user?section=messages"><span class="dashboard-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v12H9l-5 4zM8 9h8m-8 4h5"/></svg></span><strong>@_messages.Count</strong><span>Messages</span></a>
+                    </div>
+                    <section class="dashboard-revenue" aria-labelledby="dashboard-revenue-title">
+                        <div class="dashboard-revenue-heading"><div><p class="service-kicker">Completed bookings</p><h3 id="dashboard-revenue-title">Revenue overview</h3></div><strong>₹@DashboardRevenueTotal.ToString("N0")</strong></div>
+                        <div class="dashboard-revenue-filters"><label class="field"><span>From</span><InputDate @bind-Value="_revenueStartDate" /></label><label class="field"><span>To</span><InputDate @bind-Value="_revenueEndDate" /></label><label class="field"><span>Service type</span><select @bind="_revenueCategory"><option value="">All service types</option>@foreach (var category in _serviceCategories) { <option value="@category.Name">@category.Name</option> }</select></label></div>
+                        <svg class="dashboard-revenue-chart" viewBox="0 0 800 260" role="img" aria-label="Revenue from completed bookings for the selected date range">
+                            <path class="revenue-gridline" d="M32 220H790M32 165H790M32 110H790M32 55H790" />
+                            @foreach (var bar in RevenueBars)
+                            {
+                                <rect class="revenue-bar" x="@bar.X" y="@bar.Y" width="@bar.Width" height="@bar.Height" rx="4"><title>@bar.Label: ₹@bar.Amount.ToString("N0")</title></rect>
+                            }
+                        </svg>
+                        @if (RevenueBars.Count == 0) { <p class="studio-empty">No completed bookings match this date range and service type.</p> }
+                    </section>
+                </section>
+            }
+
+            @if (IsSection("service-categories"))
+            {
+                <section class="studio-panel">
+                    <div class="studio-panel-heading"><span class="studio-panel-icon" aria-hidden="true">✳</span><div><p class="service-kicker">Service setup</p><h3>Service categories</h3></div></div>
+                    <p class="studio-help">Create and remove the categories available when editing services. A category cannot be removed while a service uses it.</p>
+                    <div class="category-manager"><label class="field"><span>New service category</span><InputText @bind-Value="_newServiceCategory" maxlength="40" placeholder="e.g. Pre-wedding" /></label><button class="button button-dark button-small" type="button" disabled="@_busy" @onclick='() => AddCategoryAsync("service")'>Add category</button></div>
+                    <div class="studio-photo-list">
+                        @foreach (var category in _serviceCategories)
+                        {
+                            <div class="studio-photo-row"><p><strong>@category.Name</strong><br /><span>@_services.Count(service => service.Category.Equals(category.Name, StringComparison.OrdinalIgnoreCase)) service(s) · @(category.IsActive ? "Active" : "Inactive")</span></p>
+                                <div class="studio-service-actions">
+                                    <button class="studio-icon-action" type="button" title="Edit category" aria-label="Edit @category.Name" @onclick='() => BeginCategoryEdit("service", category)'>
+                                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z" /></svg>
+                                        <span>Edit</span>
+                                    </button>
+                                    <button class="studio-icon-action @(category.IsActive ? "danger-text" : "service-activate-text")" type="button" title="@(category.IsActive ? "Deactivate category" : "Activate category")" aria-label="@(category.IsActive ? "Deactivate" : "Activate") @category.Name" disabled="@_busy" @onclick='() => SetCategoryActiveAsync("service", category, !category.IsActive)'>
+                                        @if (category.IsActive)
+                                        {
+                                            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9" /><path d="M9 9l6 6m0-6-6 6" /></svg>
+                                            <span>Deactivate</span>
+                                        }
+                                        else
+                                        {
+                                            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9" /><path d="M8 12l2.5 2.5L16.5 9" /></svg>
+                                            <span>Activate</span>
+                                        }
+                                    </button>
+                                </div>
+                                @if (_editingCategoryType == "service" && _editingCategoryKey == category.Key)
+                                {
+                                    <div class="category-edit-row"><InputText @bind-Value="_editingCategoryName" maxlength="40" /><button class="button button-dark button-small" type="button" disabled="@_busy" @onclick="SaveCategoryEditAsync">Save</button><button class="studio-icon-action" type="button" title="Cancel edit" aria-label="Cancel category edit" @onclick="CancelCategoryEdit"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" /></svg><span>Cancel</span></button></div>
+                                }
+                            </div>
+                        }
+                        @if (_serviceCategories.Count == 0) { <p class="studio-empty">No service categories yet.</p> }
+                    </div>
+                </section>
+            }
+
+            @if (IsSection("gallery-categories"))
+            {
+                <section class="studio-panel">
+                    <div class="studio-panel-heading"><span class="studio-panel-icon" aria-hidden="true">✳</span><div><p class="service-kicker">Gallery setup</p><h3>Gallery categories</h3></div></div>
+                    <p class="studio-help">Create and remove the collections available when uploading gallery photos. A collection cannot be removed while it contains photos.</p>
+                    <div class="category-manager"><label class="field"><span>New gallery category</span><InputText @bind-Value="_newGalleryCategory" maxlength="40" placeholder="e.g. Editorial" /></label><button class="button button-dark button-small" type="button" disabled="@_busy" @onclick='() => AddCategoryAsync("gallery")'>Add category</button></div>
+                    <div class="studio-photo-list">
+                        @foreach (var category in _galleryCategories)
+                        {
+                            <div class="studio-photo-row"><p><strong>@category.Name</strong><br /><span>@(category.IsActive ? "Active" : "Inactive") collection</span></p>
+                                <div class="studio-service-actions">
+                                    <button class="studio-icon-action" type="button" title="Edit category" aria-label="Edit @category.Name" @onclick='() => BeginCategoryEdit("gallery", category)'>
+                                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z" /></svg>
+                                        <span>Edit</span>
+                                    </button>
+                                    <button class="studio-icon-action @(category.IsActive ? "danger-text" : "service-activate-text")" type="button" title="@(category.IsActive ? "Deactivate category" : "Activate category")" aria-label="@(category.IsActive ? "Deactivate" : "Activate") @category.Name" disabled="@_busy" @onclick='() => SetCategoryActiveAsync("gallery", category, !category.IsActive)'>
+                                        @if (category.IsActive)
+                                        {
+                                            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9" /><path d="M9 9l6 6m0-6-6 6" /></svg>
+                                            <span>Deactivate</span>
+                                        }
+                                        else
+                                        {
+                                            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9" /><path d="M8 12l2.5 2.5L16.5 9" /></svg>
+                                            <span>Activate</span>
+                                        }
+                                    </button>
+                                </div>
+                                @if (_editingCategoryType == "gallery" && _editingCategoryKey == category.Key)
+                                {
+                                    <div class="category-edit-row"><InputText @bind-Value="_editingCategoryName" maxlength="40" /><button class="button button-dark button-small" type="button" disabled="@_busy" @onclick="SaveCategoryEditAsync">Save</button><button class="studio-icon-action" type="button" title="Cancel edit" aria-label="Cancel category edit" @onclick="CancelCategoryEdit"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" /></svg><span>Cancel</span></button></div>
+                                }
+                            </div>
+                        }
+                        @if (_galleryCategories.Count == 0) { <p class="studio-empty">No gallery categories yet.</p> }
+                    </div>
+                </section>
+            }
+
+                        @if (IsSection("gallery"))
+            {
+<section class="studio-panel">
+                <div class="studio-panel-heading">
+                    <span class="studio-panel-icon" aria-hidden="true">✳</span>
+                    <div><p class="service-kicker">Gallery management</p><h3>Manage Gallery</h3></div>
+                </div>
+                <div class="service-filter-row"><label class="field"><span>Gallery type</span><select value="@_selectedGalleryCategory" @onchange="SelectGalleryCategory"><option value="">Select gallery type</option>@foreach (var category in _galleryCategories) { <option value="@category.Key">@category.Name @(category.IsActive ? "" : "(Inactive)")</option> }</select></label><button class="button button-dark button-small" type="button" disabled="@(_busy || string.IsNullOrWhiteSpace(_selectedGalleryCategory))" @onclick="OpenNewGalleryImage"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add gallery image</button></div>
+                @if (_showGalleryEditor)
+                {
+                <div class="admin-modal-backdrop" role="presentation" @onclick="CancelGalleryEdit">
+                    <section class="admin-modal" role="dialog" aria-modal="true" aria-labelledby="gallery-image-modal-title" @onclick:stopPropagation="true">
+                <div class="admin-modal-heading"><div><p class="service-kicker">Gallery photo</p><h3 id="gallery-image-modal-title">Add gallery image</h3></div><button class="admin-icon-close" type="button" aria-label="Close" @onclick="CancelGalleryEdit">×</button></div>
+                <p class="studio-help">Upload a JPEG, PNG or WebP image under 1.5 MB. Photos are stored in the database.</p>
+                <div class="studio-upload-grid">
+                    <label class="field">
+                        <span>Image title</span>
+                        <InputText @bind-Value="_altText" maxlength="160" placeholder="Describe the photo for visitors" />
+                    </label>
+                    <label class="field field-wide"><span>Description</span><InputTextArea @bind-Value="_galleryDescription" rows="3" maxlength="500" placeholder="A short description for visitors" /></label>
+                    <label class="field field-wide">
+                        <span>Choose a photo</span>
+                        <InputFile OnChange="SelectImageAsync" accept="image/jpeg,image/png,image/webp" />
+                    </label>
+                </div>
+                @if (!string.IsNullOrWhiteSpace(_selectedFileName))
+                {
+                    <p class="selected-file">Selected: @_selectedFileName (@($"{_selectedImage?.Length / 1024.0:0} KB"))</p>
+                }
+                @if (!string.IsNullOrWhiteSpace(_selectedImagePreview))
+                {
+                    <div class="studio-image-selection-preview">
+                        <img src="@_selectedImagePreview" alt="Preview of the selected gallery photo" />
+                        <span>Selected photo preview</span>
+                    </div>
+                }
+                <button class="button button-dark submit-button" type="button" disabled="@(_busy || _selectedImage is null)" @onclick="UploadImageAsync">
+                    @(_busy ? "Saving photo…" : "Save photo to gallery") <span aria-hidden="true">✳</span>
+                </button>
+                <button class="studio-icon-action" type="button" title="Cancel" aria-label="Cancel" @onclick="CancelGalleryEdit"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" /></svg><span>Cancel</span></button>
+                    </section>
+                </div>
+                }
+            </section>
+            }
+
+                        @if (IsSection("reviews"))
+            {
+<section class="studio-panel">
+                <div class="studio-panel-heading">
+                    <span class="studio-panel-icon" aria-hidden="true">✳</span>
+                    <div><p class="service-kicker">Guest stories</p><h3>Reviews awaiting your approval <span class="pending-count">@_pendingTestimonials.Count</span></h3></div>
+                </div>
+                @if (_pendingTestimonials.Count == 0)
+                {
+                    <p class="studio-empty">You’re all caught up. New guest stories will appear here after submission.</p>
+                }
+                else
+                {
+                    <div class="moderation-list">
+                        @foreach (var review in PagedPendingTestimonials)
+                        {
+                            <article class="moderation-card">
+                                <span class="review-stars" aria-label="@($"{review.Rating} out of 5 stars")">@(new string((char)9733, review.Rating))</span>
+                                <blockquote>“@review.Story”</blockquote>
+                                <p><strong>@review.CustomerName</strong> · @review.City · @review.Service</p>
+                                <div class="moderation-actions">
+                                    <button class="button button-dark button-small" type="button" disabled="@_busy" @onclick="() => ModerateAsync(review.Id, true)">Approve for publication</button>
+                                    <button class="text-button" type="button" disabled="@_busy" @onclick="() => ModerateAsync(review.Id, false)">Dismiss</button>
+                                </div>
+                            </article>
+                        }
+                    </div>
+                    @if (_pendingTestimonials.Count > AdminListPageSize)
+                    {
+                        <div class="studio-image-pagination"><button class="text-button" type="button" disabled="@(_busy || _pendingReviewPage <= 1)" @onclick="() => _pendingReviewPage = NormalizePage(_pendingReviewPage - 1, _pendingTestimonials.Count)">Previous</button><span>@((_pendingReviewPage - 1) * AdminListPageSize + 1)–@Math.Min(_pendingReviewPage * AdminListPageSize, _pendingTestimonials.Count) of @_pendingTestimonials.Count</span><button class="text-button" type="button" disabled="@(_busy || _pendingReviewPage >= ListPageCount(_pendingTestimonials.Count))" @onclick="() => _pendingReviewPage = NormalizePage(_pendingReviewPage + 1, _pendingTestimonials.Count)">Next</button></div>
+                    }
+                }
+
+                <div class="studio-panel-heading demo-story-heading"><div><p class="service-kicker">Published reviews</p><h3>Manage published guest stories <span class="pending-count">@_publishedTestimonials.Count</span></h3></div></div>
+                @if (_publishedTestimonials.Count == 0)
+                {
+                    <p class="studio-empty">No published guest stories yet.</p>
+                }
+                else
+                {
+                    <div class="moderation-list">
+                        @foreach (var review in PagedPublishedTestimonials)
+                        {
+                            <article class="moderation-card">
+                                <span class="review-stars" aria-label="@($"{review.Rating} out of 5 stars")">@(new string((char)9733, review.Rating))</span>
+                                <blockquote>“@review.Story”</blockquote>
+                                <p><strong>@review.CustomerName</strong> · @review.City · @review.Service</p>
+                                <div class="moderation-actions">
+                                    <button class="button button-quiet button-small" type="button" disabled="@_busy" @onclick="() => DeletePublishedTestimonialAsync(review.Id)">Remove from Reviews page</button>
+                                </div>
+                            </article>
+                        }
+                    </div>
+                    @if (_publishedTestimonials.Count > AdminListPageSize)
+                    {
+                        <div class="studio-image-pagination"><button class="text-button" type="button" disabled="@(_busy || _publishedReviewPage <= 1)" @onclick="() => _publishedReviewPage = NormalizePage(_publishedReviewPage - 1, _publishedTestimonials.Count)">Previous</button><span>@((_publishedReviewPage - 1) * AdminListPageSize + 1)–@Math.Min(_publishedReviewPage * AdminListPageSize, _publishedTestimonials.Count) of @_publishedTestimonials.Count</span><button class="text-button" type="button" disabled="@(_busy || _publishedReviewPage >= ListPageCount(_publishedTestimonials.Count))" @onclick="() => _publishedReviewPage = NormalizePage(_publishedReviewPage + 1, _publishedTestimonials.Count)">Next</button></div>
+                    }
+                }
+
+                <div class="studio-panel-heading demo-story-heading"><div><p class="service-kicker">Sample content</p><h3>Manage demo guest stories</h3></div><button class="button button-dark button-small" type="button" disabled="@_busy" @onclick="OpenNewDemoStory">＋ Add demo story</button></div>
+                @if (_demoTestimonials.Count == 0)
+                {
+                    <p class="studio-empty">No demo stories are saved.</p>
+                }
+                else
+                {
+                    <div class="moderation-list">
+                        @foreach (var story in PagedDemoTestimonials)
+                        {
+                            <article class="moderation-card">
+                                <span class="review-stars" aria-label="@($"{story.Rating} out of 5 stars")">@(new string((char)9733, story.Rating))</span>
+                                <blockquote>“@story.Story”</blockquote>
+                                <p><strong>@story.CustomerName</strong> · @story.City · @story.Service</p>
+                                <div class="moderation-actions"><button class="studio-icon-action" type="button" @onclick="() => EditDemoStory(story)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4z"/></svg><span>Edit</span></button><button class="button button-quiet button-small" type="button" disabled="@_busy" @onclick="() => DeleteDemoStoryAsync(story)">Delete demo story</button></div>
+                            </article>
+                        }
+                    </div>
+                    @if (_demoTestimonials.Count > AdminListPageSize)
+                    {
+                        <div class="studio-image-pagination"><button class="text-button" type="button" disabled="@(_busy || _demoStoryPage <= 1)" @onclick="() => _demoStoryPage = NormalizePage(_demoStoryPage - 1, _demoTestimonials.Count)">Previous</button><span>@((_demoStoryPage - 1) * AdminListPageSize + 1)–@Math.Min(_demoStoryPage * AdminListPageSize, _demoTestimonials.Count) of @_demoTestimonials.Count</span><button class="text-button" type="button" disabled="@(_busy || _demoStoryPage >= ListPageCount(_demoTestimonials.Count))" @onclick="() => _demoStoryPage = NormalizePage(_demoStoryPage + 1, _demoTestimonials.Count)">Next</button></div>
+                    }
+                }
+                @if (_showDemoStoryEditor)
+                {
+                    <div class="admin-modal-backdrop" role="presentation" @onclick="CancelDemoStoryEdit"><section class="admin-modal" role="dialog" aria-modal="true" aria-labelledby="demo-story-modal-title" @onclick:stopPropagation="true">
+                        <div class="admin-modal-heading"><div><p class="service-kicker">Sample content</p><h3 id="demo-story-modal-title">@(_demoStoryId.Length == 0 ? "Add demo story" : "Edit demo story")</h3></div><button class="admin-icon-close" type="button" aria-label="Close" @onclick="CancelDemoStoryEdit">×</button></div>
+                        <div class="studio-upload-grid"><label class="field"><span>Guest name</span><InputText @bind-Value="_demoStoryCustomerName" maxlength="100" /></label><label class="field"><span>City</span><InputText @bind-Value="_demoStoryCity" maxlength="80" /></label><label class="field"><span>Service</span><InputText @bind-Value="_demoStoryService" maxlength="80" /></label><label class="field"><span>Rating</span><InputNumber @bind-Value="_demoStoryRating" min="1" max="5" /></label><label class="field field-wide"><span>Story</span><InputTextArea @bind-Value="_demoStoryText" rows="4" maxlength="1200" /></label></div>
+                        <div class="moderation-actions"><button class="button button-dark button-small" type="button" disabled="@_busy" @onclick="SaveDemoStoryAsync">Save story</button><button class="studio-icon-action" type="button" title="Cancel" aria-label="Cancel" @onclick="CancelDemoStoryEdit"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" /></svg><span>Cancel</span></button></div>
+                    </section></div>
+                }
+            </section>
+            }
+
+                        @if (IsSection("gallery"))
+            {
+<section class="studio-panel">
+                <div class="studio-panel-heading">
+                    <span class="studio-panel-icon" aria-hidden="true">✳</span>
+                    <div><p class="service-kicker">Gallery collection</p><h3>@SelectedGalleryCategoryName</h3></div>
+                </div>
+                <div class="studio-image-pagination"><button class="text-button" type="button" disabled="@(_busy || _imagePage <= 1)" @onclick="() => LoadAdminImagePageAsync(_imagePage - 1)">Previous</button><span>@(_imageTotalCount == 0 ? 0 : (_imagePage - 1) * ImagePageSize + 1)–@Math.Min(_imagePage * ImagePageSize, _imageTotalCount) of @_imageTotalCount</span><button class="text-button" type="button" disabled="@(_busy || _imagePage >= ImagePageCount)" @onclick="() => LoadAdminImagePageAsync(_imagePage + 1)">Next</button></div>
+                <div class="studio-photo-list">
+                    @if (_loadingData)
+                    {
+                        <LoadingNotice />
+                    }
+                    else if (string.IsNullOrWhiteSpace(_selectedGalleryCategory))
+                    {
+                        <p class="studio-empty">Choose a gallery type to view its photos.</p>
+                    }
+                    else if (!_images.Any(image => image.Category == _selectedGalleryCategory))
+                    {
+                        <p class="studio-empty">No photos have been uploaded to this gallery type yet.</p>
+                    }
+                    else
+                    {
+                    @foreach (var image in _images.Where(image => image.Category == _selectedGalleryCategory))
+                    {
+                        <div class="studio-photo-row">
+                            <img src="@($"data:{image.ContentType};base64,{image.Base64Content}")" alt="" />
+                            <p><strong>@image.Title</strong><br /><span>@(image.IsActive ? "Active" : "Inactive") · @CategoryTitle(image.Category)</span><br />@image.Description</p>
+                            <div class="studio-service-actions">
+                                <button class="studio-icon-action" type="button" title="Edit image" aria-label="Edit @image.Title" disabled="@_busy" @onclick="() => BeginGalleryImageEdit(image)">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z" /></svg>
+                                    <span>Edit</span>
+                                </button>
+                                <button class="studio-icon-action @(image.IsActive ? "danger-text" : "service-activate-text")" type="button" title="@(image.IsActive ? "Deactivate image" : "Activate image")" aria-label="@(image.IsActive ? "Deactivate" : "Activate") @image.Title" disabled="@_busy" @onclick="() => SetGalleryImageActiveAsync(image, !image.IsActive)">
+                                    @if (image.IsActive)
+                                    {
+                                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9" /><path d="M9 9l6 6m0-6-6 6" /></svg>
+                                        <span>Deactivate</span>
+                                    }
+                                    else
+                                    {
+                                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9" /><path d="M8 12l2.5 2.5L16.5 9" /></svg>
+                                        <span>Activate</span>
+                                    }
+                                </button>
+                            </div>
+                        </div>
+                    }
+                    }
+                </div>
+                @if (_showGalleryImageEditor && _editingImage is not null)
+                {
+                    <div class="admin-modal-backdrop" role="presentation" @onclick="CancelGalleryImageEdit">
+                        <section class="admin-modal" role="dialog" aria-modal="true" aria-labelledby="edit-image-modal-title" @onclick:stopPropagation="true">
+                            <div class="admin-modal-heading"><div><p class="service-kicker">Gallery photo</p><h3 id="edit-image-modal-title">Edit image details</h3></div><button class="admin-icon-close" type="button" aria-label="Close" @onclick="CancelGalleryImageEdit">×</button></div>
+                            <div class="studio-image-selection-preview"><img src="@(_selectedImagePreview ?? GetImagePreviewSource(_editingImage.Key))" alt="Preview of @_editingImageTitle" /><span>@_editingImageTitle</span></div>
+                            <div class="studio-upload-grid"><label class="field"><span>Title</span><InputText @bind-Value="_editingImageTitle" maxlength="160" /></label><label class="field field-wide"><span>Description</span><InputTextArea @bind-Value="_editingImageDescription" rows="3" maxlength="500" /></label><label class="field field-wide"><span>Replace image (optional)</span><InputFile OnChange="SelectImageAsync" accept="image/jpeg,image/png,image/webp" /></label></div>
+                            <label class="consent-row"><InputCheckbox @bind-Value="_editingImageActive" /><span>Show this photo on public pages</span></label>
+                            <div class="moderation-actions"><button class="button button-dark button-small" type="button" disabled="@_busy" @onclick="SaveGalleryImageEditAsync">Save image</button><button class="studio-icon-action" type="button" title="Cancel" aria-label="Cancel" @onclick="CancelGalleryImageEdit"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" /></svg><span>Cancel</span></button></div>
+                        </section>
+                    </div>
+                }
+            </section>
+            }
+
+                        @if (IsSection("pages"))
+            {
+<section class="studio-panel">
+                <div class="studio-panel-heading">
+                    <span class="studio-panel-icon" aria-hidden="true">✳</span>
+                    <div><p class="service-kicker">Page content</p><h3>Edit page copy and banners</h3></div>
+                </div>
+                <p class="studio-help">These fields update the shared page headers across the website and native app. Upload your own approved photos, then select one as a page banner.</p>
+                <div class="studio-upload-grid">
+                    <label class="field">
+                        <span>Page</span>
+                        <select value="@_selectedPageKey" @onchange="SelectPageContent">
+                            <option value="home">Home</option>
+                            <option value="booking">Booking</option>
+                            <option value="services">Services</option>
+                            <option value="about">About</option>
+                            <option value="gallery">Gallery</option>
+                            <option value="testimonials">Testimonials</option>
+                            <option value="contact">Contact</option>
+                        </select>
+                    </label>
+                    <label class="field"><span>Eyebrow</span><InputText @bind-Value="_pageEyebrow" maxlength="100" /></label>
+                    <label class="field"><span>Heading</span><InputText @bind-Value="_pageTitle" maxlength="160" /></label>
+                    <label class="field"><span>Highlighted heading</span><InputText @bind-Value="_pageAccent" maxlength="160" /></label>
+                    <label class="field field-wide"><span>Introduction</span><InputTextArea @bind-Value="_pageIntro" rows="3" maxlength="500" /></label>
+                    <label class="field field-wide"><span>Additional page copy</span><InputTextArea @bind-Value="_pageBody" rows="4" maxlength="2000" /></label>
+                    <div class="field field-wide"><span>Page content editor</span>
+                        <div class="html-editor-toolbar" role="toolbar" aria-label="HTML formatting tools">
+                            @foreach (var tool in HtmlTools)
+                            {
+                                <button type="button" title="@tool.Title" aria-label="@tool.Title" @onclick="() => ExecuteHtmlToolAsync(tool.Title)">@((MarkupString)tool.Icon)</button>
+                            }
+                        </div>
+                        <div id="page-html-editor" class="html-content-editor wysiwyg-editor" contenteditable="true" role="textbox" aria-label="Visual page content" aria-multiline="true" data-placeholder="Write your page content here. Use the toolbar to format text."></div>
+                    </div>
+                    <div class="field field-wide html-editor-tools">
+                        <label class="field"><span>Upload image and insert it here (saved to the image database as Base64)</span><InputFile OnChange="UploadAndInsertPageImageAsync" accept="image/jpeg,image/png,image/webp" /></label>
+                        <p class="studio-help">Images are stored once in the parlour image table. The editor inserts an image reference into this HTML.</p>
+                    </div>
+                    <div class="field field-wide"><span>Preview</span><iframe class="html-content-preview" title="Page content preview" sandbox="" srcdoc="@PageHtmlPreview"></iframe></div>
+                    <label class="field field-wide">
+                        <span>Banner photo</span>
+                        <InputSelect @bind-Value="_pageBannerImageKey">
+                            <option value="">Use the branded graphic background</option>
+                            @foreach (var image in _images.Where(IsUploadedImage))
+                            {
+                                <option value="@image.Key">@image.AltText</option>
+                            }
+                        </InputSelect>
+                    </label>
+                    @if (!string.IsNullOrWhiteSpace(GetImagePreviewSource(_pageBannerImageKey)))
+                    {
+                        <div class="studio-image-selection-preview">
+                            <img src="@GetImagePreviewSource(_pageBannerImageKey)" alt="Preview of the selected page banner" />
+                            <span>Selected banner preview</span>
+                        </div>
+                    }
+                </div>
+                <button class="button button-dark button-small" type="button" disabled="@_busy" @onclick="SavePageContentAsync">Save page content</button>
+            </section>
+            }
+
+                        @if (IsSection("bookings"))
+            {
+<section class="studio-panel">
+                <div class="studio-panel-heading">
+                    <span class="studio-panel-icon" aria-hidden="true">✳</span>
+                    <div><p class="service-kicker">Appointments</p><h3>Booking requests <span class="pending-count">@_bookings.Count</span></h3></div>
+                    <button class="button button-dark button-small" type="button" disabled="@_busy" @onclick="OpenManualBooking">＋ Add booking</button>
+                </div>
+                @if (_showManualBookingEditor)
+                {
+                    <div class="admin-modal-backdrop" role="presentation" @onclick="CancelManualBooking"><section class="admin-modal" role="dialog" aria-modal="true" aria-labelledby="manual-booking-title" @onclick:stopPropagation="true">
+                        <div class="admin-modal-heading"><div><p class="service-kicker">Appointments</p><h3 id="manual-booking-title">Add booking record</h3></div><button class="admin-icon-close" type="button" aria-label="Close" @onclick="CancelManualBooking">×</button></div>
+                        <EditForm Model="_manualBooking" OnValidSubmit="SaveManualBookingAsync" FormName="manual-booking">
+                            <DataAnnotationsValidator /><ValidationSummary />
+                            <div class="studio-upload-grid"><label class="field"><span>Customer name</span><InputText @bind-Value="_manualBooking.FullName" maxlength="100" /></label><label class="field"><span>Email (optional)</span><InputText @bind-Value="_manualBooking.Email" type="email" maxlength="254" /></label><label class="field"><span>Phone</span><InputText @bind-Value="_manualBooking.Phone" maxlength="20" /></label><label class="field"><span>Service</span><InputSelect @bind-Value="_manualBooking.Service"><option value="">Choose a service</option>@foreach (var service in _services) { <option value="@service.Name">@service.Name</option> }</InputSelect></label><label class="field"><span>City</span><InputText @bind-Value="_manualBooking.City" maxlength="80" /></label><label class="field"><span>State</span><InputText @bind-Value="_manualBooking.State" maxlength="80" /></label><label class="field"><span>Appointment date</span><InputDate @bind-Value="_manualBooking.AppointmentDate" /></label><label class="field"><span>Time</span><InputText @bind-Value="_manualBooking.TimeSlot" maxlength="40" /></label><label class="field"><span>Amount (INR)</span><InputNumber @bind-Value="_manualBooking.Amount" min="0" max="9999999" step="100" /></label><label class="field"><span>Status</span><InputSelect @bind-Value="_manualBooking.Status"><option value="New">New</option><option value="Confirmed">Confirmed</option><option value="Completed">Completed</option><option value="Cancelled">Cancelled</option></InputSelect></label><label class="field field-wide"><span>Notes</span><InputTextArea @bind-Value="_manualBooking.Notes" rows="3" maxlength="1000" /></label></div>
+                            <div class="moderation-actions"><button class="button button-dark button-small" type="submit" disabled="@_busy">@if (_busy) { <span class="loading-spinner" aria-hidden="true"></span><span>Loading...</span> } else { <span>Save booking</span> }</button><button class="studio-icon-action" type="button" title="Cancel" aria-label="Cancel" disabled="@_busy" @onclick="CancelManualBooking"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" /></svg><span>Cancel</span></button></div>
+                        </EditForm>
+                    </section></div>
+                }
+                @if (_bookings.Count == 0)
+                {
+                    <p class="studio-empty">New booking requests will appear here.</p>
+                }
+                else
+                {
+                    <div class="moderation-list">
+                        @foreach (var booking in _bookings)
+                        {
+                            <article class="moderation-card">
+                                <h4>@booking.FullName <span>· @booking.Service</span></h4>
+                                <p>@booking.AppointmentDate.ToString("D") · @booking.TimeSlot<br />
+                                    @booking.City, @booking.State<br />
+                                    <a href="@($"mailto:{booking.Email}")">@booking.Email</a> ? <a href="@($"tel:{booking.Phone}")">@booking.Phone</a></p>
+                                @if (!string.IsNullOrWhiteSpace(booking.Notes))
+                                {
+                                    <p>@booking.Notes</p>
+                                }
+                                <label class="field status-select">
+                                    <span>Booking status</span>
+                                    <select value="@BookingStatusValue(booking.Status)" disabled="@_busy" @onchange="args => UpdateBookingStatusAsync(booking.Id, args.Value?.ToString())">
+                                        <option value="New">Pending</option>
+                                        <option value="Confirmed">Confirmed</option>
+                                        <option value="Completed">Completed</option>
+                                        <option value="Cancelled">Cancelled</option>
+                                    </select>
+                                </label>
+                            </article>
+                        }
+                    </div>
+                }
+            </section>
+            }
+
+                        @if (IsSection("services"))
+            {
+<section class="studio-panel">
+                <div class="studio-panel-heading">
+                    <span class="studio-panel-icon" aria-hidden="true">✳</span>
+                    <div><p class="service-kicker">Service menu</p><h3>Manage Service</h3></div>
+                </div>
+                <div class="service-filter-row"><label class="field"><span>Service type</span><select value="@_selectedServiceCategory" @onchange="SelectServiceCategory"><option value="">Select service type</option>@foreach (var category in _serviceCategories) { <option value="@category.Name">@category.Name @(category.IsActive ? "" : "(Inactive)")</option> }</select></label><button class="button button-dark button-small" type="button" disabled="@_busy" @onclick="OpenNewService"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add Service</button></div>
+                @if (_showServiceEditor)
+                {
+                <div class="admin-modal-backdrop" role="presentation" @onclick="CancelServiceEdit">
+                    <section class="admin-modal" role="dialog" aria-modal="true" aria-labelledby="service-modal-title" @onclick:stopPropagation="true">
+                <div class="admin-modal-heading"><div><p class="service-kicker">@_selectedServiceCategory</p><h3 id="service-modal-title">@(_editingServiceId ? "Edit service" : "Add service")</h3></div><button class="admin-icon-close" type="button" aria-label="Close" @onclick="CancelServiceEdit">×</button></div>
+                <div class="studio-upload-grid">
+                    <label class="field"><span>Service ID</span><InputText @bind-Value="_serviceId" maxlength="40" placeholder="e.g. bridal-makeup" /></label>
+                    <label class="field"><span>Service name</span><InputText @bind-Value="_serviceName" maxlength="80" /></label>
+                    <label class="field"><span>Icon</span><InputText @bind-Value="_serviceIcon" maxlength="20" /></label>
+                    <label class="field"><span>Display order</span><InputNumber @bind-Value="_serviceOrder" min="0" max="1000" /></label>
+                    <label class="field"><span>Starting price (INR)</span><InputNumber @bind-Value="_servicePrice" min="0" max="9999999" step="100" /></label>
+                    <label class="field">
+                        <span>Service photo</span>
+                        <InputSelect @bind-Value="_serviceImageKey">
+                            <option value="">No photo selected</option>
+                            @foreach (var image in ServiceImages)
+                            {
+                                <option value="@image.Key">@(string.IsNullOrWhiteSpace(image.Title) ? image.AltText : image.Title)</option>
+                            }
+                        </InputSelect>
+                    </label>
+                    <div class="field field-wide">
+                        <label class="field" style="margin:0;">
+                            <span>Upload or replace this category's service photo</span>
+                            <InputFile OnChange="UploadServiceImageAsync" accept="image/jpeg,image/png,image/webp" />
+                        </label>
+                        @if (!string.IsNullOrWhiteSpace(GetImagePreviewSource(_serviceImageKey)))
+                        {
+                            <div class="studio-image-selection-preview" style="margin-top:0.75rem;">
+                                <img src="@GetImagePreviewSource(_serviceImageKey)" alt="Preview of the selected service photo" />
+                                <span>Selected service photo</span>
+                            </div>
+                        }
+                    </div>
+                    <label class="field field-wide"><span>Description</span><InputText @bind-Value="_serviceDescription" maxlength="500" /></label>
+                </div>
+                <label class="consent-row"><InputCheckbox @bind-Value="_serviceIsActive" /><span>Show this service on the public pages</span></label>
+                <div class="moderation-actions">
+                    <button class="button button-dark button-small" type="button" disabled="@_busy" @onclick="SaveServiceAsync">Save service</button>
+                    <button class="studio-icon-action" type="button" title="Cancel" aria-label="Cancel" @onclick="CancelServiceEdit"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" /></svg><span>Cancel</span></button>
+                </div>
+                    </section>
+                </div>
+                }
+                <div class="studio-photo-list">
+                    @foreach (var service in _services.Where(service => service.Category.Equals(_selectedServiceCategory, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        <div class="studio-photo-row">
+                            @if (!string.IsNullOrWhiteSpace(GetImagePreviewSource(service.ImageKey))) { <img src="@GetImagePreviewSource(service.ImageKey)" alt="@service.Name" /> } else { <img src="@DefaultServiceImage(service)" alt="@service.Name" /> }
+                            <p><strong>@service.Name</strong><br /><span>@service.Category · @(service.Price is null ? "Request a quote" : $"₹{service.Price.Value:N0}") &#183; @(service.IsActive ? "Visible" : "Hidden")</span></p>
+                            <div class="studio-service-actions">
+                                <button class="studio-icon-action" type="button" title="Edit service" aria-label="Edit @service.Name" @onclick="() => EditService(service)">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z" /></svg>
+                                    <span>Edit</span>
+                                </button>
+                                <button class="studio-icon-action @(service.IsActive ? "danger-text" : "service-activate-text")" type="button" title="@(service.IsActive ? "Deactivate service" : "Activate service")" aria-label="@(service.IsActive ? "Deactivate" : "Activate") @service.Name" disabled="@_busy" @onclick="() => ToggleServiceStatusAsync(service)">
+                                    @if (service.IsActive)
+                                    {
+                                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9" /><path d="M9 9l6 6m0-6-6 6" /></svg>
+                                        <span>Deactivate</span>
+                                    }
+                                    else
+                                    {
+                                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9" /><path d="M8 12l2.5 2.5L16.5 9" /></svg>
+                                        <span>Activate</span>
+                                    }
+                                </button>
+                            </div>
+                        </div>
+                    }
+                    @if (string.IsNullOrWhiteSpace(_selectedServiceCategory)) { <p class="studio-empty">Choose a service type to view its services.</p> }
+                    else if (!_services.Any(service => service.Category.Equals(_selectedServiceCategory, StringComparison.OrdinalIgnoreCase))) { <p class="studio-empty">There are no services in this category yet.</p> }
+                </div>
+            </section>
+            }
+
+                        @if (IsSection("settings"))
+            {
+<section class="studio-panel">
+                <div class="studio-panel-heading">
+                    <span class="studio-panel-icon" aria-hidden="true">✳</span>
+                    <div><p class="service-kicker">Public contact details</p><h3>Business profile</h3></div>
+                </div>
+                <p class="studio-help">These settings update the name and logo used across the website and app. Choose a logo already in the media library or upload a new one.</p>
+                <div class="studio-site-identity">
+                    <div class="studio-site-logo-preview">
+                        <img src="@SelectedLogoPreview" alt="Current site logo preview" />
+                    </div>
+                    <div class="studio-upload-grid">
+                        <label class="field field-wide"><span>Site name</span><InputText @bind-Value="_businessName" maxlength="120" /></label>
+                        <label class="field field-wide"><span>Site logo</span>
+                            <InputSelect @bind-Value="_businessLogoImageKey">
+                                <option value="">Use the default parlour logo</option>
+                                @foreach (var image in _images.Where(IsUploadedImage))
+                                {
+                                    <option value="@image.Key">@image.AltText</option>
+                                }
+                            </InputSelect>
+                        </label>
+                        <label class="field field-wide"><span>Upload a new logo (JPEG, PNG or WebP; up to 1.5 MB)</span><InputFile OnChange="UploadSiteLogoAsync" accept="image/jpeg,image/png,image/webp" /></label>
+                    </div>
+                </div>
+                <div class="studio-upload-grid">
+                    <label class="field"><span>Phone</span><InputText @bind-Value="_businessPhone" maxlength="40" /></label>
+                    <label class="field"><span>Email</span><InputText @bind-Value="_businessEmail" type="email" maxlength="254" /></label>
+                    <label class="field"><span>Address</span><InputText @bind-Value="_businessAddress" maxlength="250" /></label>
+                    <label class="field"><span>City</span><InputText @bind-Value="_businessCity" maxlength="80" /></label>
+                    <label class="field"><span>State</span><InputText @bind-Value="_businessState" maxlength="80" /></label>
+                    <label class="field"><span>WhatsApp</span><InputText @bind-Value="_businessWhatsApp" maxlength="40" /></label>
+                    <label class="field"><span>Instagram</span><InputText @bind-Value="_businessInstagram" maxlength="250" /></label>
+                    <label class="field"><span>Working hours</span><InputText @bind-Value="_businessWorkingHours" maxlength="200" /></label>
+                </div>
+                <button class="button button-dark button-small" type="button" disabled="@_busy" @onclick="SaveBusinessProfileAsync">Save site settings</button>
+            </section>
+            }
+
+                        @if (IsSection("messages"))
+            {
+<section class="studio-panel">
+                <div class="studio-panel-heading">
+                    <span class="studio-panel-icon" aria-hidden="true">✳</span>
+                    <div><p class="service-kicker">Guest enquiries</p><h3>Contact messages <span class="pending-count">@_messages.Count</span></h3></div>
+                </div>
+                @if (_messages.Count == 0)
+                {
+                    <p class="studio-empty">New contact messages will appear here.</p>
+                }
+                else
+                {
+                    <div class="moderation-list">
+                        @foreach (var message in _messages)
+                        {
+                            <article class="moderation-card">
+                                <h4>@message.Subject</h4>
+                                <p><strong>@message.FullName</strong> · @message.CreatedAtUtc.ToLocalTime().ToString("g")<br /><a href="@($"mailto:{message.Email}")">@message.Email</a></p>
+                                <p>@message.Message</p>
+                                <button class="text-button" type="button" @onclick="() => StartCustomerEmail(message.Email)">Write an email</button>
+                            </article>
+                        }
+                    </div>
+                }
+            </section>
+            }
+
+                        @if (IsSection("email"))
+            {
+<section class="studio-panel">
+                <div class="studio-panel-heading">
+                    <span class="studio-panel-icon" aria-hidden="true">✳</span>
+                    <div><p class="service-kicker">Customer care</p><h3>Send an email</h3></div>
+                </div>
+                <div class="studio-upload-grid">
+                    <label class="field"><span>Customer email</span><InputText @bind-Value="_emailTo" type="email" maxlength="254" /></label>
+                    <label class="field"><span>Subject</span><InputText @bind-Value="_emailSubject" maxlength="180" /></label>
+                    <label class="field field-wide"><span>Message</span><InputTextArea @bind-Value="_emailBody" rows="5" maxlength="5000" /></label>
+                </div>
+                <button class="button button-dark button-small" type="button" disabled="@_busy" @onclick="SendCustomerEmailAsync">Send email</button>
+            </section>
+            }
+                </div>
+            </div>
+        }
+    </section>
+</main>
+
+@code {
+    private const long MaximumImageBytes = 1_500_000;
+    private const int ImagePageSize = 24;
+    private const int AdminListPageSize = 10;
+    private const string AdminSessionStorageKey = "lakshmi-studio-session";
+    private bool _sessionRestoreAttempted;
+    private bool _headerLogoutHandled;
+    [Microsoft.AspNetCore.Components.SupplyParameterFromQuery(Name = "section")] public string? Section { get; set; }
+    [Microsoft.AspNetCore.Components.SupplyParameterFromQuery(Name = "logout")] public bool LogoutRequested { get; set; }
+    private readonly CancellationTokenSource _lifetime = new();
+    private DotNetObjectReference<Studio>? _htmlEditorReference;
+    private IReadOnlyList<ParlourImage> _images = [];
+    private int _imagePage = 1;
+    private int _imageTotalCount;
+    private IReadOnlyList<ParlourTestimonial> _pendingTestimonials = [];
+    private IReadOnlyList<ParlourTestimonial> _publishedTestimonials = [];
+    private IReadOnlyList<AdminDemoTestimonial> _demoTestimonials = [];
+    private IReadOnlyList<BeautyService> _services = [];
+    private int _pendingReviewPage = 1;
+    private int _publishedReviewPage = 1;
+    private int _demoStoryPage = 1;
+    private int _servicePage = 1;
+    private int _bookingPage = 1;
+    private int _messagePage = 1;
+    private IReadOnlyList<ParlourCategory> _serviceCategories = [];
+    private IReadOnlyList<ParlourCategory> _galleryCategories = [];
+    private string _newServiceCategory = "";
+    private string _newGalleryCategory = "";
+    private IReadOnlyList<ParlourBooking> _bookings = [];
+    private ManualBookingForm _manualBooking = new();
+    private bool _showManualBookingEditor;
+    private string _demoStoryId = "";
+    private string _demoStoryCustomerName = "";
+    private string _demoStoryCity = "";
+    private string _demoStoryService = "";
+    private string _demoStoryText = "";
+    private int _demoStoryRating = 5;
+    private bool _showDemoStoryEditor;
+    private DateOnly _revenueStartDate = new(DateTime.Today.Year, DateTime.Today.Month, 1);
+    private DateOnly _revenueEndDate = DateOnly.FromDateTime(DateTime.Today);
+    private string _revenueCategory = "";
+    private IReadOnlyList<ParlourContactMessage> _messages = [];
+    private IReadOnlyList<ParlourPageContent> _pageContents = [];
+    private byte[]? _selectedImage;
+    private string? _selectedImagePreview;
+    private string _adminEmail = "admin@karshtech.com";
+    private string _adminPassword = "";
+    private string _adminToken = "";
+    private string _category = "studio";
+    private string _selectedGalleryCategory = "";
+    private string _selectedServiceCategory = "";
+    private bool _showGalleryEditor;
+    private bool _showServiceEditor;
+    private string _editingImageKey = "";
+    private string _editingImageTitle = "";
+    private string _editingImageDescription = "";
+    private bool _editingImageActive = true;
+    private ParlourImage? _editingImage;
+    private bool _showGalleryImageEditor;
+    private string _galleryDescription = "";
+    private bool _editingServiceId => !string.IsNullOrWhiteSpace(_serviceId);
+    private string _editingCategoryType = "";
+    private string _editingCategoryKey = "";
+    private string _editingCategoryOldName = "";
+    private string _editingCategoryName = "";
+    private string _altText = "";
+    private string _serviceId = "";
+    private string _serviceName = "";
+    private string _serviceCategory = "";
+    private string _serviceDescription = "";
+    private string _serviceIcon = "✿";
+    private string _serviceImageKey = "";
+    private decimal? _servicePrice;
+    private string _selectedPageKey = "home";
+    private string _pageEyebrow = "";
+    private string _pageTitle = "";
+    private string _pageAccent = "";
+    private string _pageIntro = "";
+    private string _pageBody = "";
+    private string _pageHtmlContent = "";
+    private string _pageBannerImageKey = "";
+    private int _serviceOrder;
+    private bool _serviceIsActive = true;
+    private string _businessName = "";
+    private string _businessLogoImageKey = "";
+    private string _businessPhone = "";
+    private string _businessEmail = "";
+    private string _businessAddress = "";
+    private string _businessCity = "";
+    private string _businessState = "";
+    private string _businessWhatsApp = "";
+    private string _businessInstagram = "";
+    private string _businessWorkingHours = "";
+    private string _emailTo = "";
+    private string _emailSubject = "";
+    private string _emailBody = "";
+    private string? _selectedFileName;
+    private string? _status;
+    private bool _authorized;
+    private bool _busy;
+    private bool _loadingData;
+    private bool _statusIsError;
+    private string _lastAdminSection = "";
+
+    private int ImagePageCount => Math.Max(1, (int)Math.Ceiling(_imageTotalCount / (double)ImagePageSize));
+    private static int ListPageCount(int totalCount) => Math.Max(1, (int)Math.Ceiling(totalCount / (double)AdminListPageSize));
+    private static int NormalizePage(int page, int totalCount) => Math.Clamp(page, 1, ListPageCount(totalCount));
+    private static IReadOnlyList<T> PageSlice<T>(IReadOnlyList<T> items, int page) => items.Skip((NormalizePage(page, items.Count) - 1) * AdminListPageSize).Take(AdminListPageSize).ToList();
+    private IReadOnlyList<ParlourTestimonial> PagedPendingTestimonials => PageSlice(_pendingTestimonials, _pendingReviewPage);
+    private IReadOnlyList<ParlourTestimonial> PagedPublishedTestimonials => PageSlice(_publishedTestimonials, _publishedReviewPage);
+    private IReadOnlyList<AdminDemoTestimonial> PagedDemoTestimonials => PageSlice(_demoTestimonials, _demoStoryPage);
+    private IReadOnlyList<BeautyService> PagedSelectedServices => PageSlice(_services.Where(service => service.Category == _selectedServiceCategory).ToList(), _servicePage);
+    private IReadOnlyList<ParlourBooking> PagedBookings => PageSlice(_bookings, _bookingPage);
+    private IReadOnlyList<ParlourContactMessage> PagedMessages => PageSlice(_messages, _messagePage);
+    private int SelectedServicesCount => _services.Count(service => service.Category == _selectedServiceCategory);
+    private int NonCompletedBookingCount => _bookings.Count(booking => !booking.Status.Equals("Completed", StringComparison.OrdinalIgnoreCase));
+    private IEnumerable<ParlourBooking> CompletedRevenueBookings => _bookings.Where(booking =>
+        booking.Status.Equals("Completed", StringComparison.OrdinalIgnoreCase) &&
+        booking.AppointmentDate >= _revenueStartDate && booking.AppointmentDate <= _revenueEndDate &&
+        (_revenueCategory.Length == 0 || _services.FirstOrDefault(service => service.Name.Equals(booking.Service, StringComparison.OrdinalIgnoreCase))?.Category.Equals(_revenueCategory, StringComparison.OrdinalIgnoreCase) == true));
+    private decimal BookingRevenue(ParlourBooking booking) => booking.Amount ?? _services.FirstOrDefault(service => service.Name.Equals(booking.Service, StringComparison.OrdinalIgnoreCase))?.Price ?? 40000m;
+    private decimal DashboardRevenueTotal => CompletedRevenueBookings.Sum(BookingRevenue);
+    private IReadOnlyList<RevenueBar> RevenueBars
+    {
+        get
+        {
+            var completed = CompletedRevenueBookings.ToArray();
+            var span = Math.Max(1, _revenueEndDate.DayNumber - _revenueStartDate.DayNumber + 1);
+            var monthly = span > 45;
+            var groups = completed.GroupBy(booking => monthly ? booking.AppointmentDate.ToString("yyyy-MM") : booking.AppointmentDate.ToString("yyyy-MM-dd"))
+                .Select(group => new { Key = group.Key, Total = group.Sum(BookingRevenue) }).OrderBy(group => group.Key).ToArray();
+            var max = Math.Max(1m, groups.Select(group => group.Total).DefaultIfEmpty().Max());
+            var step = 748d / Math.Max(groups.Length, 1);
+            return groups.Select((group, index) =>
+            {
+                var height = (double)(group.Total / max) * 166d;
+                var label = monthly ? DateTime.ParseExact(group.Key, "yyyy-MM", System.Globalization.CultureInfo.InvariantCulture).ToString("MMM yy") : group.Key[8..];
+                return new RevenueBar(label, group.Total, 38d + index * step, 220d - height, Math.Max(4d, Math.Min(32d, step - 8d)), height);
+            }).ToArray();
+        }
+    }
+    private sealed record RevenueBar(string Label, decimal Amount, double X, double Y, double Width, double Height);
+    private string SelectedGalleryCategoryName => _galleryCategories.FirstOrDefault(category => category.Key == _selectedGalleryCategory)?.Name ?? "Gallery photos";
+    private bool SelectedGalleryCategoryIsActive => _galleryCategories.FirstOrDefault(category => category.Key == _selectedGalleryCategory)?.IsActive == true;
+    private bool SelectedServiceCategoryIsActive => _serviceCategories.FirstOrDefault(category => category.Name == _selectedServiceCategory)?.IsActive == true;
+    private string ServiceImageCategory
+    {
+        get
+        {
+            var key = _serviceCategories.FirstOrDefault(category => category.Name.Equals(_selectedServiceCategory, StringComparison.OrdinalIgnoreCase))?.Key;
+            return string.IsNullOrWhiteSpace(key) ? "" : $"svc-{key}";
+        }
+    }
+    private IEnumerable<ParlourImage> ServiceImages => _images.Where(image => IsUploadedImage(image) && (image.Category == ServiceImageCategory || image.Key == _serviceImageKey));
+    private static readonly (string Title, string Open, string Close, string Placeholder, string Icon)[] HtmlTools =
+    [
+        ("Bold", "<strong>", "</strong>", "bold text", "<b>B</b>"), ("Italic", "<em>", "</em>", "italic text", "<i>I</i>"), ("Underline", "<u>", "</u>", "underlined text", "<u>U</u>"),
+        ("Strikethrough", "<s>", "</s>", "text", "<s>S</s>"), ("Heading 1", "<h1>", "</h1>", "Heading", "H1"), ("Heading 2", "<h2>", "</h2>", "Heading", "H2"),
+        ("Heading 3", "<h3>", "</h3>", "Heading", "H3"), ("Paragraph", "<p>", "</p>", "Paragraph text", "?"), ("Bulleted list", "<ul>\n  <li>", "</li>\n</ul>", "List item", "?"),
+        ("Numbered list", "<ol>\n  <li>", "</li>\n</ol>", "List item", "1."), ("Block quote", "<blockquote>", "</blockquote>", "Quote", "?"), ("Link", "<a href=\"https://example.com\">", "</a>", "Link text", "?"),
+        ("Image", "<img src=\"IMAGE_URL\" alt=\"", "\" />", "Describe image", "?"), ("Horizontal rule", "<hr />\n", "", "", "?"), ("Line break", "<br />\n", "", "", "?"),
+        ("Align left", "", "", "", "Left"), ("Align center", "", "", "", "Center"), ("Align right", "", "", "", "Right"), ("Align justified", "", "", "", "Justify"),
+        ("Undo", "", "", "", "Undo"), ("Redo", "", "", "", "Redo"), ("Clear formatting", "", "", "", "Clear")
+    ];
+    private string ActiveSection => Section is "pages" or "service-categories" or "gallery-categories" or "services" or "gallery" or "bookings" or "reviews" or "messages" or "settings" or "email" ? Section : "overview";
+    private string AdminPageTitle => ActiveSection switch
+    {
+        "pages" => "Page content",
+        "service-categories" => "Service category",
+        "gallery-categories" => "Gallery category",
+        "services" => "Manage Service",
+        "gallery" => "Manage Gallery",
+        "bookings" => "Manage Booking",
+        "reviews" => "Manage Guest Stories",
+        "messages" => "Manage Messages",
+        "settings" => "Site configuration",
+        "email" => "Send Email",
+        _ => "Dashboard"
+    };
+    private string SelectedLogoPreview =>
+        _images.FirstOrDefault(image => image.Key == _businessLogoImageKey) is { } logo
+            ? $"data:{logo.ContentType};base64,{logo.Base64Content}"
+            : "_content/LakshmiBeautyParlour.Shared/bridal-mark.svg";
+
+    private string? GetImagePreviewSource(string? imageKey) =>
+        _images.FirstOrDefault(image => image.Key == imageKey) is { } image
+            ? $"data:{image.ContentType};base64,{image.Base64Content}"
+            : null;
+
+    private static string DefaultServiceImage(BeautyService service)
+    {
+        var image = service.Id.Contains("hair", StringComparison.OrdinalIgnoreCase) ? "bridal-hair"
+            : service.Id.Contains("saree", StringComparison.OrdinalIgnoreCase) || service.Id.Contains("drap", StringComparison.OrdinalIgnoreCase) ? "saree-draping"
+            : service.Id.Contains("party", StringComparison.OrdinalIgnoreCase) || service.Id.Contains("occasion", StringComparison.OrdinalIgnoreCase) ? "party-makeup"
+            : service.Id.Contains("engagement", StringComparison.OrdinalIgnoreCase) ? "engagement-makeup" : "bridal-beauty";
+        return $"_content/LakshmiBeautyParlour.Shared/images/{image}.jpg";
+    }
+
+    private async Task LoadAdminImagePageAsync(int page)
+    {
+        var previousLoadingState = _loadingData;
+        if (!previousLoadingState)
+        {
+            _loadingData = true;
+            await InvokeAsync(StateHasChanged);
+        }
+        try
+        {
+            var result = IsSection("gallery") && !string.IsNullOrWhiteSpace(_selectedGalleryCategory)
+                ? await ParlourService.GetAdminImagesPageByCategoryAsync(_adminToken, _selectedGalleryCategory, Math.Max(page, 1), ImagePageSize, _lifetime.Token)
+                : await ParlourService.GetAdminImagesPageAsync(_adminToken, Math.Max(page, 1), ImagePageSize, _lifetime.Token);
+            if (result.Items.Count == 0 && result.Page > 1)
+            {
+                result = IsSection("gallery") && !string.IsNullOrWhiteSpace(_selectedGalleryCategory)
+                    ? await ParlourService.GetAdminImagesPageByCategoryAsync(_adminToken, _selectedGalleryCategory, result.Page - 1, ImagePageSize, _lifetime.Token)
+                    : await ParlourService.GetAdminImagesPageAsync(_adminToken, result.Page - 1, ImagePageSize, _lifetime.Token);
+            }
+            _images = result.Items;
+            _imagePage = result.Page;
+            _imageTotalCount = result.TotalCount;
+        }
+        finally
+        {
+            if (!previousLoadingState)
+            {
+                _loadingData = false;
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+    }
+
+    private bool IsSection(string section) => ActiveSection == section;
+    private string AdminMenuClass(string section) => IsSection(section) ? "studio-admin-link is-active" : "studio-admin-link";
+    private void SelectSection(string section) => Navigation.NavigateTo($"user?section={Uri.EscapeDataString(section)}");
+
+    private async Task UploadSiteLogoAsync(InputFileChangeEventArgs args)
+    {
+        try
+        {
+            var file = args.File;
+            await using var stream = file.OpenReadStream(MaximumImageBytes, _lifetime.Token);
+            using var memory = new MemoryStream();
+            await stream.CopyToAsync(memory, _lifetime.Token);
+            var existingKeys = _images.Select(image => image.Key).ToHashSet(StringComparer.Ordinal);
+            await ParlourService.SaveImageAsync(_adminToken, "studio", "Site logo", ContentTypeFromFileName(file.Name), memory.ToArray(), _lifetime.Token);
+            await LoadAdminImagePageAsync(1);
+            var image = _images.FirstOrDefault(item => !existingKeys.Contains(item.Key));
+            if (image is null)
+            {
+                SetError("The logo was saved, but could not be loaded. Save it from the media library instead.");
+                return;
+            }
+            _businessLogoImageKey = image.Key;
+            _statusIsError = false;
+            _status = "Logo uploaded. Save site settings to publish it.";
+        }
+        catch (Exception exception) when (exception is IOException or ParlourServiceException or ParlourConfigurationException or ArgumentException)
+        {
+            Logger.LogWarning(exception, "A site logo could not be uploaded.");
+            SetError("Choose a valid JPEG, PNG or WebP image smaller than 1.5 MB.");
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (LogoutRequested && !_headerLogoutHandled)
+        {
+            _headerLogoutHandled = true;
+            try
+            {
+                _adminToken = await JS.InvokeAsync<string?>("localStorage.getItem", AdminSessionStorageKey) ?? "";
+                Account.SignOut();
+            }
+            catch (JSException exception)
+            {
+                Logger.LogWarning(exception, "The administrator session could not be cleared from browser storage.");
+                BrandState.SetAdminAuthenticated(false);
+                Navigation.NavigateTo("./");
+            }
+            return;
+        }
+
+        try
+        {
+            if (_authorized && ActiveSection == "pages")
+            {
+                _htmlEditorReference ??= DotNetObjectReference.Create(this);
+                await JS.InvokeVoidAsync("parlourHtmlEditor.initialize", "page-html-editor", EditorHtmlContent, _htmlEditorReference);
+            }
+        }
+        catch (JSException exception)
+        {
+            Logger.LogDebug(exception, "Admin visual editor enhancements are unavailable.");
+        }
+
+        if (!firstRender || _sessionRestoreAttempted)
+        {
+            return;
+        }
+
+        _sessionRestoreAttempted = true;
+        _loadingData = true;
+        try
+        {
+            var savedToken = Account.Manager ? AdminSessionStore.Token : "";
+            if (string.IsNullOrWhiteSpace(savedToken))
+            {
+                return;
+            }
+
+            _adminToken = savedToken;
+            await LoadAdminDataAsync();
+            await JS.InvokeVoidAsync("localStorage.setItem", AdminSessionStorageKey, _adminToken);
+            _authorized = true;
+            BrandState.SetAdminAuthenticated(true);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            _adminToken = "";
+            await JS.InvokeVoidAsync("localStorage.removeItem", AdminSessionStorageKey);
+        }
+        catch (ParlourServiceException exception)
+        {
+            Logger.LogWarning(exception, "The saved studio session could not be restored.");
+            SetError("The studio data could not be refreshed. Your session is still saved; reload when the database is available.");
+        }
+        catch (JSException exception)
+        {
+            Logger.LogWarning(exception, "The saved studio session could not be read from browser storage.");
+        }
+        finally
+        {
+            _loadingData = false;
+        }
+
+        await InvokeAsync(StateHasChanged);
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_authorized && _lastAdminSection != ActiveSection)
+        {
+            _lastAdminSection = ActiveSection;
+            await LoadAdminImagePageAsync(1);
+        }
+        else
+        {
+            _lastAdminSection = ActiveSection;
+        }
+    }
+    private async Task UnlockAsync()
+    {
+        _busy = true;
+        _status = null;
+        try
+        {
+            _adminToken = await ParlourService.SignInAdminAsync(_adminEmail, _adminPassword, _lifetime.Token);
+            await LoadAdminDataAsync();
+            await JS.InvokeVoidAsync("localStorage.setItem", AdminSessionStorageKey, _adminToken);
+            _adminPassword = "";
+            _authorized = true;
+            BrandState.SetAdminAuthenticated(true);
+        }
+        catch (ParlourConfigurationException exception)
+        {
+            Logger.LogError(exception, "The studio is not configured.");
+            SetError("The studio has not been configured by the site owner.");
+        }
+        catch (UnauthorizedAccessException exception)
+        {
+            Logger.LogWarning(exception, "Studio access was rejected.");
+            SetError("The administrator email or password was not accepted.");
+        }
+        catch (ParlourServiceException exception)
+        {
+            Logger.LogWarning(exception, "Studio access was rejected or the service could not be reached.");
+            SetError("Could not open the studio. Check your credentials and connection, then try again.");
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task SelectImageAsync(InputFileChangeEventArgs args)
+    {
+        _selectedImage = null;
+        _selectedImagePreview = null;
+        _selectedFileName = null;
+        try
+        {
+            var file = args.File;
+            await using var stream = file.OpenReadStream(MaximumImageBytes, _lifetime.Token);
+            using var memory = new MemoryStream();
+            await stream.CopyToAsync(memory, _lifetime.Token);
+            _selectedImage = memory.ToArray();
+            _selectedFileName = file.Name;
+            _selectedImagePreview = $"data:{ContentTypeFromFileName(file.Name)};base64,{Convert.ToBase64String(_selectedImage)}";
+            _status = null;
+        }
+        catch (IOException exception)
+        {
+            Logger.LogWarning(exception, "A gallery photo could not be read.");
+            SetError("Choose a JPEG, PNG or WebP photo smaller than 1.5 MB.");
+        }
+    }
+
+    private async Task UploadImageAsync()
+    {
+        if (_selectedImage is null || string.IsNullOrWhiteSpace(_altText))
+        {
+            SetError("Choose a photo and add an image description.");
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            var contentType = ContentTypeFromFileName(_selectedFileName);
+            await ParlourService.SaveImageAsync(
+                _adminToken,
+                _category,
+                _altText,
+                contentType,
+                _selectedImage,
+                _lifetime.Token,
+                _altText,
+                _galleryDescription);
+            await LoadAdminImagePageAsync(1);
+            _selectedImage = null;
+            _selectedImagePreview = null;
+            _selectedFileName = null;
+            _altText = "";
+            _galleryDescription = "";
+            _showGalleryEditor = false;
+            _statusIsError = false;
+            _status = "Your photo is now in the gallery.";
+        }
+        catch (ArgumentException exception)
+        {
+            Logger.LogInformation(exception, "A gallery photo was rejected by validation.");
+            SetError(exception.Message);
+        }
+        catch (ParlourConfigurationException exception)
+        {
+            Logger.LogError(exception, "The gallery photo could not be saved because the service is not configured.");
+            SetError("The gallery is temporarily unavailable.");
+        }
+        catch (ParlourServiceException exception)
+        {
+            Logger.LogError(exception, "A gallery photo could not be saved.");
+            SetError("We couldn?t save the photo. Check the file type and connection, then try again.");
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task UploadServiceImageAsync(InputFileChangeEventArgs args)
+    {
+        if (string.IsNullOrWhiteSpace(_selectedServiceCategory) || string.IsNullOrWhiteSpace(ServiceImageCategory))
+        {
+            SetError("Choose a service category before uploading its photo.");
+            return;
+        }
+
+        _busy = true;
+        _status = null;
+        await InvokeAsync(StateHasChanged);
+        try
+        {
+            var file = args.File;
+            await using var stream = file.OpenReadStream(MaximumImageBytes, _lifetime.Token);
+            using var memory = new MemoryStream();
+            await stream.CopyToAsync(memory, _lifetime.Token);
+            var title = (string.IsNullOrWhiteSpace(_serviceName) ? Path.GetFileNameWithoutExtension(file.Name) : _serviceName).Trim();
+            if (title.Length > 160) title = title[..160];
+            await ParlourService.SaveImageAsync(
+                _adminToken,
+                ServiceImageCategory,
+                title,
+                ContentTypeFromFileName(file.Name),
+                memory.ToArray(),
+                _lifetime.Token,
+                title,
+                _serviceDescription);
+            await LoadAdminImagePageAsync(1);
+            _serviceImageKey = _images.FirstOrDefault(image => image.Category == ServiceImageCategory)?.Key ?? _serviceImageKey;
+            SetSuccess("Service photo uploaded and selected for this category.");
+        }
+        catch (IOException exception)
+        {
+            Logger.LogWarning(exception, "A service photo could not be read.");
+            SetError("Choose a JPEG, PNG or WebP photo under 1.5 MB.");
+        }
+        catch (ArgumentException exception)
+        {
+            SetError(exception.Message);
+        }
+        catch (ParlourConfigurationException exception)
+        {
+            Logger.LogError(exception, "A service photo could not be saved because the database is not configured.");
+            SetError("Service photos are temporarily unavailable.");
+        }
+        catch (ParlourServiceException exception)
+        {
+            Logger.LogError(exception, "A service photo could not be saved.");
+            SetError("The service photo could not be saved. Check the image and try again.");
+        }
+        finally
+        {
+            _busy = false;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private async Task ModerateAsync(string id, bool approved)
+    {
+        _busy = true;
+        try
+        {
+            await ParlourService.SetTestimonialApprovalAsync(_adminToken, id, approved, _lifetime.Token);
+            _pendingTestimonials = await ParlourService.GetPendingTestimonialsAsync(_adminToken, _lifetime.Token);
+            _publishedTestimonials = await ParlourService.GetPublishedTestimonialsAsync(_adminToken, _lifetime.Token);
+            _pendingReviewPage = NormalizePage(_pendingReviewPage, _pendingTestimonials.Count);
+            _publishedReviewPage = NormalizePage(_publishedReviewPage, _publishedTestimonials.Count);
+            _statusIsError = false;
+            _status = approved ? "Guest story approved and published." : "Guest story dismissed.";
+        }
+        catch (ParlourServiceException exception)
+        {
+            Logger.LogError(exception, "A guest story could not be moderated.");
+            SetError("We couldn?t update that story. Refresh and try again.");
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task DeletePublishedTestimonialAsync(string id)
+    {
+        _busy = true;
+        try
+        {
+            await ParlourService.DeletePublishedTestimonialAsync(_adminToken, id, _lifetime.Token);
+            _publishedTestimonials = await ParlourService.GetPublishedTestimonialsAsync(_adminToken, _lifetime.Token);
+            _publishedReviewPage = NormalizePage(_publishedReviewPage, _publishedTestimonials.Count);
+            SetSuccess("The guest story has been removed from the Reviews page.");
+        }
+        catch (KeyNotFoundException exception)
+        {
+            Logger.LogWarning(exception, "Published story {TestimonialId} could not be found.", id);
+            SetError(exception.Message);
+            _publishedTestimonials = await ParlourService.GetPublishedTestimonialsAsync(_adminToken, _lifetime.Token);
+            _publishedReviewPage = NormalizePage(_publishedReviewPage, _publishedTestimonials.Count);
+        }
+        catch (ParlourServiceException exception)
+        {
+            Logger.LogError(exception, "Published story {TestimonialId} could not be removed.", id);
+            SetError("The guest story could not be removed. Try again shortly.");
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void OpenNewDemoStory()
+    {
+        _demoStoryId = "";
+        _demoStoryCustomerName = "Sample Guest";
+        _demoStoryCity = "Bengaluru";
+        _demoStoryService = "Beauty service";
+        _demoStoryText = "Illustrative demo content only. Replace this with a real guest story shared with their permission.";
+        _demoStoryRating = 5;
+        _showDemoStoryEditor = true;
+    }
+
+    private void EditDemoStory(AdminDemoTestimonial story)
+    {
+        _demoStoryId = story.Id;
+        _demoStoryCustomerName = story.CustomerName;
+        _demoStoryCity = story.City;
+        _demoStoryService = story.Service;
+        _demoStoryText = story.Story;
+        _demoStoryRating = story.Rating;
+        _showDemoStoryEditor = true;
+    }
+
+    private void CancelDemoStoryEdit() => _showDemoStoryEditor = false;
+
+    private async Task SaveDemoStoryAsync()
+    {
+        _busy = true;
+        try
+        {
+            await ParlourService.SaveDemoTestimonialAsync(_adminToken, new AdminDemoTestimonial(_demoStoryId, _demoStoryCustomerName, _demoStoryCity, _demoStoryService, _demoStoryRating, _demoStoryText), _lifetime.Token);
+            _demoTestimonials = await ParlourService.GetDemoTestimonialsAsync(_adminToken, _lifetime.Token);
+            _demoStoryPage = NormalizePage(_demoStoryPage, _demoTestimonials.Count);
+            _showDemoStoryEditor = false;
+            SetSuccess("Demo guest story saved.");
+        }
+        catch (ArgumentException exception) { SetError(exception.Message); }
+        catch (ParlourServiceException exception) { Logger.LogError(exception, "A demo guest story could not be saved."); SetError("The demo guest story could not be saved."); }
+        finally { _busy = false; }
+    }
+
+    private async Task DeleteDemoStoryAsync(AdminDemoTestimonial story)
+    {
+        _busy = true;
+        try
+        {
+            await ParlourService.DeleteDemoTestimonialAsync(_adminToken, story.Id, _lifetime.Token);
+            _demoTestimonials = await ParlourService.GetDemoTestimonialsAsync(_adminToken, _lifetime.Token);
+            _demoStoryPage = NormalizePage(_demoStoryPage, _demoTestimonials.Count);
+            SetSuccess("Demo guest story removed.");
+        }
+        catch (ParlourServiceException exception) { Logger.LogError(exception, "A demo guest story could not be removed."); SetError("The demo guest story could not be removed."); }
+        finally { _busy = false; }
+    }
+
+    private void OpenManualBooking()
+    {
+        _manualBooking = new ManualBookingForm
+        {
+            AppointmentDate = DateOnly.FromDateTime(DateTime.Today),
+            Service = _services.FirstOrDefault()?.Name ?? "",
+            City = _businessCity,
+            State = _businessState,
+            Amount = 40000m
+        };
+        _showManualBookingEditor = true;
+    }
+
+    private void CancelManualBooking() => _showManualBookingEditor = false;
+
+    private async Task SaveManualBookingAsync()
+    {
+        _busy = true;
+        _status = null;
+        try
+        {
+            await ParlourService.AddManualBookingAsync(_adminToken, _manualBooking, _lifetime.Token);
+            _bookings = await ParlourService.GetBookingsAsync(_adminToken, _lifetime.Token);
+            _showManualBookingEditor = false;
+            SetSuccess("Booking record added.");
+        }
+        catch (ArgumentException exception) { SetError(exception.Message); }
+        catch (ParlourServiceException exception) { Logger.LogError(exception, "A manual booking could not be added."); SetError("The booking could not be saved. Check the details and try again."); }
+        finally { _busy = false; }
+    }
+
+    private async Task DeleteImageAsync(string key)
+    {
+        _busy = true;
+        try
+        {
+            await ParlourService.DeleteImageAsync(_adminToken, key, _lifetime.Token);
+            await LoadAdminImagePageAsync(1);
+            _statusIsError = false;
+            _status = "Photo removed from the gallery.";
+        }
+        catch (ParlourServiceException exception)
+        {
+            Logger.LogError(exception, "A gallery photo could not be removed.");
+            SetError("We couldn?t remove that photo. Refresh and try again.");
+        }
+        catch (InvalidOperationException exception)
+        {
+            Logger.LogInformation(exception, "A gallery photo assigned to a service or page was protected from deletion.");
+            SetError(exception.Message);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void BeginGalleryImageEdit(ParlourImage image)
+    {
+        _editingImage = image;
+        _editingImageKey = image.Key;
+        _editingImageTitle = image.Title;
+        _editingImageDescription = image.Description;
+        _editingImageActive = image.IsActive;
+        _selectedImage = null;
+        _selectedImagePreview = null;
+        _selectedFileName = null;
+        _showGalleryImageEditor = true;
+    }
+
+    private void CancelGalleryImageEdit()
+    {
+        _editingImageKey = "";
+        _editingImageTitle = "";
+        _editingImageDescription = "";
+        _editingImage = null;
+        _showGalleryImageEditor = false;
+        _selectedImage = null;
+        _selectedImagePreview = null;
+        _selectedFileName = null;
+    }
+
+    private async Task SaveGalleryImageEditAsync()
+    {
+        if (_editingImage is null) return;
+        await UpdateGalleryImageAsync(_editingImage, _editingImageTitle, _editingImageDescription, _editingImageActive, _selectedImage, _selectedImage is null ? null : ContentTypeFromFileName(_selectedFileName));
+    }
+
+    private async Task SetGalleryImageActiveAsync(ParlourImage image, bool isActive) =>
+        await UpdateGalleryImageAsync(image, image.Title, image.Description, isActive, null, null);
+
+    private async Task UpdateGalleryImageAsync(ParlourImage image, string title, string description, bool isActive, ReadOnlyMemory<byte>? replacement, string? contentType)
+    {
+        _busy = true;
+        try
+        {
+            await ParlourService.SaveImageDetailsAsync(_adminToken, image.Key, title, description, isActive, contentType, replacement, _lifetime.Token);
+            CancelGalleryImageEdit();
+            await LoadAdminImagePageAsync(_imagePage);
+            SetSuccess(isActive ? "Gallery photo saved and active." : "Gallery photo deactivated.");
+        }
+        catch (Exception exception) when (exception is ArgumentException or KeyNotFoundException or ParlourServiceException)
+        {
+            SetError(exception.Message);
+        }
+        finally { _busy = false; }
+    }
+
+    private bool IsImageInUse(string key) =>
+        _serviceImageKey == key ||
+        _pageBannerImageKey == key ||
+        _businessLogoImageKey == key ||
+        _services.Any(service => service.ImageKey == key) ||
+        _pageContents.Any(page => page.BannerImageKey == key);
+
+    private async Task SelectPageContent(ChangeEventArgs args)
+    {
+        _selectedPageKey = args.Value?.ToString() ?? "home";
+        LoadSelectedPageContent();
+        await JS.InvokeVoidAsync("parlourHtmlEditor.setContent", "page-html-editor", EditorHtmlContent);
+    }
+
+    private void LoadSelectedPageContent()
+    {
+        var page = _pageContents.FirstOrDefault(content => content.PageKey == _selectedPageKey);
+        _pageEyebrow = page?.Eyebrow ?? "";
+        _pageTitle = page?.Title ?? "";
+        _pageAccent = page?.Accent ?? "";
+        _pageIntro = page?.Intro ?? "";
+        _pageBody = page?.Body ?? "";
+        _pageHtmlContent = page?.HtmlContent ?? "";
+        _pageBannerImageKey = page?.BannerImageKey ?? "";
+    }
+
+    private async Task SavePageContentAsync()
+    {
+        _pageHtmlContent = NormalizeEditorHtml(await JS.InvokeAsync<string>("parlourHtmlEditor.getContent", "page-html-editor"));
+        if (string.IsNullOrWhiteSpace(_pageTitle))
+        {
+            SetError("Enter a heading for this page before saving.");
+            return;
+        }
+
+        var content = new ParlourPageContent(
+            _selectedPageKey,
+            _pageEyebrow.Trim(),
+            _pageTitle.Trim(),
+            _pageAccent.Trim(),
+            _pageIntro.Trim(),
+            _pageBody.Trim(),
+            _pageBannerImageKey.Trim(),
+            _pageHtmlContent);
+        _pageContents = _pageContents.Where(page => page.PageKey != _selectedPageKey).Append(content).ToArray();
+        await SaveProfileAsync("Page content saved.");
+    }
+
+    private string PageHtmlPreview
+    {
+        get
+        {
+            var html = System.Text.RegularExpressions.Regex.Replace(_pageHtmlContent ?? "", "\\{\\{image:([a-zA-Z0-9_-]+)\\}\\}", match =>
+            {
+                var image = _images.FirstOrDefault(item => item.Key == match.Groups[1].Value);
+                return image is null ? "" : $"data:{image.ContentType};base64,{image.Base64Content}";
+            });
+            return "<!doctype html><html><head><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src data:; style-src 'unsafe-inline'\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>body{font:16px/1.6 system-ui,sans-serif;color:#332d2b;padding:18px}img{max-width:100%;height:auto}</style></head><body>" + html + "</body></html>";
+        }
+    }
+
+    private string EditorHtmlContent => System.Text.RegularExpressions.Regex.Replace(_pageHtmlContent ?? "", "\\{\\{image:([a-zA-Z0-9_-]+)\\}\\}", match =>
+    {
+        var image = _images.FirstOrDefault(item => item.Key == match.Groups[1].Value);
+        return image is null ? "" : $"data:{image.ContentType};base64,{image.Base64Content}";
+    });
+
+    private string NormalizeEditorHtml(string html)
+    {
+        foreach (var image in _images.Where(IsUploadedImage))
+            html = html.Replace($"data:{image.ContentType};base64,{image.Base64Content}", $"{{{{image:{image.Key}}}}}", StringComparison.Ordinal);
+        return html;
+    }
+
+    [JSInvokable]
+    public async Task ReceiveVisualHtmlAsync(string html)
+    {
+        _pageHtmlContent = NormalizeEditorHtml(html);
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task UploadAndInsertPageImageAsync(InputFileChangeEventArgs args)
+    {
+        try
+        {
+            var file = args.File;
+            await using var stream = file.OpenReadStream(MaximumImageBytes, _lifetime.Token);
+            using var memory = new MemoryStream();
+            await stream.CopyToAsync(memory, _lifetime.Token);
+            var alt = Path.GetFileNameWithoutExtension(file.Name);
+            var existingKeys = _images.Select(image => image.Key).ToHashSet(StringComparer.Ordinal);
+            await ParlourService.SaveImageAsync(_adminToken, "studio", alt, ContentTypeFromFileName(file.Name), memory.ToArray(), _lifetime.Token);
+            await LoadAdminImagePageAsync(_imagePage);
+            var uploaded = _images.FirstOrDefault(image => !existingKeys.Contains(image.Key));
+            if (uploaded is null) { SetError("The image was saved, but could not be located for insertion."); return; }
+            _pageHtmlContent += $"\n<p><img src=\"{{{{image:{uploaded.Key}}}}}\" alt=\"{System.Net.WebUtility.HtmlEncode(alt)}\"></p>\n";
+            await JS.InvokeVoidAsync("parlourHtmlEditor.setContent", "page-html-editor", EditorHtmlContent);
+            _statusIsError = false;
+            _status = "Image saved to the database and added to page HTML. Save page content to publish it.";
+        }
+        catch (Exception exception) when (exception is IOException or ParlourServiceException or ParlourConfigurationException or ArgumentException)
+        {
+            Logger.LogWarning(exception, "A page content image could not be uploaded.");
+            SetError("Could not upload this image. Choose a JPEG, PNG or WebP file smaller than 1.5 MB.");
+        }
+    }
+
+    private async Task UpdateBookingStatusAsync(string id, string? status)
+    {
+        if (string.IsNullOrWhiteSpace(status))
+        {
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            await ParlourService.SetBookingStatusAsync(_adminToken, id, status, _lifetime.Token);
+            _bookings = await ParlourService.GetBookingsAsync(_adminToken, _lifetime.Token);
+            _statusIsError = false;
+            _status = "Booking status updated.";
+        }
+        catch (ParlourServiceException exception)
+        {
+            Logger.LogError(exception, "A booking status could not be updated.");
+            SetError("We couldn?t update that booking. Refresh and try again.");
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task SaveServiceAsync()
+    {
+        _serviceCategory = _selectedServiceCategory;
+        if (string.IsNullOrWhiteSpace(_serviceId) ||
+            string.IsNullOrWhiteSpace(_serviceName) ||
+            string.IsNullOrWhiteSpace(_serviceCategory) ||
+            string.IsNullOrWhiteSpace(_serviceDescription))
+        {
+            SetError("Enter the service ID, name, category and description.");
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            var service = new BeautyService(
+                _serviceId.Trim(),
+                _serviceName.Trim(),
+                _serviceCategory.Trim(),
+                _serviceDescription.Trim(),
+                string.IsNullOrWhiteSpace(_serviceIcon) ? "?" : _serviceIcon.Trim(),
+                _serviceOrder,
+                _serviceIsActive,
+                _servicePrice,
+                _serviceImageKey);
+            await ParlourService.SaveServiceAsync(_adminToken, service, _lifetime.Token);
+            _services = await ParlourService.GetAllServicesAsync(_adminToken, _lifetime.Token);
+            ClearServiceForm();
+            _showServiceEditor = false;
+            _statusIsError = false;
+            _status = "Service details saved.";
+        }
+        catch (ParlourServiceException exception)
+        {
+            Logger.LogError(exception, "A service could not be saved.");
+            SetError("We couldn?t save that service. Check the details and try again.");
+        }
+        catch (ArgumentException exception)
+        {
+            Logger.LogInformation(exception, "A service was rejected by validation.");
+            SetError(exception.Message);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task ToggleServiceStatusAsync(BeautyService service)
+    {
+        _busy = true;
+        try
+        {
+            await ParlourService.SaveServiceAsync(_adminToken, service with { IsActive = !service.IsActive }, _lifetime.Token);
+            _services = await ParlourService.GetAllServicesAsync(_adminToken, _lifetime.Token);
+            _statusIsError = false;
+            _status = $"{service.Name} is now {(service.IsActive ? "inactive" : "active")}.";
+        }
+        catch (ParlourServiceException exception)
+        {
+            Logger.LogError(exception, "A service status could not be changed.");
+            SetError("We couldn?t update that service. Check the connection and try again.");
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void EditService(BeautyService service)
+    {
+        _serviceId = service.Id;
+        _serviceName = service.Name;
+        _serviceCategory = service.Category;
+        _selectedServiceCategory = service.Category;
+        _serviceDescription = service.Description;
+        _serviceIcon = service.Icon;
+        _serviceImageKey = service.ImageKey;
+        _servicePrice = service.Price;
+        _serviceOrder = service.DisplayOrder;
+        _serviceIsActive = service.IsActive;
+        _showServiceEditor = true;
+    }
+
+    private void ClearServiceForm()
+    {
+        _serviceId = "";
+        _serviceName = "";
+        _serviceCategory = "";
+        _serviceDescription = "";
+        _serviceIcon = "?";
+        _serviceImageKey = "";
+        _servicePrice = 40000m;
+        _serviceOrder = 0;
+        _serviceIsActive = true;
+    }
+
+    private void OpenNewService()
+    {
+        if (string.IsNullOrWhiteSpace(_selectedServiceCategory))
+        {
+            SetError("Select a service type before adding a service.");
+            return;
+        }
+
+        ClearServiceForm();
+        _serviceCategory = _selectedServiceCategory;
+        _showServiceEditor = true;
+        _status = null;
+        _statusIsError = false;
+    }
+
+    private void CancelServiceEdit()
+    {
+        ClearServiceForm();
+        _showServiceEditor = false;
+    }
+
+    private void SelectServiceCategory(ChangeEventArgs args)
+    {
+        _selectedServiceCategory = args.Value?.ToString() ?? "";
+        ClearServiceForm();
+        _serviceCategory = _selectedServiceCategory;
+        _showServiceEditor = false;
+    }
+
+    private async Task SelectGalleryCategory(ChangeEventArgs args)
+    {
+        _selectedGalleryCategory = args.Value?.ToString() ?? "";
+        _category = _selectedGalleryCategory;
+        _showGalleryEditor = false;
+        CancelGalleryImageEdit();
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(_selectedGalleryCategory))
+            {
+                await LoadAdminImagePageAsync(1);
+            }
+            else
+            {
+                _images = [];
+                _imageTotalCount = 0;
+                _imagePage = 1;
+            }
+            _status = null;
+        }
+        catch (ParlourConfigurationException exception)
+        {
+            Logger.LogError(exception, "Gallery photos could not be loaded because the database is not configured.");
+            _images = [];
+            _imageTotalCount = 0;
+            SetError("Gallery photos are temporarily unavailable.");
+        }
+        catch (ParlourServiceException exception)
+        {
+            Logger.LogError(exception, "Gallery photos for category {Category} could not be loaded.", _selectedGalleryCategory);
+            _images = [];
+            _imageTotalCount = 0;
+            SetError("Gallery photos are temporarily unavailable. Try selecting the category again.");
+        }
+    }
+
+    private void OpenNewGalleryImage()
+    {
+        if (string.IsNullOrWhiteSpace(_selectedGalleryCategory))
+        {
+            SetError("Select a gallery type before adding a photo.");
+            return;
+        }
+
+        _category = _selectedGalleryCategory;
+        _altText = "";
+        _galleryDescription = "";
+        _selectedImage = null;
+        _selectedImagePreview = null;
+        _selectedFileName = null;
+        _showGalleryEditor = true;
+        _status = null;
+        _statusIsError = false;
+    }
+
+    private void CancelGalleryEdit()
+    {
+        _showGalleryEditor = false;
+        _selectedImage = null;
+        _selectedImagePreview = null;
+        _selectedFileName = null;
+        _altText = "";
+    }
+
+    private async Task SaveBusinessProfileAsync()
+        => await SaveProfileAsync("Site settings saved.");
+
+    private async Task SaveProfileAsync(string successMessage)
+    {
+        _busy = true;
+        try
+        {
+            var profile = new BusinessProfile(
+                _businessName.Trim(),
+                _businessPhone.Trim(),
+                _businessEmail.Trim(),
+                _businessAddress.Trim(),
+                _businessCity.Trim(),
+                _businessState.Trim(),
+                _businessWhatsApp.Trim(),
+                _businessInstagram.Trim(),
+                _businessWorkingHours.Trim(),
+                _businessLogoImageKey.Trim())
+            {
+                PageContents = _pageContents
+            };
+            await ParlourService.SaveBusinessProfileAsync(_adminToken, profile, _lifetime.Token);
+            BrandState.Update(profile.BusinessName, _images.FirstOrDefault(image => image.Key == profile.LogoImageKey));
+            _statusIsError = false;
+            _status = successMessage;
+        }
+        catch (ParlourServiceException exception)
+        {
+            Logger.LogError(exception, "The business profile could not be saved.");
+            SetError("We couldn?t save the business profile. Check the details and try again.");
+        }
+        catch (ArgumentException exception)
+        {
+            Logger.LogInformation(exception, "Business or page content was rejected by validation.");
+            SetError(exception.Message);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task SendCustomerEmailAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_emailTo) ||
+            string.IsNullOrWhiteSpace(_emailSubject) ||
+            string.IsNullOrWhiteSpace(_emailBody))
+        {
+            SetError("Enter the customer email, subject and message.");
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            await ParlourService.SendCustomerEmailAsync(
+                _adminToken,
+                _emailTo.Trim(),
+                _emailSubject.Trim(),
+                _emailBody.Trim(),
+                _lifetime.Token);
+            _emailSubject = "";
+            _emailBody = "";
+            _statusIsError = false;
+            _status = "Email sent to the customer.";
+        }
+        catch (ParlourServiceException exception)
+        {
+            Logger.LogError(exception, "An administrator email could not be sent.");
+            SetError("We couldn?t send the email. Check the address and server email configuration.");
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void StartCustomerEmail(string email)
+    {
+        _emailTo = email;
+        _emailSubject = "";
+        _emailBody = "";
+        SelectSection("email");
+    }
+
+    private async Task LoadAdminDataAsync()
+    {
+        _loadingData = true;
+        await InvokeAsync(StateHasChanged);
+        try
+        {
+            _pendingTestimonials = await ParlourService.GetPendingTestimonialsAsync(_adminToken, _lifetime.Token);
+            _publishedTestimonials = await ParlourService.GetPublishedTestimonialsAsync(_adminToken, _lifetime.Token);
+            _demoTestimonials = await ParlourService.GetDemoTestimonialsAsync(_adminToken, _lifetime.Token);
+            _services = await ParlourService.GetAllServicesAsync(_adminToken, _lifetime.Token);
+            _serviceCategories = await ParlourService.GetServiceCategoriesAsync(_adminToken, _lifetime.Token);
+            _galleryCategories = await ParlourService.GetGalleryCategoriesAsync(_adminToken, _lifetime.Token);
+            if (string.IsNullOrWhiteSpace(_selectedServiceCategory) || !_serviceCategories.Any(category => category.Name.Equals(_selectedServiceCategory, StringComparison.OrdinalIgnoreCase)))
+                _selectedServiceCategory = _serviceCategories.FirstOrDefault(category => category.IsActive)?.Name ?? _serviceCategories.FirstOrDefault()?.Name ?? "";
+            if (string.IsNullOrWhiteSpace(_selectedGalleryCategory) || !_galleryCategories.Any(category => category.Key.Equals(_selectedGalleryCategory, StringComparison.OrdinalIgnoreCase)))
+                _selectedGalleryCategory = _galleryCategories.FirstOrDefault(category => category.IsActive)?.Key ?? _galleryCategories.FirstOrDefault()?.Key ?? "";
+            _category = _selectedGalleryCategory;
+            _servicePage = NormalizePage(_servicePage, SelectedServicesCount);
+            _pendingReviewPage = NormalizePage(_pendingReviewPage, _pendingTestimonials.Count);
+            _publishedReviewPage = NormalizePage(_publishedReviewPage, _publishedTestimonials.Count);
+            _demoStoryPage = NormalizePage(_demoStoryPage, _demoTestimonials.Count);
+            _bookingPage = NormalizePage(_bookingPage, _bookings.Count);
+            _messagePage = NormalizePage(_messagePage, _messages.Count);
+            await LoadAdminImagePageAsync(1);
+            _bookings = await ParlourService.GetBookingsAsync(_adminToken, _lifetime.Token);
+            _messages = await ParlourService.GetContactMessagesAsync(_adminToken, _lifetime.Token);
+            _bookingPage = NormalizePage(_bookingPage, _bookings.Count);
+            _messagePage = NormalizePage(_messagePage, _messages.Count);
+            var profile = await ParlourService.GetAdminBusinessProfileAsync(_adminToken, _lifetime.Token);
+            _businessName = profile.BusinessName;
+            _businessPhone = profile.Phone;
+            _businessEmail = profile.Email;
+            _businessAddress = profile.Address;
+            _businessCity = profile.City;
+            _businessState = profile.State;
+            _businessWhatsApp = profile.WhatsApp;
+            _businessInstagram = profile.Instagram;
+            _businessWorkingHours = profile.WorkingHours;
+            _businessLogoImageKey = profile.LogoImageKey;
+            BrandState.Update(profile.BusinessName, _images.FirstOrDefault(image => image.Key == profile.LogoImageKey));
+            _pageContents = profile.PageContents;
+            LoadSelectedPageContent();
+        }
+        finally { _loadingData = false; }
+    }
+
+    private async Task ExecuteHtmlToolAsync(string tool) =>
+        await JS.InvokeVoidAsync("parlourHtmlEditor.execute", "page-html-editor", tool);
+
+    private async Task AddCategoryAsync(string type)
+    {
+        var name = type == "service" ? _newServiceCategory : _newGalleryCategory;
+        try
+        {
+            await ParlourService.AddCategoryAsync(_adminToken, type, name, _lifetime.Token);
+            if (type == "service") { _newServiceCategory = ""; _serviceCategories = await ParlourService.GetServiceCategoriesAsync(_adminToken, _lifetime.Token); _selectedServiceCategory = _serviceCategories.First(category => category.Name.Equals(name.Trim(), StringComparison.OrdinalIgnoreCase)).Name; }
+            else { _newGalleryCategory = ""; _galleryCategories = await ParlourService.GetGalleryCategoriesAsync(_adminToken, _lifetime.Token); _selectedGalleryCategory = _galleryCategories.First(category => category.Name.Equals(name.Trim(), StringComparison.OrdinalIgnoreCase)).Key; _category = _selectedGalleryCategory; await LoadAdminImagePageAsync(1); }
+            SetSuccess("Category added.");
+        }
+        catch (Exception exception) when (exception is ArgumentException or ParlourServiceException) { SetError(exception.Message); }
+    }
+
+    private void BeginCategoryEdit(string type, ParlourCategory category)
+    {
+        _editingCategoryType = type;
+        _editingCategoryKey = category.Key;
+        _editingCategoryOldName = category.Name;
+        _editingCategoryName = category.Name;
+    }
+
+    private void CancelCategoryEdit()
+    {
+        _editingCategoryType = "";
+        _editingCategoryKey = "";
+        _editingCategoryOldName = "";
+        _editingCategoryName = "";
+    }
+
+    private async Task SaveCategoryEditAsync()
+    {
+        var category = (_editingCategoryType == "service" ? _serviceCategories : _galleryCategories).FirstOrDefault(item => item.Key == _editingCategoryKey);
+        if (category is null) return;
+        _busy = true;
+        try
+        {
+            await ParlourService.SaveCategoryAsync(_adminToken, _editingCategoryType, _editingCategoryKey, _editingCategoryOldName, _editingCategoryName, category.IsActive, _lifetime.Token);
+            if (_editingCategoryType == "service")
+            {
+                _services = await ParlourService.GetAllServicesAsync(_adminToken, _lifetime.Token);
+                _serviceCategories = await ParlourService.GetServiceCategoriesAsync(_adminToken, _lifetime.Token);
+                _selectedServiceCategory = _editingCategoryName;
+            }
+            else
+            {
+                _galleryCategories = await ParlourService.GetGalleryCategoriesAsync(_adminToken, _lifetime.Token);
+            }
+            CancelCategoryEdit();
+            SetSuccess("Category updated.");
+        }
+        catch (Exception exception) when (exception is ArgumentException or ParlourServiceException) { SetError(exception.Message); }
+        finally { _busy = false; }
+    }
+
+    private async Task SetCategoryActiveAsync(string type, ParlourCategory category, bool isActive)
+    {
+        _busy = true;
+        try
+        {
+            await ParlourService.SaveCategoryAsync(_adminToken, type, category.Key, category.Name, category.Name, isActive, _lifetime.Token);
+            if (type == "service")
+            {
+                _serviceCategories = await ParlourService.GetServiceCategoriesAsync(_adminToken, _lifetime.Token);
+                _services = await ParlourService.GetAllServicesAsync(_adminToken, _lifetime.Token);
+            }
+            else
+            {
+                _galleryCategories = await ParlourService.GetGalleryCategoriesAsync(_adminToken, _lifetime.Token);
+                if (ActiveSection == "gallery") await LoadAdminImagePageAsync(1);
+            }
+            SetSuccess(isActive ? "Category activated." : "Category deactivated.");
+        }
+        catch (Exception exception) when (exception is ArgumentException or ParlourServiceException) { SetError(exception.Message); }
+        finally { _busy = false; }
+    }
+
+    private async Task DeleteCategoryAsync(string type, string key)
+    {
+        try
+        {
+            await ParlourService.DeleteCategoryAsync(_adminToken, type, key, _lifetime.Token);
+            if (type == "service")
+            {
+                _serviceCategories = await ParlourService.GetServiceCategoriesAsync(_adminToken, _lifetime.Token);
+                if (_selectedServiceCategory == key) _selectedServiceCategory = _serviceCategories.FirstOrDefault(category => category.IsActive)?.Name ?? _serviceCategories.FirstOrDefault()?.Name ?? "";
+            }
+            else
+            {
+                _galleryCategories = await ParlourService.GetGalleryCategoriesAsync(_adminToken, _lifetime.Token);
+                if (_selectedGalleryCategory == key) _selectedGalleryCategory = _galleryCategories.FirstOrDefault(category => category.IsActive)?.Key ?? _galleryCategories.FirstOrDefault()?.Key ?? "";
+                _category = _selectedGalleryCategory;
+            }
+            SetSuccess("Category removed.");
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or ParlourServiceException) { SetError(exception.Message); }
+    }
+
+    private async Task LockAsync()
+    {
+        await JS.InvokeVoidAsync("localStorage.removeItem", AdminSessionStorageKey);
+        if (!string.IsNullOrWhiteSpace(_adminToken))
+        {
+            try
+            {
+                await ParlourService.SignOutAdminAsync(_adminToken, _lifetime.Token);
+            }
+            catch (Exception exception) when (exception is ParlourServiceException or UnauthorizedAccessException)
+            {
+                Logger.LogWarning(exception, "The administrator session could not be revoked remotely.");
+                SetError("The studio was locked locally, but the server could not revoke the session.");
+            }
+        }
+        _authorized = false;
+        BrandState.SetAdminAuthenticated(false);
+        _adminEmail = "";
+        _adminPassword = "";
+        _adminToken = "";
+        _pendingTestimonials = [];
+        _images = [];
+        _imagePage = 1;
+        _imageTotalCount = 0;
+        _services = [];
+        _bookings = [];
+        _messages = [];
+        _pageContents = [];
+    }
+
+    private void SetError(string message)
+    {
+        _statusIsError = true;
+        _status = message;
+    }
+
+    private void SetSuccess(string message)
+    {
+        _statusIsError = false;
+        _status = message;
+    }
+
+    private static bool IsUploadedImage(ParlourImage image) =>
+        image.Key.StartsWith("user-", StringComparison.Ordinal);
+
+    private static string ContentTypeFromFileName(string? fileName) =>
+        Path.GetExtension(fileName ?? string.Empty).ToLowerInvariant() switch
+        {
+            ".jpg" or ".jpeg" => "image/jpeg",
+            ".png" => "image/png",
+            ".webp" => "image/webp",
+            _ => "application/octet-stream"
+        };
+
+    private string CategoryTitle(string category) =>
+        _galleryCategories.FirstOrDefault(item => item.Key == category)?.Name ?? category;
+
+    private static string BookingStatusValue(string status) => status == "Pending" ? "New" : status;
+
+    public void Dispose()
+    {
+        _htmlEditorReference?.Dispose();
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+    }
+}
+

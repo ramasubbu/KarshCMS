@@ -1,0 +1,127 @@
+@page "/tasks"
+@inject AppStateService AppState
+
+<div class="safe-area-container">
+    <div class="container py-2">
+        
+        <div class="d-flex align-items-center justify-content-between mb-4 pt-2">
+            <div>
+                <h3 class="fw-extrabold text-dark mb-1" style="color: #1e5e3a;">@Lang["FarmTasks"]</h3>
+                <p class="text-secondary mb-0 small">@Lang["TasksSub"]</p>
+            </div>
+            <button class="btn btn-green-primary rounded-pill btn-sm px-3" @onclick="OpenAddTaskModal">
+                + @Lang["AddTask"]
+            </button>
+        </div>
+
+        <div class="card border-0 rounded-4 shadow-sm p-4 mb-4 bg-white border-start border-success border-4">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="fw-bold text-dark">@Lang["DailyProgress"]</span>
+                <span class="fw-bold text-success">@CompletedCount / @AppState.Tasks.Count @Lang["Completed"]</span>
+            </div>
+            <div class="progress rounded-pill" style="height: 10px;">
+                <div class="progress-bar bg-success rounded-pill" style="width: @(AppState.Tasks.Count > 0 ? (CompletedCount * 100 / AppState.Tasks.Count) : 0)%"></div>
+            </div>
+        </div>
+
+        <div class="d-flex flex-column gap-3 mb-5">
+            @foreach (var task in AppState.Tasks)
+            {
+                <div class="card border-0 rounded-4 shadow-sm p-4 bg-white">
+                    <div class="d-flex align-items-center justify-content-between">
+                        <div class="d-flex align-items-center gap-3">
+                            <input type="checkbox" 
+                                   class="form-check-input text-success fs-4 cursor-pointer" 
+                                   checked="@task.IsCompleted" 
+                                   @onchange="() => AppState.ToggleTaskCompletion(task.Id)" />
+                            <div>
+                                <h6 class="@(task.IsCompleted ? "text-decoration-line-through text-muted mb-1" : "fw-bold text-dark mb-1")">
+                                    @task.Icon @task.Title
+                                </h6>
+                                <p class="small text-muted mb-0">@task.Subtitle</p>
+                            </div>
+                        </div>
+
+                        <div class="text-end">
+                            <span class="badge bg-light text-secondary border mb-1">@task.Category</span>
+                            <div class="small text-muted">@task.DueDate.ToString("MMM dd")</div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+
+    </div>
+</div>
+
+@if (showAddModal)
+{
+    <div class="modal fade show d-block bg-dark bg-opacity-50" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content rounded-4 border-0 shadow-lg p-3">
+                <div class="modal-header border-bottom-0">
+                    <h5 class="modal-title fw-bold text-success">@Lang["AddTask"]</h5>
+                    <button type="button" class="btn-close" @onclick="CloseAddModal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label fw-bold text-secondary small">@Lang["TaskTitle"]</label>
+                        <input type="text" class="form-control rounded-3" placeholder="e.g., Spray Pesticide" @bind="newTitle" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold text-secondary small">@Lang["Category"]</label>
+                        <select class="form-select rounded-3" @bind="newCategory">
+                            <option value="Irrigation">@Lang["Irrigation"]</option>
+                            <option value="Fertilizer">@Lang["Fertilizer"]</option>
+                            <option value="Spraying">@Lang["Spraying"]</option>
+                            <option value="Tilling">@Lang["Tilling"]</option>
+                            <option value="Harvesting">@Lang["Harvesting"]</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold text-secondary small">@Lang["Description"]</label>
+                        <textarea class="form-control rounded-3" rows="2" placeholder="Details about parcel and instructions..." @bind="newSubtitle"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer border-top-0">
+                    <button type="button" class="btn btn-light rounded-pill px-4" @onclick="CloseAddModal">@Lang["Cancel"]</button>
+                    <button type="button" class="btn btn-green-primary rounded-pill px-4 py-2" @onclick="SaveTask">@Lang["SaveTask"]</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private bool showAddModal = false;
+    private string newTitle = "";
+    private string newSubtitle = "";
+    private string newCategory = "Irrigation";
+
+    private int CompletedCount => AppState.Tasks.Count(t => t.IsCompleted);
+
+    private void OpenAddTaskModal() => showAddModal = true;
+    private void CloseAddModal() => showAddModal = false;
+
+    private void SaveTask()
+    {
+        if (!string.IsNullOrWhiteSpace(newTitle))
+        {
+            AppState.AddFarmTask(new FarmTaskItem
+            {
+                Id = Guid.NewGuid().ToString(),
+                ParcelId = AppState.ActiveParcel?.Id ?? "p-1",
+                Title = newTitle,
+                Subtitle = newSubtitle,
+                Category = newCategory,
+                DueDate = DateTime.Today,
+                IsCompleted = false,
+                Priority = "Medium",
+                Icon = "🌱"
+            });
+            newTitle = "";
+            newSubtitle = "";
+            showAddModal = false;
+        }
+    }
+}

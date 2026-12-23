@@ -1,0 +1,56 @@
+@page "/advisory/seed-calculator"
+@inject NavigationManager Nav
+
+<div class="safe-area-container">
+    <div class="container px-3 py-2" style="max-width: 650px; margin: 0 auto;">
+        
+        <div class="d-flex align-items-center justify-content-between mb-4 pt-2">
+            <button class="btn btn-link p-0 text-dark" @onclick='() => Nav.NavigateTo("advisory")'>
+                <i class="bi bi-arrow-left fs-3"></i>
+            </button>
+            <h4 class="fw-bold text-dark mb-0">@Lang["SeedCalculator"]</h4>
+            <div style="width: 32px;"></div>
+        </div>
+
+        <div class="card border-0 rounded-4 shadow-sm p-4 bg-white mb-4">
+            <div class="mb-3">
+                <label class="form-label small fw-bold text-secondary">@Lang["FarmAreaAcres"]</label>
+                <input type="number" step="0.5" class="form-control" @bind="acres" @bind:event="oninput" />
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label small fw-bold text-secondary">@Lang["TargetCrop"]</label>
+                <select class="form-select" @bind="selectedCrop">
+                    <option value="Wheat">Wheat (GW-322 / Lok-1) - 40 kg/acre</option>
+                    <option value="Paddy">Paddy (IR-64 / MTU-1010) - 15 kg/acre</option>
+                    <option value="Soybean">Soybean (JS-9560) - 30 kg/acre</option>
+                    <option value="Chana">Chana (JG-11) - 35 kg/acre</option>
+                    <option value="Mustard">Mustard (Pusa Jaikisan) - 2 kg/acre</option>
+                </select>
+            </div>
+
+            <div class="p-3 bg-primary-subtle text-primary-emphasis rounded-4 border border-primary">
+                <div class="small text-muted mb-1">@Lang["RecommendedSeedQty"]</div>
+                <div class="display-5 fw-extrabold text-primary">@CalculatedSeedKg kg</div>
+                <div class="small text-secondary mt-1">@Lang["SeedBufferNote"]</div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+@code {
+    private double acres = 2.5;
+    private string selectedCrop = "Wheat";
+
+    private double RatePerAcre => selectedCrop switch
+    {
+        "Paddy" => 15,
+        "Soybean" => 30,
+        "Chana" => 35,
+        "Mustard" => 2,
+        _ => 40
+    };
+
+    private double CalculatedSeedKg => Math.Round(acres * RatePerAcre * 1.05, 1);
+}

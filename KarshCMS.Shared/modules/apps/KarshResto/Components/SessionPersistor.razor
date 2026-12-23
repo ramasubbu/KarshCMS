@@ -1,0 +1,9 @@
+@inject UserSession Session
+
+@code {
+    protected override void OnAfterRender(bool firstRender)
+    {
+        // Who is signed in comes from KarshCMS, so there is nothing to restore in the browser.
+        if (firstRender) Session.CompleteRestoration();
+    }
+}

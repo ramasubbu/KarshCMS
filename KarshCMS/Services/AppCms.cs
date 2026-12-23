@@ -1,14 +1,33 @@
+using KarshCMS.Apps;
 using KarshCMS.Core;
 using KarshCMS.Core.Http;
+using KarshCMS.Core.Products;
 using Microsoft.Extensions.Logging;
 
 namespace KarshCMS.Services
 {
     /// <summary>Runs the whole CMS from KarshCMS.Shared inside this app, with its own database on the device.</summary>
-    public sealed class AppCms(ILogger<AppCms> log)
+    public sealed class AppCms(ILogger<AppCms> log, NativeSignIn signIn)
     {
         private LocalServer? _server;
+        private CmsHost? _cms;
+        public CmsHost Host => _cms ?? throw new InvalidOperationException("The CMS hasn't started yet.");
         public event Action<string>? Downloaded;
+        /// <summary>A product's own application was opened: which one, and at which of its pages.</summary>
+        public event Action<ProductApp, string>? Opened;
+
+        /// <summary>Addresses below /apps/{module} open the product's own window. Everything else is a CMS page.</summary>
+        private async Task Handle(CmsHost cms, HttpContext h)
+        {
+            var product = ProductList.All.FirstOrDefault(a => h.Request.Path == a.Address || h.Request.Path.StartsWith(a.Address + "/"));
+            if (product == null || cms.Sites.Resolve(h.Request.Host) is not { Config.Installed: true } site || !await site.On(product.Module)) { await cms.Handle(h); return; }
+            if (await cms.Who(h) is not var (_, user)) { h.Response.Redirect("/user/login?back=" + Uri.EscapeDataString(h.Request.Path)); return; }
+            if (!user.Can("use " + product.Module)) { h.Response.StatusCode = 403; await h.Response.WriteAsync("Your account can't use this product. Ask an administrator for a role in it."); return; }
+            signIn.Set(site, user);
+            h.Response.ContentType = "text/html; charset=utf-8";
+            await h.Response.WriteAsync($"<!DOCTYPE html><meta name=\"viewport\" content=\"width=device-width\"><title>{product.Title}</title><body style=\"font:16px/1.5 system-ui;display:grid;place-items:center;min-height:90vh\"><a href=\"/\">{product.Title} is open. Go to KarshCMS</a>");
+            Opened?.Invoke(product, h.Request.Path[product.Address.Length..] + h.Request.QueryString);
+        }
 
         /// <summary>Starts the CMS and returns the address of the first page.</summary>
         public Task<string> StartAsync(string page) => Task.Run(() =>
@@ -18,8 +37,8 @@ namespace KarshCMS.Services
 #if WINDOWS
                 KarshCMS.Web.Services.SqlServerDriver.Register();
 #endif
-                var cms = new CmsHost(FileSystem.AppDataDirectory, null, log);
-                var server = new LocalServer(cms.Handle, e => log.LogError(e, "A request failed"), Path.Combine(FileSystem.CacheDirectory, "karsh")) { Downloaded = f => Downloaded?.Invoke(f) };
+                var cms = _cms ??= new CmsHost(FileSystem.AppDataDirectory, null, log);
+                var server = new LocalServer(h => Handle(cms, h), e => log.LogError(e, "A request failed"), Path.Combine(FileSystem.CacheDirectory, "karsh")) { Downloaded = f => Downloaded?.Invoke(f) };
                 server.Start();
                 _server = server;
                 _ = cms.RunCron(CancellationToken.None);

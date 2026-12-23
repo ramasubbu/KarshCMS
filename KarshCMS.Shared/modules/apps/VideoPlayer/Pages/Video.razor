@@ -1,0 +1,98 @@
+@page "/"
+@page "/video"
+@page "/video/{Id?}"
+
+@inject IJSRuntime JS
+@inject KarshCMS.Core.Products.ProductAccount Account
+@inject KarshCMS.Core.Products.IProductExit Exit
+
+@inject Data.VideosData Videos
+<PageTitle>@(video?.Title ?? "Videos")</PageTitle>
+
+@if (all == null)
+{
+    <p role="status">Loading…</p>
+}
+else if (video == null)
+{
+    <h1>No videos yet</h1>
+    <p>@(Account.SignedIn ? "Add the first video and give its address or upload a file." : "Come back soon.")</p>
+    @if (Account.SignedIn) { <button class="btn btn-primary" @onclick='() => Exit.Go("app/video_player?view=records")'>Add a video</button> }
+}
+else
+{
+    <h1 class="h3">@video.Title</h1>
+    <div class="container video-player-wrapper" @key="video.Id">
+        <div class="video-frame">
+            <video style="--plyr-color-main: #8250df" id="player" controls playsinline
+                   poster="@video.PosterLink">
+                <!-- Video files -->
+                @if (video.Links != null)
+                {
+                    @for (int i = 0; i < video.Links.Length; i++)
+                    {
+                        <source src="@video.Links![i].Link" type="@video.Links![i].Type" size="@video.Links![i].Size">
+                    }
+                }
+                <!-- Caption files -->
+                @if (video.Subtitles != null)
+                {
+                    @for (int i = 0; i < video.Subtitles.Length; i++)
+                    {
+                        @if (i == 0)
+                        {
+                            <track kind="captions" label="@video.Subtitles![i].Label" srclang="@video.Subtitles![i].Lang" src="@video.Subtitles[i].Link" default>
+                        }
+                        else
+                        {
+                            <track kind="captions" label="@video.Subtitles![i].Label" srclang="@video.Subtitles![i].Lang" src="@video.Subtitles[i].Link">
+                        }
+                    }
+                }
+                <!-- Fallback for browsers that don't support the <video> element -->
+                @if (video.Links != null && video.Links.Length > 0)
+                {
+                    <a href="@video.Links![0].Link" download>Download</a>
+                }
+            </video>
+            <img class="video-watermark" src="_content/BlazorAppVideoPlayer/images/karshtech-logo.jpeg"
+                 alt="Karsh Technology" aria-hidden="true">
+        </div>
+    </div>
+}
+
+@if (video != null && all is { Count: > 1 })
+{
+    <h2 class="h5 mt-4">More videos</h2>
+    <ul class="list-unstyled d-flex flex-wrap gap-3">
+        @foreach (var v in all.Where(x => x != video))
+        {
+            <li style="width:200px"><a href="video/@v.Id">@if (v.PosterLink != "") { <img src="@v.PosterLink" alt="" style="width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:8px" /> }<span>@v.Title</span></a></li>
+        }
+    </ul>
+}
+
+@code {
+
+    [Parameter]
+    public string? Id { get; set; }
+
+    private List<Models.Video>? all;
+    private Models.Video? video;
+    private int shown = -1;
+    private IJSObjectReference? modulecomponent;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        all = await Videos.AllAsync();
+        video = (int.TryParse(Id, out var id) ? all.FirstOrDefault(x => x.Id == id) : null) ?? all.FirstOrDefault();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (video == null || shown == video.Id) return;
+        shown = video.Id;
+        modulecomponent ??= await JS.InvokeAsync<IJSObjectReference>("import", "./_content/BlazorAppVideoPlayer/js/components/video.js");
+        await modulecomponent.InvokeVoidAsync("LoadCustomPlayer", "#player");
+    }
+}

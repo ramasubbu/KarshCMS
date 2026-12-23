@@ -1,0 +1,114 @@
+@page "/profile"
+@implements IDisposable
+@inject ErpWorkspace Workspace
+@inject ToastService Toasts
+
+<PageTitle>My profile · Karsh ERP</PageTitle>
+<div class="module-heading">
+    <div><div class="eyebrow">ACCOUNT <span class="eyebrow-dot">•</span> PROFILE</div><h1>My profile</h1><p class="page-lede">Update your account details and password.</p></div>
+</div>
+
+@if (!Workspace.IsAuthenticated)
+{
+    <div class="not-found-card"><h2>Sign in required</h2><p>Sign in to manage your profile.</p><a class="btn btn-primary" href="login">Sign in</a></div>
+}
+else
+{
+    <div class="profile-settings-grid">
+        <section class="panel profile-settings-panel">
+            <div class="panel-heading"><div><h2>Profile details</h2><p>Your name and work email used for this account</p></div></div>
+            @if (!string.IsNullOrWhiteSpace(ProfileMessage)) { <div class="auth-success" role="status">@ProfileMessage</div> }
+            @if (!string.IsNullOrWhiteSpace(ProfileError)) { <div class="auth-alert" role="alert">@ProfileError</div> }
+            <form class="settings-form" @onsubmit="SaveProfileAsync" @onsubmit:preventDefault>
+                <label class="form-field"><span>Full name</span><input autocomplete="name" maxlength="180" required @bind="FullName" /></label>
+                <label class="form-field"><span>Work email</span><input type="email" autocomplete="email" maxlength="256" required @bind="Email" /></label>
+                <div class="modal-actions"><button class="btn btn-primary" type="submit" disabled="@SavingProfile">@if (SavingProfile) { <span class="button-spinner" aria-hidden="true"></span><span>Loading...</span> } else { <span>Save profile</span> }</button></div>
+            </form>
+        </section>
+
+        <section class="panel profile-settings-panel">
+            <div class="panel-heading"><div><h2>Change password</h2><p>Use a unique password with at least 12 characters.</p></div></div>
+            @if (!string.IsNullOrWhiteSpace(PasswordMessage)) { <div class="auth-success" role="status">@PasswordMessage</div> }
+            @if (!string.IsNullOrWhiteSpace(PasswordError)) { <div class="auth-alert" role="alert">@PasswordError</div> }
+            <form class="settings-form" @onsubmit="ChangePasswordAsync" @onsubmit:preventDefault>
+                <label class="form-field"><span>Current password</span><input type="password" autocomplete="current-password" required @bind="CurrentPassword" /></label>
+                <label class="form-field"><span>New password</span><input type="password" autocomplete="new-password" minlength="12" required @bind="NewPassword" /></label>
+                <label class="form-field"><span>Confirm new password</span><input type="password" autocomplete="new-password" minlength="12" required @bind="ConfirmPassword" /></label>
+                <div class="modal-actions"><button class="btn btn-primary" type="submit" disabled="@SavingPassword">@if (SavingPassword) { <span class="button-spinner" aria-hidden="true"></span><span>Loading...</span> } else { <span>Change password</span> }</button></div>
+            </form>
+        </section>
+    </div>
+}
+
+@code {
+    private string FullName = "";
+    private string Email = "";
+    private string CurrentPassword = "";
+    private string NewPassword = "";
+    private string ConfirmPassword = "";
+    private string? ProfileMessage;
+    private string? ProfileError;
+    private string? PasswordMessage;
+    private string? PasswordError;
+    private bool SavingProfile;
+    private bool SavingPassword;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Workspace.Changed += OnWorkspaceChanged;
+        await Workspace.InitializeAsync();
+        FullName = Workspace.CurrentUser;
+        Email = Workspace.CurrentEmail;
+    }
+
+    private async Task SaveProfileAsync()
+    {
+        if (SavingProfile) return;
+        SavingProfile = true;
+        ProfileError = null;
+        ProfileMessage = null;
+        try
+        {
+            await Workspace.UpdateProfileAsync(FullName, Email);
+            ProfileMessage = "Your profile was updated.";
+            Toasts.Success("Profile updated successfully.");
+        }
+        catch (InvalidOperationException)
+        {
+            ProfileError = Workspace.LastApiError ?? "Your profile could not be updated.";
+            Toasts.Error(ProfileError);
+        }
+        finally { SavingProfile = false; }
+    }
+
+    private async Task ChangePasswordAsync()
+    {
+        if (SavingPassword) return;
+        PasswordError = null;
+        PasswordMessage = null;
+        if (!string.Equals(NewPassword, ConfirmPassword, StringComparison.Ordinal))
+        {
+            PasswordError = "The new password and confirmation do not match.";
+            Toasts.Error(PasswordError);
+            return;
+        }
+
+        SavingPassword = true;
+        try
+        {
+            await Workspace.ChangePasswordAsync(CurrentPassword, NewPassword);
+            CurrentPassword = NewPassword = ConfirmPassword = "";
+            PasswordMessage = "Your password was changed.";
+            Toasts.Success("Password changed successfully.");
+        }
+        catch (InvalidOperationException)
+        {
+            PasswordError = Workspace.LastApiError ?? "Your password could not be changed.";
+            Toasts.Error(PasswordError);
+        }
+        finally { SavingPassword = false; }
+    }
+
+    private void OnWorkspaceChanged() => InvokeAsync(StateHasChanged);
+    public void Dispose() => Workspace.Changed -= OnWorkspaceChanged;
+}

@@ -1,0 +1,40 @@
+@namespace KarshCMS.Core.Products
+@using Microsoft.AspNetCore.Components
+@using KarshCMS.Core.Engine
+@inject ProductAccount Account
+@inject IServiceProvider Provider
+@inject Microsoft.Extensions.Logging.ILogger<ProductStart> Log
+@* Gets an application ready, then shows its pages. *@
+@if (_ready)
+{
+    @ChildContent
+}
+else if (_problem != "")
+{
+    <div role="alert" style="max-width:34rem;margin:15vh auto;padding:0 1.25rem;font:16px/1.6 system-ui,sans-serif">
+        <h1 style="font-size:1.35rem;margin:0 0 .5rem">@App.Title can't open</h1>
+        <p style="margin:0 0 1rem">@_problem</p>
+        <button type="button" style="min-height:44px;padding:0 1.25rem;border:0;border-radius:8px;background:#0b6e4f;color:#fff;font:inherit;font-weight:600;cursor:pointer" @onclick="Run">Try again</button>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public ProductApp App { get; set; } = null!;
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    private bool _ready;
+    private string _problem = "";
+
+    protected override Task OnInitializedAsync() => Run();
+    private async Task Run()
+    {
+        _problem = "";
+        try
+        {
+            await Account.Load(App.Module);
+            if (!Account.SignedIn && !App.Public) { Account.SignIn(); return; }
+            await App.Start(Provider, Account); _ready = true;
+        }
+        catch (UserError e) { _problem = e.Message; }
+        catch (System.Data.Common.DbException e) { Log.LogError(e, "{App} couldn't get its tables ready", App.Title); _problem = "Its tables couldn't be made ready: " + e.Message; }
+    }
+}

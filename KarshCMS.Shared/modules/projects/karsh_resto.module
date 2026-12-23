@@ -1,0 +1,10 @@
+# Made from the project KarshResto. Its own sign-in tables are not here: every person is a KarshCMS user.
+name: Karsh Resto
+package: Karsh projects
+description: Menu, tables, reservations, orders, parcels, discounts, staff and salary from the KarshResto project.
+home: /apps/karsh_resto
+tagline: Table, kitchen, bill, done.
+
+# The application keeps its own tables, pages and reports: see modules/apps and docs/APPS.md.
+role "Karsh Resto manager" view: *
+role "Karsh Resto staff" view: *

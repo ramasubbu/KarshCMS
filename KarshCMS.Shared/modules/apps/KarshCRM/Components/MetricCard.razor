@@ -1,0 +1,14 @@
+<div class="metric-card">
+    <div class="metric-top"><span>@Label</span><span class="metric-icon @Tone">@Icon</span></div>
+    <div class="metric-value">@Value</div>
+    <div class="metric-foot"><span class="metric-context">@Change</span><span>@Detail</span></div>
+</div>
+
+@code {
+    [Parameter] public string Label { get; set; } = "";
+    [Parameter] public string Value { get; set; } = "";
+    [Parameter] public string Change { get; set; } = "";
+    [Parameter] public string Detail { get; set; } = "";
+    [Parameter] public string Icon { get; set; } = "";
+    [Parameter] public string Tone { get; set; } = "violet";
+}

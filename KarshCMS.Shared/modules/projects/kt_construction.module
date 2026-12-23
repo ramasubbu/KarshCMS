@@ -1,0 +1,1694 @@
+# Made from the project Construction. Its own sign-in tables are not here: every person is a KarshCMS user.
+name: KT Construction
+package: Karsh projects
+description: Projects, sites, estimates, purchasing, stock, work, people, quality, safety, contracts, land and accounts from the KTConstruction project.
+tagline: From enquiry to handover, on one site plan.
+
+entity kcons_core_companies "Core company" "Core companies" title=name group="Setup"
+  name text "Name"
+  legal_name text "Legal name"
+  tax_number text "Tax number"
+  base_currency text "Base currency"
+  logo_document_id int "Logo document"
+  financial_year_start_month int "Financial year start month" default=4
+  is_active bool "Active" default=1
+
+entity kcons_core_branches "Core branch" "Core branches" title=name group="Setup"
+  company ref(kcons_core_companies) "Company" required
+  parent_record ref(kcons_core_branches) "Parent record"
+  code text "Code"
+  name text "Name"
+  kind text "Kind"
+  address long "Address"
+  tax_number text "Tax number"
+  timezone text "Timezone"
+  is_active bool "Active" default=1
+
+entity kcons_core_lookup_types "Core lookup type" "Core lookup types" title=name group="Setup"
+  code text "Code"
+  name text "Name"
+  is_active bool "Active" default=1
+
+entity kcons_core_lookup_values "Core lookup value" "Core lookup values" title=name group="Setup"
+  lookup_type ref(kcons_core_lookup_types) "Lookup type" required
+  parent_record ref(kcons_core_lookup_values) "Parent record"
+  code text "Code"
+  name text "Name"
+  sort_order int "Sort order"
+  attributes long "Attributes"
+  is_active bool "Active" default=1
+
+entity kcons_core_units "Core unit" "Core units" title=name group="Setup"
+  code text "Code"
+  name text "Name"
+  dimension text "Dimension"
+  decimals int "Decimals" default=2
+  is_active bool "Active" default=1
+
+entity kcons_core_taxes "Core tax" "Core taxes" title=name date=valid_from group="Setup"
+  code text "Code"
+  name text "Name"
+  kind text "Kind"
+  rate decimal "Rate"
+  valid_from date "Valid from"
+  valid_to date "Valid to"
+  is_active bool "Active" default=1
+
+entity kcons_core_financial_years "Core financial year" "Core financial years" title=code date=starts_on group="Setup"
+  code text "Code"
+  starts_on date "Starts on"
+  ends_on date "Ends on"
+  is_locked bool "Locked"
+  is_active bool "Active" default=1
+
+entity kcons_core_cost_centres "Core cost centre" "Core cost centres" title=name group="Setup"
+  code text "Code"
+  name text "Name"
+  kind text "Kind"
+  branch ref(kcons_core_branches) "Branch"
+  is_active bool "Active" default=1
+
+entity kcons_core_holidays "Core holiday" "Core holidays" title=name date=holiday_on group="Setup"
+  branch ref(kcons_core_branches) "Branch"
+  holiday_on date "Holiday on"
+  name text "Name"
+  is_active bool "Active" default=1
+
+entity kcons_doc_comments "Doc comment" "Doc comments" title=parent_record group="Drawings and documents"
+  entity_type text "Entity type"
+  entity_id int "Entity"
+  parent_record ref(kcons_doc_comments) "Parent record"
+  body html "Body"
+  is_external bool "External"
+
+entity kcons_crm_customers "CRM customer" "CRM customers" title=name group="Customers"
+  code text "Code"
+  name text "Name"
+  category ref(kcons_core_lookup_values) "Category" required
+  tax_number text "Tax number"
+  email email "Email"
+  phone phone "Phone"
+  billing_address long "Billing address"
+  credit_days int "Credit days"
+  branch ref(kcons_core_branches) "Branch" required
+  is_active bool "Active" default=1
+
+entity kcons_crm_contacts "CRM contact" "CRM contacts" title=name group="Customers"
+  customer ref(kcons_crm_customers) "Customer" required
+  name text "Name"
+  role text "Role"
+  email email "Email"
+  phone phone "Phone"
+  is_primary bool "Primary"
+  is_active bool "Active" default=1
+
+entity kcons_crm_campaigns "CRM campaign" "CRM campaigns" title=name date=starts_on group="Customers"
+  name text "Name"
+  channel text "Channel"
+  starts_on date "Starts on"
+  ends_on date "Ends on"
+  budget money "Budget"
+  is_active bool "Active" default=1
+
+entity kcons_hr_designations "HR designation" "HR designations" title=name group="People and pay"
+  code text "Code"
+  name text "Name"
+  category ref(kcons_core_lookup_values) "Category" required
+  grade text "Grade"
+  is_active bool "Active" default=1
+
+entity kcons_hr_skills "HR skill" "HR skills" title=name group="People and pay"
+  code text "Code"
+  name text "Name"
+  is_active bool "Active" default=1
+
+entity kcons_hr_vacancies "HR vacancy" "HR vacancies" title=designation+needed_by date=needed_by group="People and pay"
+  designation ref(kcons_hr_designations) "Designation" required
+  branch ref(kcons_core_branches) "Branch" required
+  positions int "Positions" default=1
+  needed_by date "Needed by"
+  status status(Open|Active|Inactive) "Status"
+
+entity kcons_hr_shifts "HR shift" "HR shifts" title=name group="People and pay"
+  code text "Code"
+  name text "Name"
+  starts_at time "Starts at"
+  ends_at time "Ends at"
+  break_minutes int "Break minutes"
+  grace_minutes int "Grace minutes"
+  is_active bool "Active" default=1
+
+entity kcons_hr_leave_types "HR leave type" "HR leave types" title=name group="People and pay"
+  code text "Code"
+  name text "Name"
+  is_paid bool "Paid" default=1
+  annual_days decimal "Annual days"
+  carry_forward_days decimal "Carry forward days"
+  is_active bool "Active" default=1
+
+entity kcons_hr_pay_components "HR pay component" "HR pay components" title=name date=valid_from group="People and pay"
+  code text "Code"
+  name text "Name"
+  kind text "Kind"
+  formula text "Formula"
+  is_statutory bool "Statutory"
+  valid_from date "Valid from"
+  valid_to date "Valid to"
+  is_active bool "Active" default=1
+
+entity kcons_est_items "Est item" "Est items" title=name group="Estimates"
+  code text "Code"
+  name text "Name"
+  specification long "Specification"
+  unit ref(kcons_core_units) "Unit" required
+  category ref(kcons_core_lookup_values) "Category" required
+  measurement_formula text "Measurement formula"
+  is_active bool "Active" default=1
+
+entity kcons_est_rate_analyses "Est rate analyse" "Est rate analyses" title=item+valid_from date=valid_from group="Estimates"
+  item ref(kcons_est_items) "Item" required
+  branch ref(kcons_core_branches) "Branch"
+  valid_from date "Valid from"
+  overhead_pct percent "Overhead pct"
+  profit_pct percent "Profit pct"
+  unit_rate decimal "Unit rate"
+  status status(Draft|Active|Inactive) "Status"
+
+entity kcons_pur_vendors "Pur vendor" "Pur vendors" title=name group="Purchasing"
+  code text "Code"
+  name text "Name"
+  category ref(kcons_core_lookup_values) "Category" required
+  tax_number text "Tax number"
+  email email "Email"
+  phone phone "Phone"
+  address long "Address"
+  payment_days int "Payment days"
+  qualification text "Qualification"
+  rating decimal "Rating"
+  bank_details_enc text "Bank details enc"
+  is_active bool "Active" default=1
+
+entity kcons_inv_materials "Inv material" "Inv materials" title=name group="Stores"
+  code text "Code"
+  name text "Name"
+  category ref(kcons_core_lookup_values) "Category" required
+  brand text "Brand"
+  grade text "Grade"
+  specification long "Specification"
+  unit ref(kcons_core_units) "Unit" required
+  tax_code text "Tax code"
+  min_stock decimal "Min stock"
+  max_stock decimal "Max stock"
+  reorder_level decimal "Reorder level"
+  preferred_vendor ref(kcons_pur_vendors) "Preferred vendor"
+  tracks_batch bool "Tracks batch"
+  tracks_serial bool "Tracks serial"
+  tracks_expiry bool "Tracks expiry"
+  is_active bool "Active" default=1
+
+entity kcons_est_rate_lines "Est rate line" "Est rate lines" title=description group="Estimates"
+  analysis ref(kcons_est_rate_analyses) "Analysis" required
+  kind text "Kind"
+  material ref(kcons_inv_materials) "Material"
+  description long "Description"
+  quantity decimal "Quantity"
+  wastage_pct percent "Wastage pct"
+  rate decimal "Rate"
+
+entity kcons_inv_batches "Inv batch" "Inv batches" title=material+expires_on group="Stores"
+  material ref(kcons_inv_materials) "Material" required
+  batch_no text "Batch no"
+  serial_no text "Serial no"
+  expires_on date "Expires on"
+  is_active bool "Active" default=1
+
+entity kcons_sub_subcontractors "Sub subcontractor" "Sub subcontractors" title=name date=licence_valid_until group="Subcontractors"
+  code text "Code"
+  name text "Name"
+  vendor ref(kcons_pur_vendors) "Vendor" required
+  category ref(kcons_core_lookup_values) "Category" required
+  labour_licence_no text "Labour licence no"
+  licence_valid_until date "Licence valid until"
+  insurance_valid_until date "Insurance valid until"
+  rating decimal "Rating"
+  is_active bool "Active" default=1
+
+entity kcons_ast_assets "Ast asset" "Ast assets" title=name date=purchased_on group="Plant and equipment"
+  code text "Code"
+  name text "Name"
+  category ref(kcons_core_lookup_values) "Category" required
+  manufacturer text "Manufacturer"
+  model text "Model"
+  serial_no text "Serial no"
+  ownership text "Ownership"
+  vendor ref(kcons_pur_vendors) "Vendor"
+  purchased_on date "Purchased on"
+  purchase_value money "Purchase value"
+  depreciation_method text "Depreciation method"
+  useful_life_months int "Useful life months"
+  salvage_value money "Salvage value"
+  warranty_until date "Warranty until"
+  insurance_until date "Insurance until"
+  registration_no text "Registration no"
+  registration_until date "Registration until"
+  tag_code text "Tag code"
+  condition_grade text "Condition grade"
+  status status(Available|Active|Inactive) "Status"
+  meter_reading decimal "Meter reading"
+  is_active bool "Active" default=1
+
+entity kcons_ast_rentals "Ast rental" "Ast rentals" title=asset+starts_on date=starts_on group="Plant and equipment"
+  asset ref(kcons_ast_assets) "Asset" required
+  vendor ref(kcons_pur_vendors) "Vendor" required
+  starts_on date "Starts on"
+  due_back_on date "Due back on"
+  returned_on date "Returned on"
+  rate decimal "Rate"
+  rate_period text "Rate period"
+  deposit money "Deposit"
+
+entity kcons_ast_maintenance_plans "Ast maintenance plan" "Ast maintenance plans" title=asset+next_due_on date=next_due_on group="Plant and equipment"
+  asset ref(kcons_ast_assets) "Asset" required
+  task text "Task"
+  every_days int "Every days"
+  every_hours decimal "Every hours"
+  next_due_on date "Next due on"
+  next_due_reading decimal "Next due reading"
+  is_active bool "Active" default=1
+
+entity kcons_fin_accounts "Fin account" "Fin accounts" title=name group="Accounts"
+  parent_record ref(kcons_fin_accounts) "Parent record"
+  code text "Code"
+  name text "Name"
+  kind text "Kind"
+  is_control bool "Control"
+  is_active bool "Active" default=1
+
+entity kcons_fin_journals "Fin journal" "Fin journals" title=number date=posted_on group="Accounts"
+  number auto(FJ-) "Number"
+  posted_on date "Posted on"
+  financial_year ref(kcons_core_financial_years) "Financial year" required
+  branch ref(kcons_core_branches) "Branch" required
+  source_type text "Source type"
+  source_id int "Source"
+  narration long "Narration"
+  reversal_of ref(kcons_fin_journals) "Reversal of"
+  status status(Draft|Active|Inactive) "Status"
+
+entity kcons_hr_payroll_runs "HR payroll run" "HR payroll runs" title=branch+period_start date=period_start group="People and pay"
+  branch ref(kcons_core_branches) "Branch" required
+  period_start date "Period start"
+  period_end date "Period end"
+  kind text "Kind"
+  status status(Draft|Approved|Paid) "Status"
+  journal ref(kcons_fin_journals) "Journal"
+
+entity kcons_qa_checklists "Qa checklist" "Qa checklists" title=name group="Quality"
+  code text "Code"
+  name text "Name"
+  category ref(kcons_core_lookup_values) "Category" required
+  is_active bool "Active" default=1
+
+entity kcons_qa_checklist_items "Qa checklist item" "Qa checklist items" title=text parent=kcons_qa_checklists
+  text long "Text"
+  kind text "Kind"
+  min_value money "Min value"
+  max_value money "Max value"
+  is_critical bool "Critical"
+  sort_order int "Sort order"
+
+entity kcons_core_departments "Core department" "Core departments" title=name group="Setup"
+  parent_record ref(kcons_core_departments) "Parent record"
+  code text "Code"
+  name text "Name"
+  head_employee ref(kcons_hr_employees) "Head employee"
+  is_active bool "Active" default=1
+
+entity kcons_doc_folders "Doc folder" "Doc folders" title=name group="Drawings and documents"
+  parent_record ref(kcons_doc_folders) "Parent record"
+  project ref(kcons_prj_projects) "Project"
+  name text "Name"
+  is_active bool "Active" default=1
+
+entity kcons_doc_documents "Doc document" "Doc documents" title=title group="Drawings and documents"
+  folder ref(kcons_doc_folders) "Folder"
+  category ref(kcons_core_lookup_values) "Category" required
+  title text "Title"
+  number auto(DD-) "Number"
+  project ref(kcons_prj_projects) "Project"
+  confidentiality text "Confidentiality"
+  expires_on date "Expires on"
+  current_version_no int "Current version no" default=1
+
+entity kcons_doc_versions "Doc version" "Doc versions" title=file_name group="Drawings and documents"
+  document ref(kcons_doc_documents) "Document" required
+  version_no int "Version no"
+  file_name text "File name"
+  size_bytes int "Size bytes"
+  sha256 text "Sha256"
+  storage_key text "Storage key"
+
+entity kcons_doc_links "Doc link" "Doc links" title=document group="Drawings and documents"
+  document ref(kcons_doc_documents) "Document" required
+  entity_type text "Entity type"
+  entity_id int "Entity"
+  purpose long "Purpose"
+
+entity kcons_hr_employees "HR employee" "HR employees" title=name date=joined_on group="People and pay"
+  code text "Code"
+  name text "Name"
+  photo_document ref(kcons_doc_documents) "Photo document"
+  phone phone "Phone"
+  email email "Email"
+  address long "Address"
+  emergency_contact text "Emergency contact"
+  branch ref(kcons_core_branches) "Branch" required
+  department ref(kcons_core_departments) "Department"
+  designation ref(kcons_hr_designations) "Designation"
+  manager ref(kcons_hr_employees) "Manager"
+  employment_type text "Employment type"
+  joined_on date "Joined on"
+  left_on date "Left on"
+  status status(Active|Inactive) "Status"
+  subcontractor ref(kcons_sub_subcontractors) "Subcontractor"
+  is_active bool "Active" default=1
+
+entity kcons_crm_leads "CRM lead" "CRM leads" title=name date=next_follow_up_at submit=anonymous cta="Start your project" thanks="Thank you. We have received it." owner group="Customers"
+  number auto(CL-) "Number"
+  customer ref(kcons_crm_customers) "Customer"
+  name text "Name"
+  phone phone "Phone"
+  email email "Email"
+  source ref(kcons_core_lookup_values) "Source" required
+  campaign ref(kcons_crm_campaigns) "Campaign"
+  referred_by_customer ref(kcons_crm_customers) "Referred by customer"
+  service_type ref(kcons_core_lookup_values) "Service type" required
+  owner ref(kcons_hr_employees) "Owner" required
+  budget_min decimal "Budget min"
+  budget_max decimal "Budget max"
+  requirements long "Requirements"
+  location text "Location"
+  status status(New|In progress|Accepted|Closed) "Status" private
+  lost_reason long "Lost reason"
+  next_follow_up_at datetime "Next follow up at"
+  branch ref(kcons_core_branches) "Branch" required
+
+entity kcons_crm_activities "CRM activity" "CRM activities" title=subject date=due_at group="Customers"
+  lead ref(kcons_crm_leads) "Lead"
+  customer ref(kcons_crm_customers) "Customer"
+  kind text "Kind"
+  subject text "Subject"
+  due_at datetime "Due at"
+  done_at datetime "Done at"
+  outcome long "Outcome"
+  owner ref(kcons_hr_employees) "Owner" required
+
+entity kcons_prj_projects "Prj project" "Prj projects" title=name date=planned_start group="Projects"
+  code text "Code"
+  name text "Name"
+  customer ref(kcons_crm_customers) "Customer"
+  lead ref(kcons_crm_leads) "Lead"
+  project_type ref(kcons_core_lookup_values) "Project type" required
+  contract_type ref(kcons_core_lookup_values) "Contract type"
+  branch ref(kcons_core_branches) "Branch" required
+  cost_centre ref(kcons_core_cost_centres) "Cost centre"
+  manager ref(kcons_hr_employees) "Manager"
+  engineer ref(kcons_hr_employees) "Engineer"
+  address long "Address"
+  scope long "Scope"
+  priority select(Normal|Low|High|Urgent) "Priority"
+  planned_start date "Planned start"
+  planned_finish date "Planned finish"
+  actual_start date "Actual start"
+  actual_finish date "Actual finish"
+  forecast_finish date "Forecast finish"
+  contract_value money "Contract value"
+  expected_margin_pct percent "Expected margin pct"
+  status status(Draft|Active|Inactive) "Status"
+  health text "Health"
+
+entity kcons_doc_drawings "Doc drawing" "Doc drawings" title=title group="Drawings and documents"
+  project ref(kcons_prj_projects) "Project" required
+  discipline ref(kcons_core_lookup_values) "Discipline" required
+  number auto(DD-) "Number"
+  title text "Title"
+  kind text "Kind"
+  current_revision ref(kcons_doc_drawing_revisions) "Current revision"
+
+entity kcons_doc_drawing_revisions "Doc drawing revision" "Doc drawing revisions" title=drawing+approved_at date=approved_at group="Drawings and documents"
+  drawing ref(kcons_doc_drawings) "Drawing" required
+  revision text "Revision"
+  document ref(kcons_doc_documents) "Document" required
+  status status(Draft|Active|Inactive) "Status"
+  approved_by user "Approved by"
+  approved_at datetime "Approved at"
+  superseded_at datetime "Superseded at"
+
+entity kcons_doc_drawing_issues "Doc drawing issue" "Doc drawing issues" title=revision+acknowledged_at date=acknowledged_at group="Drawings and documents"
+  revision ref(kcons_doc_drawing_revisions) "Revision" required
+  issued_to_user user "Issued to user"
+  issued_to_party text "Issued to party"
+  purpose long "Purpose"
+  acknowledged_at datetime "Acknowledged at"
+
+entity kcons_doc_bim_issues "Doc BIM issue" "Doc BIM issues" title=title date=entry_date group="Drawings and documents"
+  revision ref(kcons_doc_drawing_revisions) "Revision" required
+  title text "Title"
+  element_ref text "Element ref"
+  severity select(Low|Medium|High|Critical) "Severity"
+  assigned_to user "Assigned to"
+  status status(Open|In progress|On hold|Completed|Closed) "Status"
+  entry_date date "Date" default=today
+
+entity kcons_crm_complaints "CRM complaint" "CRM complaints" title=subject date=resolved_at group="Customers"
+  number auto(CC-) "Number"
+  customer ref(kcons_crm_customers) "Customer" required
+  project ref(kcons_prj_projects) "Project"
+  subject text "Subject"
+  details long "Details"
+  severity select(Low|Medium|High|Critical) "Severity"
+  assigned_to ref(kcons_hr_employees) "Assigned to"
+  status status(Open|In progress|On hold|Completed|Closed) "Status"
+  resolved_at datetime "Resolved at"
+
+entity kcons_crm_feedbacks "CRM feedback" "CRM feedbacks" title=customer+project group="Customers"
+  customer ref(kcons_crm_customers) "Customer" required
+  project ref(kcons_prj_projects) "Project"
+  stage text "Stage"
+  score int "Score"
+  comments long "Comments"
+
+entity kcons_land_properties "Land property" "Land properties" title=name group="Land"
+  number auto(LP-) "Number"
+  name text "Name"
+  survey_number text "Survey number"
+  plot_number text "Plot number"
+  extent decimal "Extent"
+  extent_unit ref(kcons_core_units) "Extent unit"
+  classification ref(kcons_core_lookup_values) "Classification"
+  zoning text "Zoning"
+  address long "Address"
+  latitude decimal "Latitude"
+  longitude decimal "Longitude"
+  road_access text "Road access"
+  has_water bool "Has water"
+  has_electricity bool "Has electricity"
+  market_value money "Market value"
+  asking_price money "Asking price"
+  negotiated_price money "Negotiated price"
+  owner_name text "Owner name"
+  broker_vendor ref(kcons_pur_vendors) "Broker vendor"
+  responsible_employee ref(kcons_hr_employees) "Responsible employee" required
+  status status(Identified|Active|Inactive) "Status"
+  project ref(kcons_prj_projects) "Project"
+
+entity kcons_land_checks "Land check" "Land checks" title=property+due_on date=due_on group="Land"
+  property ref(kcons_land_properties) "Property" required
+  kind text "Kind"
+  assigned_to ref(kcons_hr_employees) "Assigned to"
+  agency text "Agency"
+  due_on date "Due on"
+  completed_on date "Completed on"
+  result text "Result"
+  findings long "Findings"
+  value money "Value"
+
+entity kcons_land_plots "Land plot" "Land plots" title=number group="Land"
+  property ref(kcons_land_properties) "Property" required
+  number auto(LP-) "Number"
+  extent decimal "Extent"
+  unit ref(kcons_core_units) "Unit" required
+  price money "Price"
+  customer ref(kcons_crm_customers) "Customer"
+  status status(Available|Active|Inactive) "Status"
+
+entity kcons_land_leases "Land lease" "Land leases" title=property+starts_on date=starts_on group="Land"
+  property ref(kcons_land_properties) "Property" required
+  plot ref(kcons_land_plots) "Plot"
+  customer ref(kcons_crm_customers) "Customer" required
+  starts_on date "Starts on"
+  ends_on date "Ends on"
+  rent money "Rent"
+  rent_period text "Rent period"
+  deposit money "Deposit"
+  status status(Active|Inactive) "Status"
+
+entity kcons_prj_members "Prj member" "Prj members" title=project+starts_on date=starts_on group="Projects"
+  project ref(kcons_prj_projects) "Project" required
+  employee ref(kcons_hr_employees) "Employee" required
+  starts_on date "Starts on"
+  ends_on date "Ends on"
+
+entity kcons_prj_sites "Prj site" "Prj sites" title=name date=starts_on group="Projects"
+  project ref(kcons_prj_projects) "Project" required
+  code text "Code"
+  name text "Name"
+  address long "Address"
+  latitude decimal "Latitude"
+  longitude decimal "Longitude"
+  geofence_metres int "Geofence metres"
+  area decimal "Area"
+  area_unit ref(kcons_core_units) "Area unit"
+  manager ref(kcons_hr_employees) "Manager"
+  engineer ref(kcons_hr_employees) "Engineer"
+  supervisor ref(kcons_hr_employees) "Supervisor"
+  starts_on date "Starts on"
+  target_finish date "Target finish"
+  status status(Planned|Active|Inactive) "Status"
+
+entity kcons_prj_locations "Prj location" "Prj locations" title=name group="Projects"
+  site ref(kcons_prj_sites) "Site" required
+  parent_record ref(kcons_prj_locations) "Parent record"
+  kind text "Kind"
+  code text "Code"
+  name text "Name"
+  sort_order int "Sort order"
+
+entity kcons_prj_milestones "Prj milestone" "Prj milestones" title=name date=planned_on group="Projects"
+  project ref(kcons_prj_projects) "Project" required
+  name text "Name"
+  planned_on date "Planned on"
+  baseline_on date "Baseline on"
+  achieved_on date "Achieved on"
+  billing_pct percent "Billing pct"
+  status status(Planned|Active|Inactive) "Status"
+
+entity kcons_prj_risks "Prj risk" "Prj risks" title=title group="Projects"
+  project ref(kcons_prj_projects) "Project" required
+  title text "Title"
+  probability int "Probability"
+  impact int "Impact"
+  mitigation long "Mitigation"
+  owner ref(kcons_hr_employees) "Owner"
+  status status(Open|Active|Inactive) "Status"
+
+entity kcons_prj_budgets "Prj budget" "Prj budgets" title=project+approved_at date=approved_at group="Projects"
+  project ref(kcons_prj_projects) "Project" required
+  version int "Version"
+  kind text "Kind"
+  total_amount sum(kcons_prj_budget_lines.amount) "Total amount" money
+  approved_at datetime "Approved at"
+  reason long "Reason"
+  status status(Draft|Active|Inactive) "Status"
+
+entity kcons_prj_changes "Prj change" "Prj changes" title=title date=customer_decided_at group="Projects"
+  number auto(PC-) "Number"
+  project ref(kcons_prj_projects) "Project" required
+  origin text "Origin"
+  title text "Title"
+  description long "Description"
+  cost_impact decimal "Cost impact"
+  revenue_impact decimal "Revenue impact"
+  days_impact int "Days impact"
+  status status(Requested|Pending|Approved|Rejected|Cancelled) "Status"
+  customer_decision text "Customer decision"
+  customer_decided_at datetime "Customer decided at"
+  revised_budget ref(kcons_prj_budgets) "Revised budget"
+
+entity kcons_prj_diary_entries "Prj diary entry" "Prj diary entries" title=site+entry_on date=entry_on group="Projects"
+  site ref(kcons_prj_sites) "Site" required
+  entry_on date "Entry on"
+  weather text "Weather"
+  summary long "Summary"
+  instructions long "Instructions"
+
+entity kcons_prj_visitors "Prj visitor" "Prj visitors" title=name date=in_at group="Projects"
+  site ref(kcons_prj_sites) "Site" required
+  name text "Name"
+  company text "Company"
+  purpose long "Purpose"
+  in_at datetime "In at"
+  out_at datetime "Out at"
+
+entity kcons_prj_checklists "Prj checklist" "Prj checklists" title=title group="Projects"
+  project ref(kcons_prj_projects) "Project" required
+  site ref(kcons_prj_sites) "Site"
+  kind text "Kind"
+  title text "Title"
+  status status(Open|Active|Inactive) "Status"
+
+entity kcons_prj_checklist_items "Prj checklist item" "Prj checklist items" title=responsible+due_on parent=kcons_prj_checklists
+  text long "Text"
+  responsible ref(kcons_hr_employees) "Responsible"
+  due_on date "Due on"
+  done_at datetime "Done at"
+  sort_order int "Sort order"
+
+entity kcons_work_packages "Work package" "Work packages" title=name group="Site work"
+  project ref(kcons_prj_projects) "Project" required
+  parent_record ref(kcons_work_packages) "Parent record"
+  code text "Code"
+  name text "Name"
+  category ref(kcons_core_lookup_values) "Category"
+  weight decimal "Weight"
+  sort_order int "Sort order"
+
+entity kcons_prj_budget_lines "Prj budget line" "Prj budget lines" title=cost_head+wbs parent=kcons_prj_budgets
+  cost_head ref(kcons_core_lookup_values) "Cost head" required
+  wbs ref(kcons_work_packages) "Wbs"
+  amount money "Amount"
+
+entity kcons_work_daily_reports "Work daily report" "Work daily reports" title=site+report_on date=report_on group="Site work"
+  site ref(kcons_prj_sites) "Site" required
+  report_on date "Report on"
+  employee ref(kcons_hr_employees) "Employee" required
+  summary long "Summary"
+  issues long "Issues"
+  next_day_needs long "Next day needs"
+  labour_count int "Labour count"
+  status status(Submitted|Active|Inactive) "Status"
+  verified_by ref(kcons_hr_employees) "Verified by"
+  verified_at datetime "Verified at"
+  client_ref text "Client ref"
+
+entity kcons_hr_employee_skills "HR employee skill" "HR employee skills" title=employee+valid_until date=valid_until group="People and pay"
+  employee ref(kcons_hr_employees) "Employee" required
+  skill ref(kcons_hr_skills) "Skill" required
+  level int "Level"
+  certificate_document ref(kcons_doc_documents) "Certificate document"
+  valid_until date "Valid until"
+
+entity kcons_hr_candidates "HR candidate" "HR candidates" title=name group="People and pay"
+  vacancy ref(kcons_hr_vacancies) "Vacancy"
+  name text "Name"
+  phone phone "Phone"
+  email email "Email"
+  stage text "Stage"
+  offered_salary money "Offered salary"
+  employee ref(kcons_hr_employees) "Employee"
+
+entity kcons_hr_interviews "HR interview" "HR interviews" title=candidate+scheduled_at date=scheduled_at group="People and pay"
+  candidate ref(kcons_hr_candidates) "Candidate" required
+  scheduled_at datetime "Scheduled at"
+  interviewer ref(kcons_hr_employees) "Interviewer" required
+  result text "Result"
+  remarks long "Remarks"
+
+entity kcons_hr_movements "HR movement" "HR movements" title=employee+effective_on date=effective_on group="People and pay"
+  employee ref(kcons_hr_employees) "Employee" required
+  kind text "Kind"
+  effective_on date "Effective on"
+  from_values long "From values"
+  to_values long "To values"
+  remarks long "Remarks"
+
+entity kcons_hr_shift_rosters "HR shift roster" "HR shift rosters" title=employee+starts_on date=starts_on group="People and pay"
+  employee ref(kcons_hr_employees) "Employee" required
+  shift ref(kcons_hr_shifts) "Shift" required
+  site ref(kcons_prj_sites) "Site"
+  starts_on date "Starts on"
+  ends_on date "Ends on"
+
+entity kcons_hr_teams "HR team" "HR teams" title=name group="People and pay"
+  code text "Code"
+  name text "Name"
+  leader ref(kcons_hr_employees) "Leader"
+  site ref(kcons_prj_sites) "Site"
+  is_active bool "Active" default=1
+
+entity kcons_hr_team_members "HR team member" "HR team members" title=employee+joined_on parent=kcons_hr_teams
+  employee ref(kcons_hr_employees) "Employee" required
+  joined_on date "Joined on"
+  left_on date "Left on"
+
+entity kcons_hr_attendance "HR attendance" "HR attendance" title=employee+work_on date=work_on group="People and pay"
+  employee ref(kcons_hr_employees) "Employee" required
+  work_on date "Work on"
+  site ref(kcons_prj_sites) "Site"
+  shift ref(kcons_hr_shifts) "Shift"
+  in_at datetime "In at"
+  out_at datetime "Out at"
+  source text "Source"
+  in_latitude decimal "In latitude"
+  in_longitude decimal "In longitude"
+  worked_minutes int "Worked minutes"
+  overtime_minutes int "Overtime minutes"
+  day_status status(Present|Absent|Late|Half day|On leave) "Day status"
+  approved_by ref(kcons_hr_employees) "Approved by"
+  client_ref text "Client ref"
+
+entity kcons_hr_attendance_corrections "HR attendance correction" "HR attendance corrections" title=attendance+requested_in_at date=requested_in_at group="People and pay"
+  attendance ref(kcons_hr_attendance) "Attendance" required
+  requested_in_at datetime "Requested in at"
+  requested_out_at datetime "Requested out at"
+  reason long "Reason"
+  status status(Requested|Present|Absent|Late|Half day|On leave) "Status"
+
+entity kcons_hr_leave_requests "HR leave request" "HR leave requests" title=employee+from_on date=from_on group="People and pay"
+  employee ref(kcons_hr_employees) "Employee" required
+  leave_type ref(kcons_hr_leave_types) "Leave type" required
+  from_on date "From on"
+  to_on date "To on"
+  days decimal "Days"
+  reason long "Reason"
+  status status(Requested|Open|In progress|On hold|Completed|Closed) "Status"
+  decided_by ref(kcons_hr_employees) "Decided by"
+
+entity kcons_hr_leave_ledgers "HR leave ledger" "HR leave ledgers" title=employee+entry_on date=entry_on group="People and pay"
+  employee ref(kcons_hr_employees) "Employee" required
+  leave_type ref(kcons_hr_leave_types) "Leave type" required
+  entry_on date "Entry on"
+  days decimal "Days"
+  request ref(kcons_hr_leave_requests) "Request"
+  remarks long "Remarks"
+
+entity kcons_hr_salary_structure "HR salary structure" "HR salary structure" title=employee+valid_from date=valid_from group="People and pay"
+  employee ref(kcons_hr_employees) "Employee" required
+  wage_type text "Wage type"
+  valid_from date "Valid from"
+  valid_to date "Valid to"
+
+entity kcons_hr_salary_lines "HR salary line" "HR salary lines" title=structure+component group="People and pay"
+  structure ref(kcons_hr_salary_structure) "Structure" required
+  component ref(kcons_hr_pay_components) "Component" required
+  amount money "Amount"
+  percentage percent "Percentage"
+
+entity kcons_hr_loans "HR loan" "HR loans" title=employee+starts_on date=starts_on group="People and pay"
+  employee ref(kcons_hr_employees) "Employee" required
+  amount money "Amount"
+  instalment decimal "Instalment"
+  balance money "Balance"
+  starts_on date "Starts on"
+  status status(Active|Inactive) "Status"
+
+entity kcons_hr_payslips "HR payslip" "HR payslips" title=run+employee group="People and pay" printtitle="HR payslip"
+  run ref(kcons_hr_payroll_runs) "Run" required
+  employee ref(kcons_hr_employees) "Employee" required
+  paid_days decimal "Paid days"
+  gross decimal "Gross"
+  deductions money "Deductions"
+  net decimal "Net"
+
+entity kcons_hr_payslip_lines "HR payslip line" "HR payslip lines" title=component+project parent=kcons_hr_payslips
+  component ref(kcons_hr_pay_components) "Component" required
+  amount money "Amount"
+  project ref(kcons_prj_projects) "Project"
+
+entity kcons_hr_trainings "HR training" "HR trainings" title=title date=held_on group="People and pay"
+  title text "Title"
+  kind text "Kind"
+  held_on date "Held on"
+  trainer text "Trainer"
+  site ref(kcons_prj_sites) "Site"
+
+entity kcons_hr_training_attendees "HR training attendee" "HR training attendees" title=employee+valid_until parent=kcons_hr_trainings
+  employee ref(kcons_hr_employees) "Employee" required
+  result text "Result"
+  valid_until date "Valid until"
+
+entity kcons_hr_appraisals "HR appraisal" "HR appraisals" title=employee+period_start date=period_start group="People and pay"
+  employee ref(kcons_hr_employees) "Employee" required
+  period_start date "Period start"
+  period_end date "Period end"
+  output_score decimal "Output score"
+  quality_score decimal "Quality score"
+  attendance_score decimal "Attendance score"
+  safety_score decimal "Safety score"
+  reviewer ref(kcons_hr_employees) "Reviewer" required
+  feedback long "Feedback"
+  status status(Draft|Active|Inactive) "Status"
+
+entity kcons_est_estimates "Est estimate" "Est estimates" title=number group="Estimates"
+  number auto(EE-) "Number"
+  revision int "Revision" default=1
+  lead ref(kcons_crm_leads) "Lead"
+  project ref(kcons_prj_projects) "Project"
+  title text "Title"
+  contingency_pct percent "Contingency pct"
+  overhead_pct percent "Overhead pct"
+  profit_pct percent "Profit pct"
+  cost_amount money "Cost amount"
+  sell_amount money "Sell amount"
+  status status(Draft|Sent|Accepted|Rejected|Expired) "Status"
+
+entity kcons_crm_quotations "CRM quotation" "CRM quotations" title=number date=valid_until group="Customers"
+  number auto(CQ-) "Number"
+  revision int "Revision" default=1
+  lead ref(kcons_crm_leads) "Lead"
+  customer ref(kcons_crm_customers) "Customer"
+  estimate ref(kcons_est_estimates) "Estimate"
+  valid_until date "Valid until"
+  net_amount money "Net amount"
+  tax_amount money "Tax amount"
+  total_amount money "Total amount"
+  status status(Draft|Sent|Accepted|Rejected|Expired) "Status"
+
+entity kcons_est_boqs "Est BOQ" "Est boqs" title=name group="Estimates"
+  estimate ref(kcons_est_estimates) "Estimate"
+  project ref(kcons_prj_projects) "Project"
+  version int "Version" default=1
+  is_template bool "Template"
+  name text "Name"
+  status status(Draft|Active|Inactive) "Status"
+
+entity kcons_est_boq_items "Est BOQ item" "Est BOQ items" title=number parent=kcons_est_boqs
+  parent_record ref(kcons_est_boq_items) "Parent record"
+  item ref(kcons_est_items) "Item"
+  number text "Number"
+  description long "Description"
+  unit ref(kcons_core_units) "Unit"
+  quantity decimal "Quantity"
+  cost_rate decimal "Cost rate"
+  sell_rate decimal "Sell rate"
+  sort_order int "Sort order"
+
+entity kcons_inv_stores "Inv store" "Inv stores" title=name group="Stores"
+  code text "Code"
+  name text "Name"
+  kind text "Kind"
+  branch ref(kcons_core_branches) "Branch" required
+  site ref(kcons_prj_sites) "Site"
+  keeper ref(kcons_hr_employees) "Keeper"
+  is_active bool "Active" default=1
+
+entity kcons_inv_stock_balances "Inv stock balance" "Inv stock balances" title=store+material group="Stores"
+  store ref(kcons_inv_stores) "Store" required
+  material ref(kcons_inv_materials) "Material" required
+  batch ref(kcons_inv_batches) "Batch" required
+  on_hand decimal "On hand"
+  reserved decimal "Reserved"
+  average_cost money "Average cost"
+
+entity kcons_inv_requests "Inv request" "Inv requests" title=number date=needed_on group="Stores"
+  number auto(IR-) "Number"
+  site ref(kcons_prj_sites) "Site" required
+  requested_by ref(kcons_hr_employees) "Requested by" required
+  needed_on date "Needed on"
+  status status(Requested|Open|In progress|On hold|Completed|Closed) "Status"
+  remarks long "Remarks"
+  client_ref text "Client ref"
+
+entity kcons_inv_issues "Inv issue" "Inv issues" title=number date=issued_on group="Stores"
+  number auto(II-) "Number"
+  kind text "Kind"
+  from_store ref(kcons_inv_stores) "From store"
+  to_store ref(kcons_inv_stores) "To store"
+  site ref(kcons_prj_sites) "Site"
+  received_by ref(kcons_hr_employees) "Received by"
+  issued_on date "Issued on"
+  status status(Draft|Open|In progress|On hold|Completed|Closed) "Status"
+
+entity kcons_inv_counts "Inv count" "Inv counts" title=number date=counted_on group="Stores"
+  number auto(IC-) "Number"
+  store ref(kcons_inv_stores) "Store" required
+  counted_on date "Counted on"
+  status status(Draft|Active|Inactive) "Status"
+
+entity kcons_inv_count_lines "Inv count line" "Inv count lines" title=material+batch parent=kcons_inv_counts
+  material ref(kcons_inv_materials) "Material" required
+  batch ref(kcons_inv_batches) "Batch"
+  book_quantity decimal "Book quantity"
+  counted_quantity decimal "Counted quantity"
+  reason long "Reason"
+
+entity kcons_pur_requisitions "Pur requisition" "Pur requisitions" title=number date=needed_on group="Purchasing"
+  number auto(PR-) "Number"
+  project ref(kcons_prj_projects) "Project"
+  site ref(kcons_prj_sites) "Site"
+  needed_on date "Needed on"
+  status status(Draft|Approved|Ordered|Received|Cancelled) "Status"
+  reason long "Reason"
+
+entity kcons_pur_rfqs "Pur RFQ" "Pur rfqs" title=number date=due_at group="Purchasing"
+  number auto(PR-) "Number"
+  requisition ref(kcons_pur_requisitions) "Requisition"
+  due_at datetime "Due at"
+  status status(Draft|Active|Inactive) "Status"
+
+entity kcons_pur_rfq_vendors "Pur RFQ vendor" "Pur RFQ vendors" title=rfq+sent_at date=sent_at group="Purchasing"
+  rfq ref(kcons_pur_rfqs) "RFQ" required
+  vendor ref(kcons_pur_vendors) "Vendor" required
+  sent_at datetime "Sent at"
+
+entity kcons_pur_quotes "Pur quote" "Pur quotes" title=reference date=valid_until group="Purchasing"
+  rfq ref(kcons_pur_rfqs) "RFQ" required
+  vendor ref(kcons_pur_vendors) "Vendor" required
+  reference text "Reference"
+  valid_until date "Valid until"
+  delivery_days int "Delivery days"
+  freight decimal "Freight"
+  total_amount money "Total amount"
+  status status(Received|Draft|Sent|Accepted|Rejected|Expired) "Status"
+  selection_reason long "Selection reason"
+
+entity kcons_pur_orders "Pur order" "Pur orders" title=number date=ordered_on group="Purchasing" printtitle="Pur order"
+  number auto(PO-) "Number"
+  revision int "Revision" default=1
+  vendor ref(kcons_pur_vendors) "Vendor" required
+  quote ref(kcons_pur_quotes) "Quote"
+  project ref(kcons_prj_projects) "Project"
+  deliver_to_store ref(kcons_inv_stores) "Deliver to store" required
+  ordered_on date "Ordered on"
+  expected_on date "Expected on"
+  net_amount money "Net amount"
+  tax_amount money "Tax amount"
+  total_amount money "Total amount"
+  terms long "Terms"
+  status status(Draft|Pending|Confirmed|Processing|Completed|Cancelled) "Status"
+
+entity kcons_pur_receipts "Pur receipt" "Pur receipts" title=number date=received_on group="Purchasing" printtitle="Pur receipt"
+  number auto(PR-) "Number"
+  order ref(kcons_pur_orders) "Order" required
+  store ref(kcons_inv_stores) "Store" required
+  received_on date "Received on"
+  delivery_note long "Delivery note"
+  vehicle text "Vehicle"
+  status status(Draft|Pending|Paid|Failed|Refunded) "Status"
+
+entity kcons_pur_vendor_reviews "Pur vendor review" "Pur vendor reviews" title=vendor+order group="Purchasing"
+  vendor ref(kcons_pur_vendors) "Vendor" required
+  order ref(kcons_pur_orders) "Order"
+  delivery_score int "Delivery score"
+  quality_score int "Quality score"
+  price_score int "Price score"
+  remarks long "Remarks"
+
+entity kcons_ast_requests "Ast request" "Ast requests" title=number date=from_on group="Plant and equipment"
+  number auto(AR-) "Number"
+  site ref(kcons_prj_sites) "Site" required
+  category ref(kcons_core_lookup_values) "Category" required
+  from_on date "From on"
+  to_on date "To on"
+  quantity int "Quantity" default=1
+  requested_by ref(kcons_hr_employees) "Requested by" required
+  status status(Requested|Open|In progress|On hold|Completed|Closed) "Status"
+
+entity kcons_ast_maintenance_jobs "Ast maintenance job" "Ast maintenance jobs" title=number date=reported_at group="Plant and equipment"
+  number auto(AMJ-) "Number"
+  asset ref(kcons_ast_assets) "Asset" required
+  plan ref(kcons_ast_maintenance_plans) "Plan"
+  kind text "Kind"
+  reported_at datetime "Reported at"
+  started_at datetime "Started at"
+  finished_at datetime "Finished at"
+  technician ref(kcons_hr_employees) "Technician"
+  vendor ref(kcons_pur_vendors) "Vendor"
+  cost money "Cost"
+  findings long "Findings"
+  status status(Open|In progress|On hold|Completed|Closed) "Status"
+
+entity kcons_ast_inspections "Ast inspection" "Ast inspections" title=asset+inspected_on date=inspected_on group="Plant and equipment"
+  asset ref(kcons_ast_assets) "Asset" required
+  inspected_on date "Inspected on"
+  inspector ref(kcons_hr_employees) "Inspector" required
+  condition_grade text "Condition grade"
+  remarks long "Remarks"
+
+entity kcons_fin_journal_lines "Fin journal line" "Fin journal lines" title=account+cost_centre parent=kcons_fin_journals
+  account ref(kcons_fin_accounts) "Account" required
+  debit money "Debit"
+  credit money "Credit"
+  cost_centre ref(kcons_core_cost_centres) "Cost centre"
+  project ref(kcons_prj_projects) "Project"
+  site ref(kcons_prj_sites) "Site"
+  cost_head ref(kcons_core_lookup_values) "Cost head"
+  customer ref(kcons_crm_customers) "Customer"
+  vendor ref(kcons_pur_vendors) "Vendor"
+  employee ref(kcons_hr_employees) "Employee"
+
+entity kcons_fin_bank_accounts "Fin bank account" "Fin bank accounts" title=name group="Accounts"
+  account ref(kcons_fin_accounts) "Account" required
+  name text "Name"
+  kind text "Kind"
+  site ref(kcons_prj_sites) "Site"
+  custodian ref(kcons_hr_employees) "Custodian"
+  number_enc text "Number enc"
+  is_active bool "Active" default=1
+
+entity kcons_fin_customer_invoices "Fin customer invoice" "Fin customer invoices" title=number date=invoiced_on group="Accounts" printtitle="Fin customer invoice"
+  number auto(FCI-) "Number"
+  kind text "Kind"
+  customer ref(kcons_crm_customers) "Customer" required
+  project ref(kcons_prj_projects) "Project"
+  milestone ref(kcons_prj_milestones) "Milestone"
+  change ref(kcons_prj_changes) "Change"
+  invoiced_on date "Invoiced on"
+  due_on date "Due on"
+  net decimal "Net"
+  tax money "Tax"
+  retention decimal "Retention"
+  total sum(kcons_fin_customer_invoice_lines.amount) "Total" money
+  settled decimal "Settled"
+  status status(Draft|Sent|Part paid|Paid|Overdue|Cancelled) "Status"
+  journal ref(kcons_fin_journals) "Journal"
+
+entity kcons_fin_customer_invoice_lines "Fin customer invoice line" "Fin customer invoice lines" title=description parent=kcons_fin_customer_invoices
+  boq_item ref(kcons_est_boq_items) "BOQ item"
+  description long "Description"
+  quantity decimal "Quantity"
+  rate decimal "Rate"
+  amount formula(round(quantity * rate, 2)) "Amount" money
+  tax ref(kcons_core_taxes) "Tax"
+  tax_code text "Tax code"
+
+entity kcons_fin_receipts "Fin receipt" "Fin receipts" title=number date=received_on group="Accounts"
+  number auto(FR-) "Number"
+  customer ref(kcons_crm_customers) "Customer" required
+  project ref(kcons_prj_projects) "Project"
+  bank_account ref(kcons_fin_bank_accounts) "Bank account" required
+  received_on date "Received on"
+  amount money "Amount"
+  method text "Method"
+  reference text "Reference"
+  is_advance bool "Advance"
+  status status(Draft|Pending|Paid|Failed|Refunded) "Status"
+  journal ref(kcons_fin_journals) "Journal"
+
+entity kcons_fin_vendor_bills "Fin vendor bill" "Fin vendor bills" title=number date=billed_on group="Accounts" printtitle="Fin vendor bill"
+  number auto(FVB-) "Number"
+  kind text "Kind"
+  vendor ref(kcons_pur_vendors) "Vendor" required
+  vendor_reference text "Vendor reference"
+  order ref(kcons_pur_orders) "Order"
+  project ref(kcons_prj_projects) "Project"
+  billed_on date "Billed on"
+  due_on date "Due on"
+  net decimal "Net"
+  tax money "Tax"
+  withheld decimal "Withheld"
+  total sum(kcons_fin_vendor_bill_lines.amount) "Total" money
+  settled decimal "Settled"
+  match_status select(Unmatched|Draft|Sent|Part paid|Paid|Overdue|Cancelled) "Match status"
+  status status(Draft|Sent|Part paid|Paid|Overdue|Cancelled) "Status"
+  journal ref(kcons_fin_journals) "Journal"
+
+entity kcons_fin_payments "Fin payment" "Fin payments" title=number date=paid_on group="Accounts"
+  number auto(FP-) "Number"
+  payee_type text "Payee type"
+  vendor ref(kcons_pur_vendors) "Vendor"
+  employee ref(kcons_hr_employees) "Employee"
+  bank_account ref(kcons_fin_bank_accounts) "Bank account" required
+  paid_on date "Paid on"
+  amount money "Amount"
+  method text "Method"
+  reference text "Reference"
+  status status(Draft|Pending|Paid|Failed|Refunded) "Status"
+  journal ref(kcons_fin_journals) "Journal"
+
+entity kcons_land_payments "Land payment" "Land payments" title=property+due_on date=due_on group="Land"
+  property ref(kcons_land_properties) "Property" required
+  kind text "Kind"
+  due_on date "Due on"
+  amount money "Amount"
+  payment ref(kcons_fin_payments) "Payment"
+  status status(Planned|Pending|Paid|Failed|Refunded) "Status"
+
+entity kcons_fin_allocations "Fin allocation" "Fin allocations" title=receipt+payment group="Accounts"
+  receipt ref(kcons_fin_receipts) "Receipt"
+  payment ref(kcons_fin_payments) "Payment"
+  customer_invoice ref(kcons_fin_customer_invoices) "Customer invoice"
+  vendor_bill ref(kcons_fin_vendor_bills) "Vendor bill"
+  amount money "Amount"
+
+entity kcons_fin_expense_claims "Fin expense claim" "Fin expense claims" title=number date=spent_on group="Accounts"
+  number auto(FEC-) "Number"
+  employee ref(kcons_hr_employees) "Employee" required
+  project ref(kcons_prj_projects) "Project"
+  site ref(kcons_prj_sites) "Site"
+  cost_head ref(kcons_core_lookup_values) "Cost head" required
+  spent_on date "Spent on"
+  amount money "Amount"
+  description long "Description"
+  status status(Submitted|Pending|Approved|Rejected|Cancelled) "Status"
+  payment ref(kcons_fin_payments) "Payment"
+
+entity kcons_fin_commitments "Fin commitment" "Fin commitments" title=project+cost_head group="Accounts"
+  project ref(kcons_prj_projects) "Project" required
+  cost_head ref(kcons_core_lookup_values) "Cost head" required
+  source_type text "Source type"
+  source_id int "Source"
+  amount money "Amount"
+  released decimal "Released"
+
+entity kcons_fin_forecasts "Fin forecast" "Fin forecasts" title=project+forecast_on date=forecast_on group="Accounts"
+  project ref(kcons_prj_projects) "Project" required
+  forecast_on date "Forecast on"
+  cost_head ref(kcons_core_lookup_values) "Cost head" required
+  cost_to_complete decimal "Cost to complete"
+  revenue_to_bill decimal "Revenue to bill"
+  basis text "Basis"
+
+entity kcons_qa_plans "Qa plan" "Qa plans" title=project+work_category group="Quality"
+  project ref(kcons_prj_projects) "Project" required
+  work_category ref(kcons_core_lookup_values) "Work category" required
+  checklist ref(kcons_qa_checklists) "Checklist" required
+  stage text "Stage"
+
+entity kcons_hse_risk_assessments "Hse risk assessment" "Hse risk assessments" title=number date=valid_until group="Safety"
+  number auto(HRA-) "Number"
+  project ref(kcons_prj_projects) "Project" required
+  site ref(kcons_prj_sites) "Site"
+  activity text "Activity"
+  method_statement long "Method statement"
+  status status(Draft|Active|Inactive) "Status"
+  valid_until date "Valid until"
+
+entity kcons_hse_risk_lines "Hse risk line" "Hse risk lines" title=assessment+responsible group="Safety"
+  assessment ref(kcons_hse_risk_assessments) "Assessment" required
+  hazard text "Hazard"
+  likelihood int "Likelihood"
+  severity int "Severity"
+  control long "Control"
+  responsible ref(kcons_hr_employees) "Responsible"
+  residual_score int "Residual score"
+
+entity kcons_hse_inspections "Hse inspection" "Hse inspections" title=number date=held_at group="Safety"
+  number auto(HI-) "Number"
+  kind text "Kind"
+  site ref(kcons_prj_sites) "Site" required
+  held_at datetime "Held at"
+  conducted_by ref(kcons_hr_employees) "Conducted by" required
+  summary long "Summary"
+  score decimal "Score"
+
+entity kcons_hse_incidents "Hse incident" "Hse incidents" title=number date=occurred_at group="Safety"
+  number auto(HI-) "Number"
+  kind text "Kind"
+  site ref(kcons_prj_sites) "Site" required
+  occurred_at datetime "Occurred at"
+  severity select(Low|Medium|High|Critical) "Severity"
+  description long "Description"
+  injured_employee ref(kcons_hr_employees) "Injured employee"
+  lost_days int "Lost days"
+  root_cause long "Root cause"
+  status status(Reported|Open|In progress|On hold|Completed|Closed) "Status"
+  client_ref text "Client ref"
+
+entity kcons_hse_actions "Hse action" "Hse actions" title=description date=due_on group="Safety"
+  incident ref(kcons_hse_incidents) "Incident"
+  inspection ref(kcons_hse_inspections) "Inspection"
+  description long "Description"
+  owner ref(kcons_hr_employees) "Owner" required
+  due_on date "Due on"
+  done_at datetime "Done at"
+  verified_by ref(kcons_hr_employees) "Verified by"
+
+entity kcons_hse_ppe_issues "Hse PPE issue" "Hse PPE issues" title=employee+issued_on date=issued_on group="Safety"
+  employee ref(kcons_hr_employees) "Employee" required
+  material ref(kcons_inv_materials) "Material" required
+  quantity int "Quantity"
+  issued_on date "Issued on"
+  replace_on date "Replace on"
+
+entity kcons_hse_waste_logs "Hse waste log" "Hse waste logs" title=site+disposed_on date=disposed_on group="Safety"
+  site ref(kcons_prj_sites) "Site" required
+  kind text "Kind"
+  quantity decimal "Quantity"
+  unit ref(kcons_core_units) "Unit" required
+  disposed_on date "Disposed on"
+  method text "Method"
+  agency text "Agency"
+
+entity kcons_hse_emergency_contacts "Hse emergency contact" "Hse emergency contacts" title=name group="Safety"
+  site ref(kcons_prj_sites) "Site" required
+  kind text "Kind"
+  name text "Name"
+  phone phone "Phone"
+  instructions long "Instructions"
+  is_active bool "Active" default=1
+
+entity kcons_con_contracts "Con contract" "Con contracts" title=title date=signed_on group="Contracts"
+  number auto(CC-) "Number"
+  kind text "Kind"
+  title text "Title"
+  customer ref(kcons_crm_customers) "Customer"
+  vendor ref(kcons_pur_vendors) "Vendor"
+  employee ref(kcons_hr_employees) "Employee"
+  project ref(kcons_prj_projects) "Project"
+  property ref(kcons_land_properties) "Property"
+  signed_on date "Signed on"
+  starts_on date "Starts on"
+  ends_on date "Ends on"
+  value money "Value"
+  retention_pct percent "Retention pct"
+  penalty_terms long "Penalty terms"
+  payment_terms long "Payment terms"
+  owner ref(kcons_hr_employees) "Owner" required
+  status status(Draft|Active|Inactive) "Status"
+
+entity kcons_sub_work_orders "Sub work order" "Sub work orders" title=number date=starts_on group="Subcontractors" printtitle="Sub work order"
+  number auto(SWO-) "Number"
+  subcontractor ref(kcons_sub_subcontractors) "Subcontractor" required
+  project ref(kcons_prj_projects) "Project" required
+  site ref(kcons_prj_sites) "Site"
+  contract ref(kcons_con_contracts) "Contract"
+  payment_model text "Payment model"
+  starts_on date "Starts on"
+  ends_on date "Ends on"
+  value money "Value"
+  retention_pct percent "Retention pct"
+  advance_amount money "Advance amount"
+  material_by text "Material by"
+  status status(Draft|Pending|Confirmed|Processing|Completed|Cancelled) "Status"
+
+entity kcons_work_items "Work item" "Work items" title=number date=planned_start group="Site work"
+  number auto(WI-) "Number"
+  package ref(kcons_work_packages) "Package" required
+  site ref(kcons_prj_sites) "Site" required
+  location ref(kcons_prj_locations) "Location"
+  category ref(kcons_core_lookup_values) "Category" required
+  description long "Description"
+  boq_item ref(kcons_est_boq_items) "BOQ item"
+  drawing_revision ref(kcons_doc_drawing_revisions) "Drawing revision"
+  unit ref(kcons_core_units) "Unit"
+  progress_method text "Progress method"
+  planned_quantity decimal "Planned quantity"
+  planned_cost money "Planned cost"
+  planned_hours decimal "Planned hours"
+  planned_start date "Planned start"
+  planned_finish date "Planned finish"
+  baseline_start date "Baseline start"
+  baseline_finish date "Baseline finish"
+  actual_start date "Actual start"
+  actual_finish date "Actual finish"
+  responsible ref(kcons_hr_employees) "Responsible"
+  supervisor ref(kcons_hr_employees) "Supervisor"
+  team ref(kcons_hr_teams) "Team"
+  work_order ref(kcons_sub_work_orders) "Work order"
+  needs_inspection bool "Needs inspection" default=1
+  needs_permit bool "Needs permit"
+  execution_status status(Draft|Open|In progress|On hold|Completed|Closed) "Execution status"
+  quality_status select(Not submitted|Open|In progress|On hold|Completed|Closed) "Quality status"
+  financial_status select(Not billed|Open|In progress|On hold|Completed|Closed) "Financial status"
+  hold_reason long "Hold reason"
+
+entity kcons_work_dependencies "Work dependency" "Work dependencies" title=predecessor+successor group="Site work"
+  predecessor ref(kcons_work_items) "Predecessor" required
+  successor ref(kcons_work_items) "Successor" required
+  kind text "Kind"
+  lag_days int "Lag days"
+
+entity kcons_work_requirements "Work requirement" "Work requirements" title=work_item+needed_on date=needed_on group="Site work"
+  work_item ref(kcons_work_items) "Work item" required
+  kind text "Kind"
+  material ref(kcons_inv_materials) "Material"
+  skill ref(kcons_hr_skills) "Skill"
+  asset_category ref(kcons_core_lookup_values) "Asset category"
+  quantity decimal "Quantity"
+  unit ref(kcons_core_units) "Unit"
+  needed_on date "Needed on"
+
+entity kcons_work_measurements "Work measurement" "Work measurements" title=work_item+measured_on date=measured_on group="Site work"
+  work_item ref(kcons_work_items) "Work item" required
+  measured_on date "Measured on"
+  length decimal "Length"
+  width decimal "Width"
+  height decimal "Height"
+  count decimal "Count"
+  deduction money "Deduction"
+  quantity decimal "Quantity"
+  accepted_quantity decimal "Accepted quantity"
+  rejected_quantity decimal "Rejected quantity"
+  measured_by ref(kcons_hr_employees) "Measured by" required
+  verified_by ref(kcons_hr_employees) "Verified by"
+  verified_at datetime "Verified at"
+  daily_report ref(kcons_work_daily_reports) "Daily report"
+  status status(Submitted|Active|Inactive) "Status"
+  client_ref text "Client ref"
+
+entity kcons_work_daily_lines "Work daily line" "Work daily lines" title=report+work_item group="Site work"
+  report ref(kcons_work_daily_reports) "Report" required
+  work_item ref(kcons_work_items) "Work item" required
+  hours decimal "Hours"
+  asset ref(kcons_ast_assets) "Asset"
+  asset_hours decimal "Asset hours"
+  remarks long "Remarks"
+
+entity kcons_hr_assignments "HR assignment" "HR assignments" title=number date=starts_on group="People and pay"
+  number auto(HA-) "Number"
+  employee ref(kcons_hr_employees) "Employee" required
+  project ref(kcons_prj_projects) "Project" required
+  site ref(kcons_prj_sites) "Site" required
+  work_item ref(kcons_work_items) "Work item"
+  supervisor ref(kcons_hr_employees) "Supervisor"
+  starts_on date "Starts on"
+  ends_on date "Ends on"
+  planned_hours decimal "Planned hours"
+  status status(Assigned|Active|Inactive) "Status"
+  remarks long "Remarks"
+
+entity kcons_inv_movements "Inv movement" "Inv movements" title=store+moved_at date=moved_at group="Stores"
+  store ref(kcons_inv_stores) "Store" required
+  material ref(kcons_inv_materials) "Material" required
+  batch ref(kcons_inv_batches) "Batch"
+  kind text "Kind"
+  quantity decimal "Quantity"
+  unit_cost money "Unit cost"
+  moved_at datetime "Moved at"
+  project ref(kcons_prj_projects) "Project"
+  work_item ref(kcons_work_items) "Work item"
+  source_type text "Source type"
+  source_line_id int "Source line"
+  reversal_of ref(kcons_inv_movements) "Reversal of"
+  remarks long "Remarks"
+
+entity kcons_inv_request_lines "Inv request line" "Inv request lines" title=material+work_item parent=kcons_inv_requests
+  material ref(kcons_inv_materials) "Material" required
+  work_item ref(kcons_work_items) "Work item"
+  quantity decimal "Quantity"
+  approved_quantity decimal "Approved quantity"
+  issued_quantity decimal "Issued quantity"
+  ordered_quantity decimal "Ordered quantity"
+
+entity kcons_inv_issue_lines "Inv issue line" "Inv issue lines" title=request_line+material parent=kcons_inv_issues
+  request_line ref(kcons_inv_request_lines) "Request line"
+  material ref(kcons_inv_materials) "Material" required
+  batch ref(kcons_inv_batches) "Batch"
+  work_item ref(kcons_work_items) "Work item"
+  quantity decimal "Quantity"
+
+entity kcons_inv_consumptions "Inv consumption" "Inv consumptions" title=site+used_on date=used_on group="Stores"
+  site ref(kcons_prj_sites) "Site" required
+  work_item ref(kcons_work_items) "Work item" required
+  material ref(kcons_inv_materials) "Material" required
+  used_on date "Used on"
+  quantity decimal "Quantity"
+  wastage decimal "Wastage"
+  reported_by ref(kcons_hr_employees) "Reported by" required
+  status status(Submitted|Active|Inactive) "Status"
+  client_ref text "Client ref"
+
+entity kcons_pur_requisition_lines "Pur requisition line" "Pur requisition lines" title=description parent=kcons_pur_requisitions
+  request_line ref(kcons_inv_request_lines) "Request line"
+  material ref(kcons_inv_materials) "Material"
+  description long "Description"
+  quantity decimal "Quantity"
+  unit ref(kcons_core_units) "Unit" required
+  estimated_rate decimal "Estimated rate"
+
+entity kcons_pur_quote_lines "Pur quote line" "Pur quote lines" title=requisition_line parent=kcons_pur_quotes
+  requisition_line ref(kcons_pur_requisition_lines) "Requisition line" required
+  rate decimal "Rate"
+  tax_pct percent "Tax pct"
+
+entity kcons_pur_order_lines "Pur order line" "Pur order lines" title=description parent=kcons_pur_orders
+  requisition_line ref(kcons_pur_requisition_lines) "Requisition line"
+  material ref(kcons_inv_materials) "Material"
+  description long "Description"
+  quantity decimal "Quantity"
+  unit ref(kcons_core_units) "Unit" required
+  rate decimal "Rate"
+  tax ref(kcons_core_taxes) "Tax"
+  received_quantity decimal "Received quantity"
+  billed_quantity decimal "Billed quantity"
+
+entity kcons_pur_receipt_lines "Pur receipt line" "Pur receipt lines" title=order_line+batch parent=kcons_pur_receipts
+  order_line ref(kcons_pur_order_lines) "Order line" required
+  batch ref(kcons_inv_batches) "Batch"
+  received_quantity decimal "Received quantity"
+  accepted_quantity decimal "Accepted quantity"
+  rejected_quantity decimal "Rejected quantity"
+  rejection_reason long "Rejection reason"
+
+entity kcons_sub_work_order_lines "Sub work order line" "Sub work order lines" title=description parent=kcons_sub_work_orders
+  work_package ref(kcons_work_packages) "Work package"
+  description long "Description"
+  unit ref(kcons_core_units) "Unit"
+  quantity decimal "Quantity"
+  rate decimal "Rate"
+
+entity kcons_sub_ra_bills "Sub ra bill" "Sub ra bills" title=number date=period_start group="Subcontractors" printtitle="Sub ra bill"
+  number auto(SRB-) "Number"
+  work_order ref(kcons_sub_work_orders) "Work order" required
+  bill_no int "Bill no"
+  period_start date "Period start"
+  period_end date "Period end"
+  gross decimal "Gross"
+  retention decimal "Retention"
+  advance_recovery decimal "Advance recovery"
+  other_deductions money "Other deductions"
+  tax money "Tax"
+  net decimal "Net"
+  status status(Submitted|Draft|Sent|Part paid|Paid|Overdue|Cancelled) "Status"
+  vendor_bill ref(kcons_fin_vendor_bills) "Vendor bill"
+
+entity kcons_sub_ra_bill_lines "Sub ra bill line" "Sub ra bill lines" title=order_line+measurement parent=kcons_sub_ra_bills
+  order_line ref(kcons_sub_work_order_lines) "Order line" required
+  measurement ref(kcons_work_measurements) "Measurement"
+  quantity decimal "Quantity"
+  rate decimal "Rate"
+  amount formula(round(quantity * rate, 2)) "Amount" money
+
+entity kcons_ast_assignments "Ast assignment" "Ast assignments" title=asset+issued_at date=issued_at group="Plant and equipment"
+  asset ref(kcons_ast_assets) "Asset" required
+  request ref(kcons_ast_requests) "Request"
+  site ref(kcons_prj_sites) "Site"
+  store ref(kcons_inv_stores) "Store"
+  responsible ref(kcons_hr_employees) "Responsible"
+  work_item ref(kcons_work_items) "Work item"
+  issued_at datetime "Issued at"
+  due_back_on date "Due back on"
+  returned_at datetime "Returned at"
+  condition_out text "Condition out"
+  condition_in text "Condition in"
+
+entity kcons_ast_usage_logs "Ast usage log" "Ast usage logs" title=asset+used_on date=used_on group="Plant and equipment"
+  asset ref(kcons_ast_assets) "Asset" required
+  site ref(kcons_prj_sites) "Site"
+  work_item ref(kcons_work_items) "Work item"
+  used_on date "Used on"
+  operator ref(kcons_hr_employees) "Operator"
+  hours decimal "Hours"
+  idle_hours decimal "Idle hours"
+  fuel_litres decimal "Fuel litres"
+  fuel_cost money "Fuel cost"
+  meter_reading decimal "Meter reading"
+  client_ref text "Client ref"
+
+entity kcons_fin_vendor_bill_lines "Fin vendor bill line" "Fin vendor bill lines" title=description parent=kcons_fin_vendor_bills
+  receipt_line ref(kcons_pur_receipt_lines) "Receipt line"
+  description long "Description"
+  quantity decimal "Quantity"
+  rate decimal "Rate"
+  amount formula(round(quantity * rate, 2)) "Amount" money
+  tax ref(kcons_core_taxes) "Tax"
+  cost_head ref(kcons_core_lookup_values) "Cost head"
+
+entity kcons_qa_inspections "Qa inspection" "Qa inspections" title=number date=scheduled_at group="Quality"
+  number auto(QI-) "Number"
+  kind text "Kind"
+  work_item ref(kcons_work_items) "Work item"
+  measurement ref(kcons_work_measurements) "Measurement"
+  receipt_line ref(kcons_pur_receipt_lines) "Receipt line"
+  project ref(kcons_prj_projects) "Project"
+  checklist ref(kcons_qa_checklists) "Checklist" required
+  attempt int "Attempt" default=1
+  requested_by ref(kcons_hr_employees) "Requested by" required
+  inspector ref(kcons_hr_employees) "Inspector"
+  scheduled_at datetime "Scheduled at"
+  inspected_at datetime "Inspected at"
+  result text "Result"
+  status status(Requested|Active|Inactive) "Status"
+  remarks long "Remarks"
+
+entity kcons_qa_inspection_results "Qa inspection result" "Qa inspection results" title=item parent=kcons_qa_inspections
+  item ref(kcons_qa_checklist_items) "Item" required
+  is_pass bool "Pass"
+  value money "Value"
+  remarks long "Remarks"
+
+entity kcons_qa_tests "Qa test" "Qa tests" title=inspection+sampled_on date=sampled_on group="Quality"
+  inspection ref(kcons_qa_inspections) "Inspection"
+  project ref(kcons_prj_projects) "Project" required
+  material ref(kcons_inv_materials) "Material"
+  kind text "Kind"
+  sample_no text "Sample no"
+  sampled_on date "Sampled on"
+  tested_on date "Tested on"
+  result_value money "Result value"
+  required_value money "Required value"
+  result text "Result"
+
+entity kcons_qa_defects "Qa defect" "Qa defects" title=number date=due_on group="Quality"
+  number auto(QD-) "Number"
+  inspection ref(kcons_qa_inspections) "Inspection"
+  project ref(kcons_prj_projects) "Project" required
+  location ref(kcons_prj_locations) "Location"
+  work_item ref(kcons_work_items) "Work item"
+  description long "Description"
+  severity select(Low|Medium|High|Critical) "Severity"
+  responsible ref(kcons_hr_employees) "Responsible"
+  due_on date "Due on"
+  rework_item ref(kcons_work_items) "Rework item"
+  status status(Open|In progress|On hold|Completed|Closed) "Status"
+  closed_at datetime "Closed at"
+
+entity kcons_qa_ncrs "Qa NCR" "Qa ncrs" title=number date=due_on group="Quality"
+  number auto(QN-) "Number"
+  project ref(kcons_prj_projects) "Project" required
+  defect ref(kcons_qa_defects) "Defect"
+  description long "Description"
+  root_cause long "Root cause"
+  corrective_action long "Corrective action"
+  preventive_action long "Preventive action"
+  owner ref(kcons_hr_employees) "Owner"
+  due_on date "Due on"
+  status status(Open|In progress|On hold|Completed|Closed) "Status"
+
+entity kcons_hse_permits "Hse permit" "Hse permits" title=number date=valid_from group="Safety"
+  number auto(HP-) "Number"
+  kind text "Kind"
+  site ref(kcons_prj_sites) "Site" required
+  work_item ref(kcons_work_items) "Work item"
+  assessment ref(kcons_hse_risk_assessments) "Assessment"
+  holder ref(kcons_hr_employees) "Holder" required
+  valid_from datetime "Valid from"
+  valid_to date "Valid to"
+  approved_by user "Approved by"
+  closed_at datetime "Closed at"
+  status status(Requested|Pending|Approved|Rejected|Cancelled) "Status"
+
+entity kcons_con_permits "Con permit" "Con permits" title=reference date=applied_on group="Contracts"
+  project ref(kcons_prj_projects) "Project"
+  kind text "Kind"
+  authority text "Authority"
+  reference text "Reference"
+  applied_on date "Applied on"
+  granted_on date "Granted on"
+  expires_on date "Expires on"
+  responsible ref(kcons_hr_employees) "Responsible" required
+  status status(Planned|Pending|Approved|Rejected|Cancelled) "Status"
+
+entity kcons_con_disputes "Con dispute" "Con disputes" title=title date=opened_on group="Contracts"
+  contract ref(kcons_con_contracts) "Contract"
+  title text "Title"
+  kind text "Kind"
+  opened_on date "Opened on"
+  claim_amount money "Claim amount"
+  next_hearing_on date "Next hearing on"
+  status status(Open|Active|Inactive) "Status"
+  summary long "Summary"
+
+entity kcons_cust_catalogue_items "Cust catalogue item" "Cust catalogue items" title=name group="After handover"
+  code text "Code"
+  name text "Name"
+  category ref(kcons_core_lookup_values) "Category" required
+  material ref(kcons_inv_materials) "Material"
+  image_document ref(kcons_doc_documents) "Image document"
+  specification long "Specification"
+  price money "Price"
+  unit ref(kcons_core_units) "Unit" required
+  is_active bool "Active" default=1
+
+entity kcons_cust_selections "Cust selection" "Cust selections" title=title date=due_on group="After handover"
+  project ref(kcons_prj_projects) "Project" required
+  location ref(kcons_prj_locations) "Location"
+  title text "Title"
+  allowance money "Allowance"
+  due_on date "Due on"
+  chosen_item ref(kcons_cust_catalogue_items) "Chosen item"
+  quantity decimal "Quantity"
+  price_difference decimal "Price difference"
+  decided_at datetime "Decided at"
+  decided_by user "Decided by"
+  change ref(kcons_prj_changes) "Change"
+  status status(Open|Active|Inactive) "Status"
+
+entity kcons_cust_selection_options "Cust selection option" "Cust selection options" title=item parent=kcons_cust_selections
+  item ref(kcons_cust_catalogue_items) "Item" required
+
+entity kcons_cust_handovers "Cust handover" "Cust handovers" title=project+planned_on date=planned_on group="After handover"
+  project ref(kcons_prj_projects) "Project" required
+  location ref(kcons_prj_locations) "Location"
+  planned_on date "Planned on"
+  handed_over_on date "Handed over on"
+  accepted_by user "Accepted by"
+  accepted_at datetime "Accepted at"
+  remarks long "Remarks"
+  status status(Planned|Active|Inactive) "Status"
+
+entity kcons_cust_warranties "Cust warranty" "Cust warranties" title=description date=starts_on group="After handover"
+  project ref(kcons_prj_projects) "Project" required
+  kind text "Kind"
+  description long "Description"
+  vendor ref(kcons_pur_vendors) "Vendor"
+  asset_ref text "Asset ref"
+  starts_on date "Starts on"
+  ends_on date "Ends on"
+  document ref(kcons_doc_documents) "Document"
+
+entity kcons_cust_service_requests "Cust service request" "Cust service requests" title=number date=closed_at submit=authenticated cta="Ask for a repair" thanks="Thank you. We have received it." owner group="After handover"
+  number auto(CSR-) "Number"
+  project ref(kcons_prj_projects) "Project" required
+  customer ref(kcons_crm_customers) "Customer" required
+  warranty ref(kcons_cust_warranties) "Warranty"
+  complaint ref(kcons_crm_complaints) "Complaint"
+  description long "Description"
+  is_chargeable bool "Chargeable" private
+  charge money "Charge"
+  status status(Open|In progress|On hold|Completed|Closed) "Status" private
+  closed_at datetime "Closed at"
+  rating int "Rating"
+
+entity kcons_cust_service_visits "Cust service visit" "Cust service visits" title=request+scheduled_at date=scheduled_at group="After handover"
+  request ref(kcons_cust_service_requests) "Request" required
+  technician ref(kcons_hr_employees) "Technician" required
+  scheduled_at datetime "Scheduled at"
+  finished_at datetime "Finished at"
+  work_done long "Work done"
+  parts_cost money "Parts cost"
+
+# ---- rules
+rule "Post to accounts: Fin customer invoice" on kcons_fin_customer_invoices when becomes('status','Paid') do post "Receipt" dr "Cash" total cr "Sales" total
+
+# ---- figures and reports
+kpi "Prj projects: draft" count kcons_prj_projects where status = 'Draft'
+chart "Prj projects by status" kcons_prj_projects by status
+kpi "Work items: draft" count kcons_work_items where execution_status = 'Draft'
+chart "Work items by execution status" kcons_work_items by execution_status
+kpi "CRM leads: new" count kcons_crm_leads where status = 'New'
+chart "CRM leads by status" kcons_crm_leads by status
+kpi "Pur orders this month" sum kcons_pur_orders.total_amount where ordered_on >= monthstart
+chart "Pur orders by status" kcons_pur_orders by status
+chart "Total amount by date: Pur orders" kcons_pur_orders by ordered_on sum total_amount
+kpi "Fin customer invoices this month" sum kcons_fin_customer_invoices.total where invoiced_on >= monthstart
+chart "Fin customer invoices by status" kcons_fin_customer_invoices by status
+kpi "Fin vendor bills this month" sum kcons_fin_vendor_bills.total where billed_on >= monthstart
+kpi "Hse incidents: reported" count kcons_hse_incidents where status = 'Reported'
+kpi "Cust service requests: open" count kcons_cust_service_requests where status = 'Open'
+report "Doc comments" kcons_doc_comments columns parent_record,entity_type,entity_id
+report "CRM customers" kcons_crm_customers columns name,code,category,tax_number,phone,credit_days
+report "CRM contacts" kcons_crm_contacts columns name,customer,role,phone
+report "CRM campaigns" kcons_crm_campaigns columns name,channel,starts_on,ends_on,budget sum budget
+report "HR designations" kcons_hr_designations columns name,code,category,grade
+report "HR skills" kcons_hr_skills columns name,code
+report "HR vacancies" kcons_hr_vacancies columns designation,needed_by,branch,positions,status
+report "HR shifts" kcons_hr_shifts columns name,code,break_minutes,grace_minutes
+report "HR leave types" kcons_hr_leave_types columns name,code,annual_days,carry_forward_days
+report "HR pay components" kcons_hr_pay_components columns name,code,kind,formula,valid_from,valid_to
+report "Est items" kcons_est_items columns name,code,unit,category,measurement_formula
+report "Est rate analyses" kcons_est_rate_analyses columns item,valid_from,branch,unit_rate,status
+report "Pur vendors" kcons_pur_vendors columns name,code,category,tax_number,phone,payment_days
+report "Inv materials" kcons_inv_materials columns name,code,category,brand,grade,unit
+report "Est rate lines" kcons_est_rate_lines columns analysis,kind,material,quantity,rate
+report "Inv batches" kcons_inv_batches columns material,expires_on,batch_no,serial_no
+report "Sub subcontractors" kcons_sub_subcontractors columns name,code,vendor,category,labour_licence_no,licence_valid_until
+report "Ast assets" kcons_ast_assets columns name,code,category,manufacturer,model,serial_no,purchase_value,salvage_value,status sum purchase_value,salvage_value
+report "Ast rentals" kcons_ast_rentals columns asset,starts_on,vendor,due_back_on,returned_on,rate,rate_period,deposit sum deposit
+report "Ast maintenance plans" kcons_ast_maintenance_plans columns asset,next_due_on,task,every_days,every_hours,next_due_reading
+report "Fin accounts" kcons_fin_accounts columns name,parent_record,code,kind
+report "Fin journals" kcons_fin_journals columns number,posted_on,financial_year,branch,source_type,source_id,status
+report "HR payroll runs" kcons_hr_payroll_runs columns branch,period_start,period_end,kind,status,journal
+report "Qa checklists" kcons_qa_checklists columns name,code,category
+report "Doc folders" kcons_doc_folders columns name,parent_record,project
+report "Doc documents" kcons_doc_documents columns number,title,folder,category,project,confidentiality,expires_on
+report "Doc versions" kcons_doc_versions columns file_name,document,version_no,size_bytes,sha256,storage_key
+report "Doc links" kcons_doc_links columns document,entity_type,entity_id
+
+# ---- working screens
+screen "Today" todo items="Prj projects: kcons_prj_projects where status = 'Draft'; Work items: kcons_work_items where execution_status = 'Draft'; CRM leads: kcons_crm_leads where status = 'New'; Pur orders: kcons_pur_orders where status = 'Draft'; Fin customer invoices: kcons_fin_customer_invoices where status = 'Draft'; Fin vendor bills: kcons_fin_vendor_bills where status = 'Draft'; Hse incidents: kcons_hse_incidents where status = 'Open'; Cust service requests: kcons_cust_service_requests where status = 'Open'; HR vacancies: kcons_hr_vacancies where status = 'Open'" about="Everything waiting for you"
+screen "Prj project board" flow of=kcons_prj_projects states="Draft>Active" skip="Inactive" show=customer,lead,project_type,contract_type about="Move each prj project to its next step"
+screen "Work item board" flow of=kcons_work_items states="Draft>Open>In progress>On hold>Completed>Closed" show=package,site,location,category about="Move each work item to its next step"
+screen "CRM lead board" flow of=kcons_crm_leads states="New>In progress>Accepted>Closed" show=customer,phone,source,campaign about="Move each crm lead to its next step"
+screen "CRM customer file" profile of=kcons_crm_customers show=code,name,category,tax_number,email,phone about="Everything about one crm customer, in order of time"
+screen "Pur vendor file" profile of=kcons_pur_vendors show=code,name,category,tax_number,email,phone about="Everything about one pur vendor, in order of time"
+screen "HR employee file" profile of=kcons_hr_employees show=code,name,photo_document,phone,email,emergency_contact about="Everything about one hr employee, in order of time"
+screen "Prj projects month by month" pivot of=kcons_prj_projects rows=customer cols=planned_start about="Totals for each month"
+screen "Work items month by month" pivot of=kcons_work_items rows=package cols=planned_start about="Totals for each month"
+screen "CRM leads month by month" pivot of=kcons_crm_leads rows=customer cols=next_follow_up_at about="Totals for each month"
+
+# ---- people
+role "KT Construction manager" view,create,edit,delete: kcons_core_companies, kcons_core_branches, kcons_core_lookup_types, kcons_core_lookup_values, kcons_core_units, kcons_core_taxes, kcons_core_financial_years, kcons_core_cost_centres, kcons_core_holidays, kcons_doc_comments, kcons_crm_customers, kcons_crm_contacts, kcons_crm_campaigns, kcons_hr_designations, kcons_hr_skills, kcons_hr_vacancies, kcons_hr_shifts, kcons_hr_leave_types, kcons_hr_pay_components, kcons_est_items, kcons_est_rate_analyses, kcons_pur_vendors, kcons_inv_materials, kcons_est_rate_lines, kcons_inv_batches, kcons_sub_subcontractors, kcons_ast_assets, kcons_ast_rentals, kcons_ast_maintenance_plans, kcons_fin_accounts, kcons_fin_journals, kcons_hr_payroll_runs, kcons_qa_checklists, kcons_qa_checklist_items, kcons_core_departments, kcons_doc_folders, kcons_doc_documents, kcons_doc_versions, kcons_doc_links, kcons_hr_employees, kcons_crm_leads, kcons_crm_activities, kcons_prj_projects, kcons_doc_drawings, kcons_doc_drawing_revisions, kcons_doc_drawing_issues, kcons_doc_bim_issues, kcons_crm_complaints, kcons_crm_feedbacks, kcons_land_properties, kcons_land_checks, kcons_land_plots, kcons_land_leases, kcons_prj_members, kcons_prj_sites, kcons_prj_locations, kcons_prj_milestones, kcons_prj_risks, kcons_prj_budgets, kcons_prj_changes, kcons_prj_diary_entries, kcons_prj_visitors, kcons_prj_checklists, kcons_prj_checklist_items, kcons_work_packages, kcons_prj_budget_lines, kcons_work_daily_reports, kcons_hr_employee_skills, kcons_hr_candidates, kcons_hr_interviews, kcons_hr_movements, kcons_hr_shift_rosters, kcons_hr_teams, kcons_hr_team_members, kcons_hr_attendance, kcons_hr_attendance_corrections, kcons_hr_leave_requests, kcons_hr_leave_ledgers, kcons_hr_salary_structure, kcons_hr_salary_lines, kcons_hr_loans, kcons_hr_payslips, kcons_hr_payslip_lines, kcons_hr_trainings, kcons_hr_training_attendees, kcons_hr_appraisals, kcons_est_estimates, kcons_crm_quotations, kcons_est_boqs, kcons_est_boq_items, kcons_inv_stores, kcons_inv_stock_balances, kcons_inv_requests, kcons_inv_issues, kcons_inv_counts, kcons_inv_count_lines, kcons_pur_requisitions, kcons_pur_rfqs, kcons_pur_rfq_vendors, kcons_pur_quotes, kcons_pur_orders, kcons_pur_receipts, kcons_pur_vendor_reviews, kcons_ast_requests, kcons_ast_maintenance_jobs, kcons_ast_inspections, kcons_fin_journal_lines, kcons_fin_bank_accounts, kcons_fin_customer_invoices, kcons_fin_customer_invoice_lines, kcons_fin_receipts, kcons_fin_vendor_bills, kcons_fin_payments, kcons_land_payments, kcons_fin_allocations, kcons_fin_expense_claims, kcons_fin_commitments, kcons_fin_forecasts, kcons_qa_plans, kcons_hse_risk_assessments, kcons_hse_risk_lines, kcons_hse_inspections, kcons_hse_incidents, kcons_hse_actions, kcons_hse_ppe_issues, kcons_hse_waste_logs, kcons_hse_emergency_contacts, kcons_con_contracts, kcons_sub_work_orders, kcons_work_items, kcons_work_dependencies, kcons_work_requirements, kcons_work_measurements, kcons_work_daily_lines, kcons_hr_assignments, kcons_inv_movements, kcons_inv_request_lines, kcons_inv_issue_lines, kcons_inv_consumptions, kcons_pur_requisition_lines, kcons_pur_quote_lines, kcons_pur_order_lines, kcons_pur_receipt_lines, kcons_sub_work_order_lines, kcons_sub_ra_bills, kcons_sub_ra_bill_lines, kcons_ast_assignments, kcons_ast_usage_logs, kcons_fin_vendor_bill_lines, kcons_qa_inspections, kcons_qa_inspection_results, kcons_qa_tests, kcons_qa_defects, kcons_qa_ncrs, kcons_hse_permits, kcons_con_permits, kcons_con_disputes, kcons_cust_catalogue_items, kcons_cust_selections, kcons_cust_selection_options, kcons_cust_handovers, kcons_cust_warranties, kcons_cust_service_requests, kcons_cust_service_visits
+role "KT Construction staff" view,create,edit: kcons_doc_comments, kcons_crm_customers, kcons_crm_contacts, kcons_crm_campaigns, kcons_hr_designations, kcons_hr_skills, kcons_hr_vacancies, kcons_hr_shifts, kcons_hr_leave_types, kcons_hr_pay_components, kcons_est_items, kcons_est_rate_analyses, kcons_pur_vendors, kcons_inv_materials, kcons_est_rate_lines, kcons_inv_batches, kcons_sub_subcontractors, kcons_ast_assets, kcons_ast_rentals, kcons_ast_maintenance_plans, kcons_fin_accounts, kcons_fin_journals, kcons_hr_payroll_runs, kcons_qa_checklists, kcons_qa_checklist_items, kcons_doc_folders, kcons_doc_documents, kcons_doc_versions, kcons_doc_links, kcons_hr_employees, kcons_crm_leads, kcons_crm_activities, kcons_prj_projects, kcons_doc_drawings, kcons_doc_drawing_revisions, kcons_doc_drawing_issues, kcons_doc_bim_issues, kcons_crm_complaints, kcons_crm_feedbacks, kcons_land_properties, kcons_land_checks, kcons_land_plots, kcons_land_leases, kcons_prj_members, kcons_prj_sites, kcons_prj_locations, kcons_prj_milestones, kcons_prj_risks, kcons_prj_budgets, kcons_prj_changes, kcons_prj_diary_entries, kcons_prj_visitors, kcons_prj_checklists, kcons_prj_checklist_items, kcons_work_packages, kcons_prj_budget_lines, kcons_work_daily_reports, kcons_hr_employee_skills, kcons_hr_candidates, kcons_hr_interviews, kcons_hr_movements, kcons_hr_shift_rosters, kcons_hr_teams, kcons_hr_team_members, kcons_hr_attendance, kcons_hr_attendance_corrections, kcons_hr_leave_requests, kcons_hr_leave_ledgers, kcons_hr_salary_structure, kcons_hr_salary_lines, kcons_hr_loans, kcons_hr_payslips, kcons_hr_payslip_lines, kcons_hr_trainings, kcons_hr_training_attendees, kcons_hr_appraisals, kcons_est_estimates, kcons_crm_quotations, kcons_est_boqs, kcons_est_boq_items, kcons_inv_stores, kcons_inv_stock_balances, kcons_inv_requests, kcons_inv_issues, kcons_inv_counts, kcons_inv_count_lines, kcons_pur_requisitions, kcons_pur_rfqs, kcons_pur_rfq_vendors, kcons_pur_quotes, kcons_pur_orders, kcons_pur_receipts, kcons_pur_vendor_reviews, kcons_ast_requests, kcons_ast_maintenance_jobs, kcons_ast_inspections, kcons_fin_journal_lines, kcons_fin_bank_accounts, kcons_fin_customer_invoices, kcons_fin_customer_invoice_lines, kcons_fin_receipts, kcons_fin_vendor_bills, kcons_fin_payments, kcons_land_payments, kcons_fin_allocations, kcons_fin_expense_claims, kcons_fin_commitments, kcons_fin_forecasts, kcons_qa_plans, kcons_hse_risk_assessments, kcons_hse_risk_lines, kcons_hse_inspections, kcons_hse_incidents, kcons_hse_actions, kcons_hse_ppe_issues, kcons_hse_waste_logs, kcons_hse_emergency_contacts, kcons_con_contracts, kcons_sub_work_orders, kcons_work_items, kcons_work_dependencies, kcons_work_requirements, kcons_work_measurements, kcons_work_daily_lines, kcons_hr_assignments, kcons_inv_movements, kcons_inv_request_lines, kcons_inv_issue_lines, kcons_inv_consumptions, kcons_pur_requisition_lines, kcons_pur_quote_lines, kcons_pur_order_lines, kcons_pur_receipt_lines, kcons_sub_work_order_lines, kcons_sub_ra_bills, kcons_sub_ra_bill_lines, kcons_ast_assignments, kcons_ast_usage_logs, kcons_fin_vendor_bill_lines, kcons_qa_inspections, kcons_qa_inspection_results, kcons_qa_tests, kcons_qa_defects, kcons_qa_ncrs, kcons_hse_permits, kcons_con_permits, kcons_con_disputes, kcons_cust_catalogue_items, kcons_cust_selections, kcons_cust_selection_options, kcons_cust_handovers, kcons_cust_warranties, kcons_cust_service_requests, kcons_cust_service_visits; view: kcons_core_companies, kcons_core_branches, kcons_core_lookup_types, kcons_core_lookup_values, kcons_core_units, kcons_core_taxes, kcons_core_financial_years, kcons_core_cost_centres, kcons_core_holidays, kcons_core_departments
+ai "Summarise this prj project" on kcons_prj_projects "Summarise this record in five short points for the person handling it, then suggest the next step. Use only what the record says."
