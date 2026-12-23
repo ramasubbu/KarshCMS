@@ -1,0 +1,11 @@
+/* Made from karsh_technology.scss. Change that file, not this one. */
+.mod-karsh_technology{--mod-accent: #2f4b7c;--mod-call: #b0413e;}
+.mod-karsh_technology .mod-tagline{margin: 0 0 1rem;color: #2f4b7c;font-weight: 600;}
+.mod-karsh_technology h2.section{text-decoration: underline;text-decoration-color: #2f4b7c;text-decoration-thickness: 2px;text-underline-offset: .35em;}
+.mod-karsh_technology.mod-dashboard .launch a:hover{border-color: #2f4b7c;}
+.mod-karsh_technology.mod-list tbody tr:hover{outline: 1px solid #2f4b7c;outline-offset: -1px;}
+.mod-karsh_technology.mod-form :is(input, select, textarea):focus-visible{outline-color: #2f4b7c;}
+@media (prefers-color-scheme: dark){.mod-karsh_technology .mod-tagline{color: inherit;}
+}
+@media print{.mod-karsh_technology .mod-tagline{display: none;}
+}

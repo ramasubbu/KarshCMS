@@ -1,0 +1,30 @@
+# Video Player: record types, rules, reports, screens and roles. Its name and files are in video_player.info.
+
+entity vplay_videos "Video" "Videos" title=name public path=video-library
+  name text "Title" required
+  poster image "Poster"
+  video url "Video address"
+  about long "About"
+
+entity vplay_video_links "Video link" "Video links" title=kind parent=vplay_videos
+  kind text "Type" default=video/mp4
+  size int "Quality" default=720
+  link url "Address" required
+
+entity vplay_video_subtitles "Video subtitle" "Video subtitles" title=name parent=vplay_videos
+  name text "Label" required
+  language_code text "Language"
+  link url "Address" required
+
+# ---- rules
+
+# ---- figures and reports
+kpi "Videos" count vplay_videos
+report "Videos" vplay_videos columns name
+
+# ---- working screens
+
+# ---- people
+role "Video Player manager" view,create,edit,delete: vplay_videos, vplay_video_links, vplay_video_subtitles
+role "Video Player staff" view,create,edit: vplay_videos, vplay_video_links, vplay_video_subtitles
+ai "Summarise this video" on vplay_videos "Summarise this record in five short points for the person handling it, then suggest the next step. Use only what the record says."

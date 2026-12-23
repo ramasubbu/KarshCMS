@@ -1,0 +1,27 @@
+; Budget Management
+name = Budget Management
+description = Budgets by department and month, spending against them, approvals and alerts.
+package = Finance
+version = 1.0
+core = 7.x
+tagline = See where the money goes before it's gone.
+
+stylesheets[all][] = css/budget.css
+scripts[] = js/budget.js
+
+files[] = budget.module
+files[] = scss/budget.scss
+files[] = templates/dashboard.tpl.html
+files[] = templates/list.tpl.html
+files[] = templates/record.tpl.html
+files[] = templates/form.tpl.html
+files[] = templates/import.tpl.html
+files[] = templates/reports.tpl.html
+files[] = templates/report.tpl.html
+files[] = templates/screen.tpl.html
+files[] = templates/settings.tpl.html
+files[] = templates/setup.tpl.html
+files[] = templates/public-list.tpl.html
+files[] = templates/public-record.tpl.html
+
+configure = app/budget/settings

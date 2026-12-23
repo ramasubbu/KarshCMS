@@ -1,0 +1,29 @@
+; Restaurant
+name = Restaurant
+description = Tables, reservations, kitchen orders, recipes, delivery and billing.
+package = Commerce
+version = 1.0
+core = 7.x
+tagline = From table to kitchen to bill.
+home = pos
+dependencies[] = pos
+
+stylesheets[all][] = css/restaurant.css
+scripts[] = js/restaurant.js
+
+files[] = restaurant.module
+files[] = scss/restaurant.scss
+files[] = templates/dashboard.tpl.html
+files[] = templates/list.tpl.html
+files[] = templates/record.tpl.html
+files[] = templates/form.tpl.html
+files[] = templates/import.tpl.html
+files[] = templates/reports.tpl.html
+files[] = templates/report.tpl.html
+files[] = templates/screen.tpl.html
+files[] = templates/settings.tpl.html
+files[] = templates/setup.tpl.html
+files[] = templates/public-list.tpl.html
+files[] = templates/public-record.tpl.html
+
+configure = app/restaurant/settings

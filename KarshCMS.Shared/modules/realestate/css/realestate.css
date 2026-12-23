@@ -1,0 +1,11 @@
+/* Made from realestate.scss. Change that file, not this one. */
+.mod-realestate{--mod-accent: #6b3a74;--mod-call: #f08a5d;}
+.mod-realestate .mod-tagline{margin: 0 0 1rem;color: #6b3a74;font-weight: 600;}
+.mod-realestate h2.section{text-decoration: underline;text-decoration-color: #6b3a74;text-decoration-thickness: 2px;text-underline-offset: .35em;}
+.mod-realestate.mod-dashboard .launch a:hover{border-color: #6b3a74;}
+.mod-realestate.mod-list tbody tr:hover{outline: 1px solid #6b3a74;outline-offset: -1px;}
+.mod-realestate.mod-form :is(input, select, textarea):focus-visible{outline-color: #6b3a74;}
+@media (prefers-color-scheme: dark){.mod-realestate .mod-tagline{color: inherit;}
+}
+@media print{.mod-realestate .mod-tagline{display: none;}
+}

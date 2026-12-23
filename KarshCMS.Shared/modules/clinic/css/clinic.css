@@ -1,0 +1,11 @@
+/* Made from clinic.scss. Change that file, not this one. */
+.mod-clinic{--mod-accent: #0e6377;--mod-call: #b93527;}
+.mod-clinic .mod-tagline{margin: 0 0 1rem;color: #0e6377;font-weight: 600;}
+.mod-clinic h2.section{text-decoration: underline;text-decoration-color: #0e6377;text-decoration-thickness: 2px;text-underline-offset: .35em;}
+.mod-clinic.mod-dashboard .launch a:hover{border-color: #0e6377;}
+.mod-clinic.mod-list tbody tr:hover{outline: 1px solid #0e6377;outline-offset: -1px;}
+.mod-clinic.mod-form :is(input, select, textarea):focus-visible{outline-color: #0e6377;}
+@media (prefers-color-scheme: dark){.mod-clinic .mod-tagline{color: inherit;}
+}
+@media print{.mod-clinic .mod-tagline{display: none;}
+}

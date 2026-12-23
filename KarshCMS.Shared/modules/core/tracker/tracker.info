@@ -1,0 +1,7 @@
+; Tracker
+name = Tracker
+description = Shows recent content for each person.
+package = Core
+version = 7.1
+core = 7.x
+dependencies[] = comment

@@ -1,0 +1,11 @@
+/* Made from restaurant.scss. Change that file, not this one. */
+.mod-restaurant{--mod-accent: #a93a1c;--mod-call: #f0b13c;}
+.mod-restaurant .mod-tagline{margin: 0 0 1rem;color: #a93a1c;font-weight: 600;}
+.mod-restaurant h2.section{text-decoration: underline;text-decoration-color: #a93a1c;text-decoration-thickness: 2px;text-underline-offset: .35em;}
+.mod-restaurant.mod-dashboard .launch a:hover{border-color: #a93a1c;}
+.mod-restaurant.mod-list tbody tr:hover{outline: 1px solid #a93a1c;outline-offset: -1px;}
+.mod-restaurant.mod-form :is(input, select, textarea):focus-visible{outline-color: #a93a1c;}
+@media (prefers-color-scheme: dark){.mod-restaurant .mod-tagline{color: inherit;}
+}
+@media print{.mod-restaurant .mod-tagline{display: none;}
+}

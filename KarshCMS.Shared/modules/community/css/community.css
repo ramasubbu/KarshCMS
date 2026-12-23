@@ -1,0 +1,11 @@
+/* Made from community.scss. Change that file, not this one. */
+.mod-community{--mod-accent: #17648a;--mod-call: #c93f3c;}
+.mod-community .mod-tagline{margin: 0 0 1rem;color: #17648a;font-weight: 600;}
+.mod-community h2.section{text-decoration: underline;text-decoration-color: #17648a;text-decoration-thickness: 2px;text-underline-offset: .35em;}
+.mod-community.mod-dashboard .launch a:hover{border-color: #17648a;}
+.mod-community.mod-list tbody tr:hover{outline: 1px solid #17648a;outline-offset: -1px;}
+.mod-community.mod-form :is(input, select, textarea):focus-visible{outline-color: #17648a;}
+@media (prefers-color-scheme: dark){.mod-community .mod-tagline{color: inherit;}
+}
+@media print{.mod-community .mod-tagline{display: none;}
+}

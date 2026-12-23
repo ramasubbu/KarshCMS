@@ -1,0 +1,27 @@
+; Karsh Job Finder
+name = Karsh Job Finder
+description = Jobs, visa types, applications, candidate profiles, H-1B employers and subscription plans from the KarshJobFinder project.
+package = Karsh projects
+version = 1.0
+core = 7.x
+tagline = Find the job, and the visa that goes with it.
+
+stylesheets[all][] = css/job_finder.css
+scripts[] = js/job_finder.js
+
+files[] = job_finder.module
+files[] = scss/job_finder.scss
+files[] = templates/dashboard.tpl.html
+files[] = templates/list.tpl.html
+files[] = templates/record.tpl.html
+files[] = templates/form.tpl.html
+files[] = templates/import.tpl.html
+files[] = templates/reports.tpl.html
+files[] = templates/report.tpl.html
+files[] = templates/screen.tpl.html
+files[] = templates/settings.tpl.html
+files[] = templates/setup.tpl.html
+files[] = templates/public-list.tpl.html
+files[] = templates/public-record.tpl.html
+
+configure = app/job_finder/settings

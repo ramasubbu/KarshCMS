@@ -1,0 +1,7 @@
+; Date
+name = Date
+description = Date and date-with-time fields.
+package = Site building
+version = 7.1
+core = 7.x
+dependencies[] = field

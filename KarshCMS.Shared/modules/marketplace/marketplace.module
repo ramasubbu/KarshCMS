@@ -1,0 +1,146 @@
+# Marketplace: record types, rules, reports, screens and roles. Its name and files are in marketplace.info.
+
+entity mv_vendor "Seller" title=name public path=sellers submit=authenticated owner cta="Sell with us" publicwhere="status = 'Approved'"
+  name text "Shop name" required
+  phone phone "Phone" required
+  gstin text "GSTIN"
+  about long "About the shop"
+  logo image "Logo"
+  bank_name text "Bank" private
+  ifsc text "IFSC" private
+  commission percent "Commission %" default=10 private
+  earned money "Earned so far" readonly private default=0
+  owed money "To be paid" readonly private default=0
+  status status(Applied|Approved|On hold|Rejected)
+
+extend catalog_product
+  vendor ref(mv_vendor) "Seller"
+
+extend shop_order_item
+  vendor ref(mv_vendor) "Seller" from=product.vendor
+  commission formula(round(amount * vendor.commission / 100, 2)) "Commission" money
+
+entity mv_payout "Payout" title=number
+  number auto(PAY-) "Number"
+  vendor ref(mv_vendor) "Seller" required
+  amount money "Amount" required
+  paid_on date "Date" default=today
+  reference text "Bank reference"
+  status status(Pending|Paid)
+
+rule "Seller earns on delivery" on shop_order when becomes('status','Delivered') each shop_order_item do add vendor.earned amount - commission ; add vendor.owed amount - commission
+rule "Payout limit" on mv_payout when becomes('status','Paid') do require vendor.owed >= amount "Only {vendor.owed} is owed to this seller." ; add vendor.owed -amount ; post "Payment" dr "Vendor Payable" amount cr "Bank" amount
+kpi "Sellers waiting" count mv_vendor where status = 'Applied'
+kpi "Owed to sellers" sum mv_vendor.owed
+chart "Earned by seller" mv_vendor by name sum earned
+role "Seller manager" view,edit: mv_vendor, mv_payout; create: mv_payout
+seed mv_vendor _demo=1|name=Kanchi Weaves|phone=9840099001|about=Handloom sarees from Kanchipuram.|status=Approved
+
+entity mv_dispute "Dispute" title=subject submit=authenticated owner cta="Raise a dispute"
+  subject text "What went wrong" required
+  vendor ref(mv_vendor) "Seller"
+  order_no text "Order number" required
+  details long "Details" required
+  decision html "Decision" private
+  status status(Open|With seller|Resolved|Refunded)
+
+entity mv_rating "Seller rating" title=vendor submit=authenticated owner cta="Rate a seller"
+  vendor ref(mv_vendor) "Seller" required
+  stars select(5|4|3|2|1) "Stars" required
+  comment long "Comment"
+
+entity mv_kyc "Seller document" title=kind owner submit=authenticated cta="Send your documents"
+  vendor ref(mv_vendor) "Seller" required
+  kind select(GST certificate|PAN card|Bank proof|Address proof|FSSAI licence) "Document" required
+  file file "File" required
+  status status(Sent|Verified|Rejected)
+
+report "Seller statement" shop_order_item by vendor sum amount,commission
+report "Payouts" mv_payout columns number,vendor,paid_on,amount,reference,status sum amount
+report "Owed to sellers" mv_vendor columns name,phone,earned,owed sum earned,owed
+report "Ratings by seller" mv_rating by vendor
+
+# ---- working screens
+screen "Today" todo items="Sellers to approve: mv_vendor where status = 'Applied'; Papers to verify: mv_kyc where status = 'Sent'; Payouts waiting: mv_payout where status = 'Pending'; Disputes open: mv_dispute where status = 'Open'" about="Sellers, papers, payouts and disputes"
+screen "Seller approvals" pipeline of=mv_vendor sum=owed won=Approved lost=Rejected show=phone,gstin,commission about="Applications by stage"
+screen "Seller file" profile of=mv_vendor show=phone,gstin,commission,earned,owed about="Products, papers, orders and payouts of a seller"
+screen "Pay sellers" run of=mv_vendor make=mv_payout link=vendor ask=paid_on set="amount = owed" edit=amount where="status = 'Approved' and owed > 0" show=earned,owed button="Make payouts" about="Payouts for everyone who is owed"
+screen "Seller statement" statement of=mv_vendor plus="shop_order_item.vendor.amount.created" minus="mv_payout.vendor.amount.paid_on where status = 'Paid'" up=Sold down="Paid out" about="Sold, paid out and still owed"
+screen "Top sellers" rank of=mv_vendor value=earned name=name show=commission,owed about="By earnings"
+screen "Disputes" flow of=mv_dispute states="Open>With seller>Resolved" skip=Refunded show=vendor,order_no,details about="Between buyers and sellers"
+screen "Sales by seller" pivot of=shop_order_item rows=vendor cols=product sum=amount about="What each seller sells"
+
+# ---- roles, reminders and samples
+role "Seller manager" view,create,edit: mv_dispute, mv_rating, mv_kyc; view: shop_order, shop_order_item, catalog_product
+seed mv_vendor _demo=1|name=Nilgiri Tea House|phone=9840099002|about=Single-estate teas.
+seed mv_dispute _demo=1|subject=Wrong colour sent|vendor=Kanchi Weaves|order_no=ORD-00001|details=I ordered blue and got green.
+seed mv_rating _demo=1|vendor=Kanchi Weaves|stars=5|comment=Quick to send and well packed.
+
+# ---- complete product
+extend mv_vendor
+  email email "Email"
+  stars_sum decimal "Stars" default=0 readonly private
+  ratings int "Ratings" default=0 readonly
+  rating formula(if(ratings > 0, round(stars_sum / ratings, 1), 0)) "Average rating"
+  papers int "Papers verified" default=0 readonly private
+  plan ref(mv_plan) "Plan" private
+entity mv_plan "Seller plan" title=name group="Sellers"
+  name text "Plan" required
+  fee money "Monthly fee" default=0
+  commission percent "Commission %" default=10
+  products int "Products allowed" default=50
+entity mv_fee "Seller fee" title=vendor+month_name date=due group="Money"
+  vendor ref(mv_vendor) "Seller" required
+  month_name text "Month" required
+  amount money "Amount" required
+  due date "Due" default=today
+  status status(Due|Taken from earnings|Waived)
+entity mv_promo "Sponsored listing" title=product date=starts owner submit=authenticated cta="Promote a product" group="Promotion"
+  product ref(catalog_product) "Product" required
+  vendor ref(mv_vendor) "Seller"
+  starts date "From" default=today
+  days_wanted int "Days" default=7
+  price money "Price" default=499 private
+  status status(Asked|Running|Finished|Rejected)
+entity mv_message "Message to a seller" "Messages to sellers" title=subject submit=authenticated owner cta="Ask the seller" group="Service"
+  vendor ref(mv_vendor) "Seller" required
+  subject text "Subject" required
+  body long "Message" required
+  answer long "Answer"
+  status status(New|Answered)
+entity mv_penalty "Penalty" "Penalties" title=reason group="Money"
+  vendor ref(mv_vendor) "Seller" required
+  reason select(Late dispatch|Cancelled order|Wrong item|Poor quality|Policy broken) "Reason" required
+  amount money "Amount" required
+  order_no text "Order"
+  day date "Date" default=today
+extend mv_dispute
+  amount money "Amount to give back" default=0 private
+rule "Approve a seller" on mv_vendor when becomes('status','Approved') do require phone != '' "Add the seller's phone number." ; mail email "Your shop is open" "Hello {name}, your shop is approved. Open your seller's desk to add products." ; notify uid "Your shop {name} is approved."
+rule "Seller turned down" on mv_vendor when becomes('status','Rejected') do notify uid "Your application for {name} was not accepted."
+rule "Plan sets the commission" on mv_vendor when changed('plan') and plan > 0 do set commission = plan.commission
+rule "Rating counts" on mv_rating when created() do add vendor.stars_sum stars ; add vendor.ratings 1
+rule "Rating removed" on mv_rating when deleted() do add vendor.stars_sum 0 - stars ; add vendor.ratings -1
+rule "Paper verified" on mv_kyc when becomes('status','Verified') do add vendor.papers 1 ; notify uid "Your {kind} is verified."
+rule "Paper turned down" on mv_kyc when becomes('status','Rejected') do notify uid "Your {kind} could not be verified. Please send it again."
+rule "Dispute refunded" on mv_dispute when becomes('status','Refunded') do require decision != '' "Write the decision first." ; require amount > 0 "Enter the amount to give back." ; add vendor.owed -amount ; notify uid "Your dispute was decided: {amount} will be refunded."
+rule "Dispute settled" on mv_dispute when becomes('status','Resolved') do require decision != '' "Write the decision first." ; notify uid "Your dispute was decided."
+rule "Penalty" on mv_penalty when created() do add vendor.owed -amount ; notify vendor.uid "A penalty of {amount} was charged: {reason}."
+rule "Fee from earnings" on mv_fee when becomes('status','Taken from earnings') do require vendor.owed >= amount "This seller has only {vendor.owed} to be paid." ; add vendor.owed -amount ; post "Journal" dr "Vendor Payable" amount cr "Commission Income" amount
+rule "Promotion paid" on mv_promo when becomes('status','Running') and vendor > 0 do add vendor.owed -price ; post "Journal" dr "Vendor Payable" price cr "Commission Income" price
+rule "Commission earned" on shop_order when becomes('status','Delivered') each shop_order_item do post "Journal" dr "Sales" if(vendor > 0, amount, 0) cr "Vendor Payable" if(vendor > 0, amount - commission, 0) cr "Commission Income" if(vendor > 0, commission, 0)
+rule "Ask the seller" on mv_message when created() do notify vendor.uid "New question: {subject}"
+rule "Seller answered" on mv_message when becomes('status','Answered') do require answer != '' "Write the answer." ; notify uid "{vendor.name} answered you."
+action "Pay this seller" on=mv_vendor make=mv_payout set="vendor = id; amount = owed" when="owed > 0"
+action "Charge a penalty" on=mv_vendor make=mv_penalty set="vendor = id; amount = 100"
+screen "Check papers" flow of=mv_kyc states="Sent>Verified" skip="Rejected" show=vendor,file about="Verify who sells here"
+screen "Questions" flow of=mv_message states="New>Answered" show=vendor,body about="Buyers asking sellers"
+screen "Charge monthly fees" run of=mv_vendor make=mv_fee link=vendor ask=month_name,amount,due once=month_name where="status = 'Approved'" show=owed button="Charge the fee" about="One fee for each seller"
+screen "Promotions" gantt of=mv_promo start=starts by=vendor about="Sponsored products"
+report "Commission by seller" shop_order_item by vendor sum amount,commission
+report "Penalties" mv_penalty columns vendor,reason,amount,day sum amount
+report "Seller ratings" mv_vendor columns name,rating,ratings,status
+kpi "Papers to check" count mv_kyc where status = 'Sent'
+kpi "Commission earned" sum shop_order_item.commission
+role "Seller manager" view,create,edit: mv_plan, mv_fee, mv_promo, mv_message, mv_penalty, mv_vendor, mv_payout
+seed mv_plan _demo=1|name=Starter|fee=0|commission=12|products=25 ; _demo=1|name=Growing|fee=999|commission=8|products=500

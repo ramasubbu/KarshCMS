@@ -1,0 +1,87 @@
+# Leave Management: record types, rules, reports, screens and roles. Its name and files are in leave_management.info.
+
+entity lms_employees "Employee" "Employees" title=full_name date=date_of_joining group="People and pay"
+  employee_code auto(EMP-) "Employee code"
+  first_name text "First name" required
+  last_name text "Last name" required
+  email email "Email" required
+  phone phone "Phone"
+  slb_email_id email "Slb email"
+  india_team select(India|Pakistan) "India team"
+  department text "Department" required
+  designation text "Designation" required
+  date_of_joining date "Date of joining"
+  manager ref(lms_employees) "Manager"
+  is_active bool "Active" default=1
+  full_name formula(first_name + ' ' + last_name) "Full name" text
+
+entity lms_leave_requests "Leave request" "Leave requests" title=employee+start_date date=start_date submit=authenticated cta="Ask for leave days" thanks="Thank you. We have received it." owner group="People and pay"
+  employee ref(lms_employees) "Employee" required
+  leave_type select(Annual|Sick|Maternity|Paternity|Personal|Bereavement|Compensatory) "Leave type"
+  start_date date "Start date" required
+  end_date date "End date" required
+  reason long "Reason"
+  comments long "Comments"
+  status status(Pending|Approved|Rejected|Cancelled) "Status" private
+  applied_date date "Applied date"
+  approved_by text "Approved by" private
+  approved_date date "Approved date" private
+  approval_comments long "Approval comments"
+  is_active bool "Active" private
+  leave_duration select(Full day|Half day) "Full or half day"
+  total_days formula(if(leave_duration = 'Full day', days(start_date, end_date) + 1, 0.5)) "Days"
+
+entity lms_projects "Project" "Projects" title=project_name date=start_date group="People and pay"
+  project_code text "Project code" required
+  project_name text "Project name" required
+  project_description long "Project description"
+  start_date date "Start date" required
+  end_date date "End date"
+  project_manager text "Project manager"
+  is_active bool "Active" default=1
+
+entity lms_project_mappings "Project mapping" "Project mappings" title=employee+start_date date=start_date group="People and pay"
+  employee ref(lms_employees) "Employee" required
+  project ref(lms_projects) "Project" required
+  role text "Role" required
+  allocation_percentage int "Allocation percentage" default=100
+  start_date date "Start date"
+  end_date date "End date"
+  is_active bool "Active" default=1
+
+entity lms_holidays "Holiday" "Holidays" title=name date=date group="Setup"
+  name text "Name" required
+  date date "Date" required
+  description long "Description"
+  is_active bool "Active" default=1
+  india_team select(India|Pakistan) "India team"
+
+# ---- rules
+rule "Leave dates" on lms_leave_requests when created() do require end_date >= start_date "The last day must be on or after the first day."
+rule "Leave answer" on lms_leave_requests when becomes('status','Approved') and not empty(employee.email) do mail employee.email "Leave approved" "Hello {employee}, your leave from {start_date} to {end_date} is approved."
+
+# ---- figures and reports
+kpi "Leave requests: pending" count lms_leave_requests where status = 'Pending'
+chart "Leave requests by status" lms_leave_requests by status
+kpi "Employees" count lms_employees
+kpi "Projects" count lms_projects
+report "Employees" lms_employees columns employee_code,full_name,first_name,last_name,phone,india_team,department
+report "Employees by india team" lms_employees by india_team
+report "Employees by manager" lms_employees by manager
+report "Leave requests" lms_leave_requests columns employee,start_date,leave_type,end_date,status,applied_date,approved_by
+report "Leave requests by status" lms_leave_requests by status
+report "Leave requests by employee" lms_leave_requests by employee
+report "Projects" lms_projects columns project_name,project_code,start_date,end_date,project_manager
+report "Project mappings" lms_project_mappings columns employee,start_date,project,role,allocation_percentage,end_date
+
+# ---- working screens
+screen "Today" todo items="Leave requests: lms_leave_requests where status = 'Pending'" about="Everything waiting for you"
+screen "Leave request board" flow of=lms_leave_requests states="Pending>Approved" skip="Rejected,Cancelled" show=employee,start_date,end_date,applied_date about="Move each leave request to its next step"
+screen "Employee file" profile of=lms_employees show=first_name,last_name,email,phone,slb_email_id,india_team about="Everything about one employee, in order of time"
+screen "Leave requests month by month" pivot of=lms_leave_requests rows=employee cols=start_date about="Totals for each month"
+screen "Employees month by month" pivot of=lms_employees rows=manager cols=date_of_joining about="Totals for each month"
+
+# ---- people
+role "Leave Management manager" view,create,edit,delete: lms_employees, lms_leave_requests, lms_projects, lms_project_mappings, lms_holidays
+role "Leave Management staff" view,create,edit: lms_employees, lms_leave_requests, lms_projects, lms_project_mappings; view: lms_holidays
+ai "Summarise this leave request" on lms_leave_requests "Summarise this record in five short points for the person handling it, then suggest the next step. Use only what the record says."

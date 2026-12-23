@@ -1,0 +1,11 @@
+/* Made from business360.scss. Change that file, not this one. */
+.mod-business360{--mod-accent: #16457f;--mod-call: #c4391b;}
+.mod-business360 .mod-tagline{margin: 0 0 1rem;color: #16457f;font-weight: 600;}
+.mod-business360 h2.section{text-decoration: underline;text-decoration-color: #16457f;text-decoration-thickness: 2px;text-underline-offset: .35em;}
+.mod-business360.mod-dashboard .launch a:hover{border-color: #16457f;}
+.mod-business360.mod-list tbody tr:hover{outline: 1px solid #16457f;outline-offset: -1px;}
+.mod-business360.mod-form :is(input, select, textarea):focus-visible{outline-color: #16457f;}
+@media (prefers-color-scheme: dark){.mod-business360 .mod-tagline{color: inherit;}
+}
+@media print{.mod-business360 .mod-tagline{display: none;}
+}

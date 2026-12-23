@@ -1,0 +1,106 @@
+# Karsh Budget Pro: record types, rules, reports, screens and roles. Its name and files are in budget_pro.info.
+
+entity kbud_categories "Category" "Categories" title=category_name owner=user group="Setup"
+  category_name text "Category name" required
+  description long "Description"
+  status status(Active|Inactive) "Status"
+  user user "User"
+
+entity kbud_sections "Section" "Sections" title=section_name owner=user
+  section_name text "Section name" required
+  description long "Description"
+  status status(Active|Inactive) "Status"
+  category ref(kbud_categories) "Category" required
+  user user "User"
+
+entity kbud_expenses "Expense" "Expenses" title=expense_name date=expense_date owner=user group="Money"
+  expense_name text "Expense name" required
+  description long "Description"
+  amount money "Amount" required
+  expense_date date "Expense date" required
+  category ref(kbud_categories) "Category" required
+  section ref(kbud_sections) "Section" required
+  user user "User"
+  payment_method select(Credit card|Bank transfer|Debit card|Digital wallet|Cash|Check|Other) "Payment method"
+  vendor text "Vendor"
+  status status(Active|Pending|Approved|Rejected|Cancelled) "Status"
+
+entity kbud_incomes "Income" "Incomes" title=income_name date=income_date owner=user group="Money"
+  income_name text "Income name" required
+  description long "Description"
+  amount money "Amount" required
+  income_date date "Income date" required
+  category ref(kbud_categories) "Category" required
+  section ref(kbud_sections) "Section" required
+  user user "User"
+  source text "Source"
+  income_type select(Regular|Freelance|Investment|Bonus|Commission|Gift|Other) "Income type"
+  status status(Active|Inactive) "Status"
+  is_recurring bool "Recurring"
+  recurrence_pattern select(Daily|Weekly|Bi-Weekly|Monthly|Quarterly|Semi-Annual|Yearly) "Recurrence pattern"
+
+entity kbud_transactions "Transaction" "Transactions" title=description date=date owner=user
+  description long "Description"
+  amount money "Amount"
+  date date "Date"
+  type select(Expense|Income) "Type"
+  category text "Category"
+  icon text "Icon"
+  notes long "Notes"
+  user user "User"
+
+entity kbud_category_budgets "Category budget" "Category budgets" title=user+category owner=user group="Setup"
+  user user "User"
+  category ref(kbud_categories) "Category" required
+  section ref(kbud_sections) "Section"
+  monthly_limit money "Monthly limit"
+  alert_threshold_percent int "Alert threshold percent" default=80
+
+entity kbud_financial_goals "Financial goal" "Financial goals" title=name owner=user
+  user user "User"
+  name long "Name"
+  description long "Description"
+  target_amount money "Target amount"
+  current_amount money "Current amount"
+  target_date long "Target date"
+  category long "Category"
+  status status(Active|Inactive) "Status"
+
+# ---- rules
+
+# ---- figures and reports
+kpi "Expenses this month" sum kbud_expenses.amount where expense_date >= monthstart
+chart "Expenses by status" kbud_expenses by status
+chart "Amount by date: Expenses" kbud_expenses by expense_date sum amount
+kpi "Incomes this month" sum kbud_incomes.amount where income_date >= monthstart
+chart "Incomes by status" kbud_incomes by status
+chart "Amount by date: Incomes" kbud_incomes by income_date sum amount
+kpi "Financial goals: active" count kbud_financial_goals where status = 'Active'
+chart "Financial goals by status" kbud_financial_goals by status
+kpi "Category budgets" count kbud_category_budgets
+kpi "Transactions this month" sum kbud_transactions.amount where date >= monthstart
+chart "Amount by date: Transactions" kbud_transactions by date sum amount
+report "Sections" kbud_sections columns section_name,status,category,user
+report "Expenses" kbud_expenses columns expense_name,expense_date,category,section,user,payment_method,amount,status sum amount
+report "Expenses by status" kbud_expenses by status sum amount
+report "Expenses by category" kbud_expenses by category sum amount
+report "Incomes" kbud_incomes columns income_name,income_date,category,section,user,source,amount,status sum amount
+report "Incomes by status" kbud_incomes by status sum amount
+report "Incomes by category" kbud_incomes by category sum amount
+report "Transactions" kbud_transactions columns date,type,category,icon,user,amount sum amount
+report "Transactions by type" kbud_transactions by type sum amount
+report "Category budgets" kbud_category_budgets columns user,category,section,alert_threshold_percent,monthly_limit
+report "Category budgets by category" kbud_category_budgets by category
+report "Financial goals" kbud_financial_goals columns user,status,target_amount,current_amount sum target_amount,current_amount
+report "Financial goals by status" kbud_financial_goals by status
+
+# ---- working screens
+screen "Today" todo items="Expenses: kbud_expenses where status = 'Pending'" about="Everything waiting for you"
+screen "Expense board" flow of=kbud_expenses states="Active>Pending>Approved" skip="Rejected,Cancelled" show=amount,expense_date,category,section about="Move each expense to its next step"
+screen "Expenses month by month" pivot of=kbud_expenses rows=category cols=expense_date sum=amount about="Totals for each month"
+screen "Incomes month by month" pivot of=kbud_incomes rows=category cols=income_date sum=amount about="Totals for each month"
+
+# ---- people
+role "Karsh Budget Pro manager" view,create,edit,delete: kbud_categories, kbud_sections, kbud_expenses, kbud_incomes, kbud_transactions, kbud_category_budgets, kbud_financial_goals
+role "Karsh Budget Pro staff" view,create,edit: kbud_sections, kbud_expenses, kbud_incomes, kbud_transactions, kbud_financial_goals; view: kbud_categories, kbud_category_budgets
+ai "Summarise this expense" on kbud_expenses "Summarise this record in five short points for the person handling it, then suggest the next step. Use only what the record says."

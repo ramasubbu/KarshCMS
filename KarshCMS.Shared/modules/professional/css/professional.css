@@ -1,0 +1,11 @@
+/* Made from professional.scss. Change that file, not this one. */
+.mod-professional{--mod-accent: #0a5a8f;--mod-call: #f4b860;}
+.mod-professional .mod-tagline{margin: 0 0 1rem;color: #0a5a8f;font-weight: 600;}
+.mod-professional h2.section{text-decoration: underline;text-decoration-color: #0a5a8f;text-decoration-thickness: 2px;text-underline-offset: .35em;}
+.mod-professional.mod-dashboard .launch a:hover{border-color: #0a5a8f;}
+.mod-professional.mod-list tbody tr:hover{outline: 1px solid #0a5a8f;outline-offset: -1px;}
+.mod-professional.mod-form :is(input, select, textarea):focus-visible{outline-color: #0a5a8f;}
+@media (prefers-color-scheme: dark){.mod-professional .mod-tagline{color: inherit;}
+}
+@media print{.mod-professional .mod-tagline{display: none;}
+}

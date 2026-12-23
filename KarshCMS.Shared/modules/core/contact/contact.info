@@ -1,0 +1,7 @@
+; Contact
+name = Contact
+description = Site-wide and personal contact forms.
+package = Core
+version = 7.1
+core = 7.x
+configure = admin/structure/contact

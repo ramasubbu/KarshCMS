@@ -1,0 +1,11 @@
+/* Made from party.scss. Change that file, not this one. */
+.mod-party{--mod-accent: #3d5a27;--mod-call: #a0461c;}
+.mod-party .mod-tagline{margin: 0 0 1rem;color: #3d5a27;font-weight: 600;}
+.mod-party h2.section{text-decoration: underline;text-decoration-color: #3d5a27;text-decoration-thickness: 2px;text-underline-offset: .35em;}
+.mod-party.mod-dashboard .launch a:hover{border-color: #3d5a27;}
+.mod-party.mod-list tbody tr:hover{outline: 1px solid #3d5a27;outline-offset: -1px;}
+.mod-party.mod-form :is(input, select, textarea):focus-visible{outline-color: #3d5a27;}
+@media (prefers-color-scheme: dark){.mod-party .mod-tagline{color: inherit;}
+}
+@media print{.mod-party .mod-tagline{display: none;}
+}

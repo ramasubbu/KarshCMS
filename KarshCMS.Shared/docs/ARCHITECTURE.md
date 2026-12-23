@@ -20,6 +20,6 @@ KarshCMS follows the architecture of Drupal 7 (reviewed against release 7.103), 
 | Views (contributed) | `Core/Cms/Views.cs` |
 | install.php and profiles | `Core/Pages/InstallPage.cs`, `Core/Engine/Installer.cs` |
 | sites/ folder | `sites/<address>/` with its own settings, database, files, themes and modules |
-| contributed modules | `modules/**/*.module`, see MODULES.md |
+| contributed modules | `modules/{name}/{name}.info` and `{name}.module`, see MODULES.md |
 
 A site with no business app installed is a plain content management system: the Apps menu, app screens and app permissions only exist once an app is turned on under Modules.

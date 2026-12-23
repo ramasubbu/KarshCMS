@@ -1,0 +1,25 @@
+# Video Conference: record types, rules, reports, screens and roles. Its name and files are in video_conference.info.
+
+entity vconf_rooms "Room" "Rooms" title=name date=starts
+  name text "Room" required
+  starts datetime "Starts"
+  host user "Host" default=me
+  notes long "Notes"
+  status status(Open|Closed) "Status"
+
+# ---- rules
+
+# ---- figures and reports
+kpi "Rooms: open" count vconf_rooms where status = 'Open'
+chart "Rooms by status" vconf_rooms by status
+report "Rooms" vconf_rooms columns name,starts,host,status
+report "Rooms by status" vconf_rooms by status
+
+# ---- working screens
+screen "Today" todo items="Rooms: vconf_rooms where status = 'Open'" about="Everything waiting for you"
+screen "Rooms month by month" pivot of=vconf_rooms rows=status cols=starts about="Totals for each month"
+
+# ---- people
+role "Video Conference manager" view,create,edit,delete: vconf_rooms
+role "Video Conference staff" view,create,edit: vconf_rooms
+ai "Summarise this room" on vconf_rooms "Summarise this record in five short points for the person handling it, then suggest the next step. Use only what the record says."

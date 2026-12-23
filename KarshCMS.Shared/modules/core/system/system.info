@@ -1,0 +1,8 @@
+; System
+name = System
+description = Handles general site configuration for administrators.
+package = Core
+version = 7.1
+core = 7.x
+required = TRUE
+configure = admin/config/system

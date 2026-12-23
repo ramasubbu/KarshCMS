@@ -1,0 +1,27 @@
+; Karsh Cart
+name = Karsh Cart
+description = Categories, products, orders and delivery addresses from the KarshCart project.
+package = Karsh projects
+version = 1.0
+core = 7.x
+tagline = A simple shop that sells.
+
+stylesheets[all][] = css/karsh_cart.css
+scripts[] = js/karsh_cart.js
+
+files[] = karsh_cart.module
+files[] = scss/karsh_cart.scss
+files[] = templates/dashboard.tpl.html
+files[] = templates/list.tpl.html
+files[] = templates/record.tpl.html
+files[] = templates/form.tpl.html
+files[] = templates/import.tpl.html
+files[] = templates/reports.tpl.html
+files[] = templates/report.tpl.html
+files[] = templates/screen.tpl.html
+files[] = templates/settings.tpl.html
+files[] = templates/setup.tpl.html
+files[] = templates/public-list.tpl.html
+files[] = templates/public-record.tpl.html
+
+configure = app/karsh_cart/settings

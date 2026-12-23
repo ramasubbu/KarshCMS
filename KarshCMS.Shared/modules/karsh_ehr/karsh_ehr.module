@@ -1,0 +1,1144 @@
+# Karsh EHR: record types, rules, reports, screens and roles. Its name and files are in karsh_ehr.info.
+
+entity kehr_departments "Department" "Departments" title=name group="Setup"
+  code text "Code"
+  name text "Name"
+  category select(Clinical|Care setting|Service line|Administrative|Support) "Category"
+  description long "Description"
+  parent_department ref(kehr_departments) "Parent department"
+  floor text "Floor"
+  wing text "Wing"
+  head_staff_id int "Head staff"
+  is_active bool "Active" default=1
+
+entity kehr_patients "Patient" "Patients" title=first_name group="Clinical"
+  mrn text "MRN"
+  first_name text "First name"
+  last_name text "Last name"
+  date_of_birth date "Date of birth"
+  gender select(Male|Female|Other|Unknown) "Gender"
+  blood_group text "Blood group"
+  email email "Email"
+  phone phone "Phone"
+  address long "Address"
+  city text "City"
+  state text "State"
+  postal_code text "Postal code"
+  emergency_contact_name text "Emergency contact name"
+  emergency_contact_phone phone "Emergency contact phone"
+  allergies long "Allergies"
+  medical_history long "Medical history"
+  insurance_policy_number text "Insurance policy number"
+  primary_insurance_id int "Primary insurance"
+  photo_base64 image "Photo base64"
+  id_type select(National ID|Passport|Driver license|Aadhaar|Insurance card) "ID type"
+  id_number text "ID number"
+  id_document_base64 image "ID document base64"
+  payment_qr_payload text "Payment QR payload"
+  barcode text "Barcode"
+  barcode_image_base64 image "Barcode image base64"
+  is_active bool "Active" default=1
+
+entity kehr_appointments "Appointment" "Appointments" title=patient+scheduled_at date=scheduled_at submit=authenticated cta="Book a hospital visit" thanks="Thank you. We have received it." owner group="Clinical"
+  patient ref(kehr_patients) "Patient"
+  doctor user "Doctor"
+  department ref(kehr_departments) "Department"
+  scheduled_at datetime "Scheduled at"
+  duration_minutes int "Duration minutes" default=30
+  status status(Scheduled|Confirmed|In progress|Completed|Cancelled|No show) "Status" private
+  reason long "Reason"
+  notes long "Notes"
+  is_telehealth bool "Telehealth" private
+  ai_suggested_slot text "AI suggested slot"
+  consultation_fee money "Consultation fee"
+  is_active bool "Active" private
+
+entity kehr_beds "Bed" "Beds" title=department+room group="Wards and beds"
+  department ref(kehr_departments) "Department"
+  room ref(kehr_ward_rooms) "Room"
+  block ref(kehr_ward_blocks) "Block"
+  floor ref(kehr_ward_floors) "Floor"
+  bed_number text "Bed number"
+  room_number text "Room number"
+  status status(Available|Occupied|Reserved|Maintenance) "Status"
+  bed_type text "Bed type"
+  daily_rate decimal "Daily rate"
+  is_active bool "Active" default=1
+
+entity kehr_bed_assignments "Bed assignment" "Bed assignments" title=bed+admitted_at date=admitted_at group="Wards and beds"
+  bed ref(kehr_beds) "Bed"
+  patient ref(kehr_patients) "Patient"
+  admitted_at datetime "Admitted at"
+  discharged_at datetime "Discharged at"
+  admission_notes long "Admission notes"
+  discharge_notes long "Discharge notes"
+  diagnosis_at_discharge text "Diagnosis at discharge"
+  treatment_summary long "Treatment summary"
+  follow_up_instructions long "Follow up instructions"
+  discharge_condition text "Discharge condition"
+  is_active bool "Active" default=1
+
+entity kehr_patient_vitals "Patient vital" "Patient vitals" title=patient+recorded_at date=recorded_at group="Clinical"
+  patient ref(kehr_patients) "Patient"
+  appointment ref(kehr_appointments) "Appointment"
+  bed_assignment ref(kehr_bed_assignments) "Bed assignment"
+  recorded_by_user user "Recorded by user"
+  recorded_at datetime "Recorded at"
+  systolic_blood_pressure int "Systolic blood pressure"
+  diastolic_blood_pressure int "Diastolic blood pressure"
+  pulse_rate int "Pulse rate"
+  temperature_celsius decimal "Temperature celsius"
+  respiratory_rate int "Respiratory rate"
+  oxygen_saturation decimal "Oxygen saturation"
+  height_centimeters decimal "Height centimeters"
+  weight_kilograms decimal "Weight kilograms"
+  pain_score int "Pain score"
+  notes long "Notes"
+  is_active bool "Active" default=1
+
+entity kehr_clinical_notes "Clinical note" "Clinical notes" title=patient+doctor group="Clinical"
+  patient ref(kehr_patients) "Patient"
+  doctor user "Doctor"
+  supervising_doctor user "Supervising doctor"
+  appointment ref(kehr_appointments) "Appointment"
+  chief_complaint text "Chief complaint"
+  subjective long "Subjective"
+  objective long "Objective"
+  assessment long "Assessment"
+  plan long "Plan"
+  ai_draft text "AI draft"
+  ai_assisted bool "AI assisted"
+  icd_codes text "ICD codes"
+  cpt_codes text "CPT codes"
+  is_active bool "Active" default=1
+
+entity kehr_ccda_documents "Ccda document" "Ccda documents" title=title date=generated_at group="Clinical"
+  patient ref(kehr_patients) "Patient"
+  document_type text "Document type"
+  title text "Title"
+  xml_content html "Xml content"
+  generated_by_user user "Generated by user"
+  generated_at datetime "Generated at"
+  is_active bool "Active" default=1
+
+entity kehr_drugs "Drug" "Drugs" title=name group="Pharmacy"
+  code text "Code"
+  name text "Name"
+  generic_name text "Generic name"
+  brand_name text "Brand name"
+  dosage_form text "Dosage form"
+  strength text "Strength"
+  route text "Route"
+  manufacturer text "Manufacturer"
+  ndc_code text "Ndc code"
+  is_controlled bool "Controlled"
+  unit_price money "Unit price"
+  reorder_level int "Reorder level" default=50
+  is_active bool "Active" default=1
+
+entity kehr_pharmacy_inventory "Pharmacy inventory" "Pharmacy inventory" title=drug+expiry_date group="Pharmacy"
+  drug ref(kehr_drugs) "Drug"
+  batch_number text "Batch number"
+  expiry_date date "Expiry date"
+  quantity_on_hand int "Quantity on hand"
+  quantity_reserved int "Quantity reserved"
+  location text "Location"
+  is_active bool "Active" default=1
+
+entity kehr_prescriptions "Prescription" "Prescriptions" title=patient+prescribed_at date=prescribed_at group="Pharmacy" printtitle="Prescription"
+  patient ref(kehr_patients) "Patient"
+  doctor user "Doctor"
+  appointment ref(kehr_appointments) "Appointment"
+  pharmacy_invoice ref(kehr_invoices) "Pharmacy invoice"
+  status status(Active|Inactive) "Status"
+  notes long "Notes"
+  prescribed_at datetime "Prescribed at"
+  is_active bool "Active" default=1
+
+entity kehr_prescription_items "Prescription item" "Prescription items" title=drug parent=kehr_prescriptions
+  drug ref(kehr_drugs) "Drug"
+  dosage text "Dosage"
+  frequency text "Frequency"
+  duration_days int "Duration days"
+  quantity int "Quantity"
+  instructions long "Instructions"
+  is_dispensed bool "Dispensed"
+  is_active bool "Active" default=1
+
+entity kehr_prescription_test_requests "Prescription test request" "Prescription test requests" title=test_name date=resulted_at group="Pharmacy"
+  prescription ref(kehr_prescriptions) "Prescription"
+  request_type select(Lab|Department|Radiology|Pharmacy) "Request type"
+  lab_test ref(kehr_lab_tests) "Lab test"
+  department ref(kehr_departments) "Department"
+  modality select(X-Ray|CT|MRI|Ultrasound|PET|Other) "Modality"
+  test_name text "Test name"
+  notes long "Notes"
+  status status(Requested|Open|In progress|On hold|Completed|Closed) "Status"
+  invoice ref(kehr_invoices) "Invoice"
+  result text "Result"
+  resulted_by_user user "Resulted by user"
+  resulted_at datetime "Resulted at"
+  is_active bool "Active" default=1
+
+entity kehr_prescription_test_request_documents "Prescription test request document" "Prescription test request documents" title=file_name parent=kehr_prescription_test_requests
+  file_name text "File name"
+  data_base64 image "Data base64"
+  uploaded_by_user user "Uploaded by user"
+  uploaded_at datetime "Uploaded at"
+  is_active bool "Active" default=1
+
+entity kehr_lab_tests "Lab test" "Lab tests" title=name group="Lab and imaging"
+  code text "Code"
+  name text "Name"
+  category text "Category"
+  sample_type text "Sample type"
+  price money "Price"
+  turnaround_hours int "Turnaround hours" default=24
+  reference_range text "Reference range"
+  unit text "Unit"
+  is_active bool "Active" default=1
+
+entity kehr_lab_orders "Lab order" "Lab orders" title=order_number date=ordered_at group="Lab and imaging" printtitle="Lab order"
+  patient ref(kehr_patients) "Patient"
+  ordered_by_user user "Ordered by user"
+  appointment ref(kehr_appointments) "Appointment"
+  order_number auto(LO-) "Order number"
+  status status(Ordered|Pending|Confirmed|Processing|Completed|Cancelled) "Status"
+  ordered_at datetime "Ordered at"
+  priority select(Routine|Urgent|Normal|Emergency|STAT|High) "Priority"
+  is_active bool "Active" default=1
+
+entity kehr_lab_order_items "Lab order item" "Lab order items" title=lab_test+resulted_at parent=kehr_lab_orders
+  lab_test ref(kehr_lab_tests) "Lab test"
+  result_value text "Result value"
+  result_status status(Pending|Confirmed|Processing|Completed|Cancelled) "Result status"
+  resulted_at datetime "Resulted at"
+  resulted_by_user user "Resulted by user"
+  is_active bool "Active" default=1
+
+entity kehr_radiology_orders "Radiology order" "Radiology orders" title=patient+ordered_at date=ordered_at group="Lab and imaging"
+  patient ref(kehr_patients) "Patient"
+  ordered_by_user user "Ordered by user"
+  appointment ref(kehr_appointments) "Appointment"
+  modality select(X-Ray|CT|MRI|Ultrasound|PET|Other) "Modality"
+  study_type text "Study type"
+  status status(Ordered|Pending|Confirmed|Processing|Completed|Cancelled) "Status"
+  findings long "Findings"
+  report_url file "Report URL"
+  ordered_at datetime "Ordered at"
+  is_active bool "Active" default=1
+
+entity kehr_insurance_companies "Insurance company" "Insurance companies" title=name group="Claims and revenue"
+  code text "Code"
+  name text "Name"
+  payer_id text "Payer"
+  contact_email email "Contact email"
+  contact_phone phone "Contact phone"
+  address long "Address"
+  claim_submission_endpoint text "Claim submission endpoint"
+  is_active bool "Active" default=1
+
+entity kehr_insurance_plans "Insurance plan" "Insurance plans" title=plan_name group="Claims and revenue"
+  insurance_company ref(kehr_insurance_companies) "Insurance company"
+  plan_code auto(IP-) "Plan code"
+  plan_name text "Plan name"
+  plan_type select(PPO|HMO|EPO|POS) "Plan type"
+  copay_amount money "Copay amount"
+  deductible money "Deductible"
+  coverage_percent percent "Coverage percent"
+  is_active bool "Active" default=1
+
+entity kehr_insurance_claims "Insurance claim" "Insurance claims" title=claim_number date=submitted_at group="Claims and revenue"
+  patient ref(kehr_patients) "Patient"
+  insurance_plan ref(kehr_insurance_plans) "Insurance plan"
+  claim_number auto(IC-) "Claim number"
+  status status(Draft|Submitted|Pending|Approved|Denied|Paid|Documents requested|Under review|Appeal pending) "Status"
+  billed_amount money "Billed amount"
+  allowed_amount money "Allowed amount"
+  paid_amount money "Paid amount"
+  diagnosis_codes text "Diagnosis codes"
+  procedure_codes text "Procedure codes"
+  submitted_at datetime "Submitted at"
+  adjudicated_at datetime "Adjudicated at"
+  rejection_reason long "Rejection reason"
+  insurance_company ref(kehr_insurance_companies) "Insurance company"
+  notes long "Notes"
+  prior_auth_number text "Prior auth number"
+  payment_reference text "Payment reference"
+  paid_at datetime "Paid at"
+  claim_form_type text "Claim form type"
+  charge_encounter ref(kehr_rcm_charge_encounters) "Charge encounter"
+  claim_batch ref(kehr_rcm_claim_batches) "Claim batch"
+  scrub_status select(Pending|Approved|Rejected|Cancelled) "Scrub status"
+  scrub_notes long "Scrub notes"
+  is_active bool "Active" default=1
+
+entity kehr_claim_documents "Claim document" "Claim documents" title=file_name parent=kehr_insurance_claims
+  uploaded_by_user user "Uploaded by user"
+  document_type text "Document type"
+  description long "Description"
+  file_name text "File name"
+  data_base64 image "Data base64"
+  file_size int "File size"
+  is_from_payer bool "From payer"
+  uploaded_at datetime "Uploaded at"
+  is_active bool "Active" default=1
+
+entity kehr_claim_communications "Claim communication" "Claim communications" title=subject date=sent_at group="Claims and revenue"
+  claim ref(kehr_insurance_claims) "Claim"
+  sender_user user "Sender user"
+  sender_side text "Sender side"
+  message long "Message"
+  subject text "Subject"
+  requires_response bool "Requires response"
+  is_read bool "Read"
+  sent_at datetime "Sent at"
+  is_active bool "Active" default=1
+
+entity kehr_claim_status_histories "Claim status history" "Claim status histories" title=claim+changed_at date=changed_at group="Claims and revenue"
+  claim ref(kehr_insurance_claims) "Claim"
+  changed_by_user user "Changed by user"
+  from_status status(Draft|Submitted|Pending|Approved|Denied|Paid|Documents requested|Under review|Appeal pending) "From status"
+  to_status select(Draft|Submitted|Pending|Approved|Denied|Paid|Documents requested|Under review|Appeal pending) "To status"
+  notes long "Notes"
+  changed_at datetime "Changed at"
+  is_active bool "Active" default=1
+
+entity kehr_claim_remittances "Claim remittance" "Claim remittances" title=remittance_number date=paid_at group="Claims and revenue"
+  claim ref(kehr_insurance_claims) "Claim"
+  processed_by_user user "Processed by user"
+  remittance_number auto(CR-) "Remittance number"
+  paid_amount money "Paid amount"
+  allowed_amount money "Allowed amount"
+  adjustment_amount money "Adjustment amount"
+  patient_responsibility decimal "Patient responsibility"
+  payment_method select(EFT|Cash|UPI|Card|Bank transfer|Cheque|Online) "Payment method"
+  payment_reference text "Payment reference"
+  check_number text "Check number"
+  paid_at datetime "Paid at"
+  notes long "Notes"
+  is_active bool "Active" default=1
+
+entity kehr_clearing_house_transactions "Clearing house transaction" "Clearing house transactions" title=insurance_claim+submitted_at date=submitted_at group="Claims and revenue"
+  insurance_claim ref(kehr_insurance_claims) "Insurance claim"
+  transaction_id text "Transaction"
+  transaction_type text "Transaction type"
+  status status(Pending|Open|In progress|On hold|Completed|Closed) "Status"
+  edi_payload text "EDI payload"
+  response_payload text "Response payload"
+  submitted_at datetime "Submitted at"
+  processed_at datetime "Processed at"
+  is_active bool "Active" default=1
+
+entity kehr_insurance_eligibility_checks "Insurance eligibility check" "Insurance eligibility checks" title=patient+checked_at date=checked_at group="Claims and revenue"
+  patient ref(kehr_patients) "Patient"
+  insurance_plan ref(kehr_insurance_plans) "Insurance plan"
+  member_id text "Member"
+  status status(Pending|Active|Inactive) "Status"
+  checked_at datetime "Checked at"
+  response_payload text "Response payload"
+  is_eligible bool "Eligible"
+  copay_amount money "Copay amount"
+  deductible_remaining decimal "Deductible remaining"
+  edi_control_number text "EDI control number"
+  request270 text "Request270"
+  response271 text "Response271"
+  is_active bool "Active" default=1
+
+entity kehr_invoices "Invoice" "Invoices" title=invoice_number date=invoice_date group="Money" printtitle="Invoice"
+  patient ref(kehr_patients) "Patient"
+  bed_assignment ref(kehr_bed_assignments) "Bed assignment"
+  invoice_number auto(INV-) "Invoice number"
+  sub_total sum(kehr_invoice_line_items.amount) "Sub total" money
+  tax_amount money "Tax amount"
+  discount_amount money "Discount amount"
+  total_amount formula(sub_total + tax_amount - discount_amount) "Total amount" money
+  paid_amount money "Paid amount"
+  status status(Pending|Draft|Sent|Part paid|Paid|Overdue|Cancelled) "Status"
+  invoice_date date "Invoice date"
+  due_date date "Due date"
+  barcode text "Barcode"
+  barcode_image_base64 image "Barcode image base64"
+  is_active bool "Active" default=1
+
+entity kehr_invoice_line_items "Invoice line item" "Invoice line items" title=description parent=kehr_invoices
+  description long "Description"
+  service_code text "Service code"
+  quantity int "Quantity" default=1
+  unit_price money "Unit price"
+  amount formula(round(quantity * unit_price, 2)) "Amount" money
+  is_active bool "Active" default=1
+
+entity kehr_invoice_payments "Invoice payment" "Invoice payments" title=invoice+paid_at date=paid_at group="Money"
+  invoice ref(kehr_invoices) "Invoice"
+  amount money "Amount"
+  payment_method select(Cash|Card|Copay|Insurance|UPI|Other) "Payment method"
+  reference_number text "Reference number"
+  notes long "Notes"
+  paid_at datetime "Paid at"
+  is_active bool "Active" default=1
+
+entity kehr_bill_templates "Bill template" "Bill templates" title=bill_type group="Setup"
+  bill_type select(General invoice|Pharmacy|Laboratory|Radiology|Consultation|Insurance|Ambulance|Discharge summary) "Bill type"
+  html_content html "Html content"
+  is_active bool "Active" default=1
+
+entity kehr_blood_groups "Blood group" "Blood groups" title=name group="Blood bank and ambulance"
+  code text "Code"
+  name text "Name"
+  rh_factor text "Rh factor"
+
+entity kehr_blood_inventory "Blood inventory" "Blood inventory" title=blood_group+collection_date date=collection_date group="Blood bank and ambulance"
+  blood_group ref(kehr_blood_groups) "Blood group"
+  unit_number text "Unit number"
+  volume_ml int "Volume ml" default=450
+  collection_date date "Collection date"
+  expiry_date date "Expiry date"
+  status status(Available|Active|Inactive) "Status"
+  donor_id text "Donor"
+  is_active bool "Active" default=1
+
+entity kehr_blood_requests "Blood request" "Blood requests" title=patient+requested_at date=requested_at group="Blood bank and ambulance"
+  patient ref(kehr_patients) "Patient"
+  blood_group ref(kehr_blood_groups) "Blood group"
+  units_required int "Units required" default=1
+  status status(Pending|Approved|Fulfilled|Rejected) "Status"
+  urgency select(Routine|Urgent|Emergency) "Urgency"
+  requested_by_user user "Requested by user"
+  requested_at datetime "Requested at"
+  fulfilled_at datetime "Fulfilled at"
+  is_active bool "Active" default=1
+
+entity kehr_ambulances "Ambulance" "Ambulances" title=driver_name group="Blood bank and ambulance"
+  vehicle_number text "Vehicle number"
+  ambulance_type text "Ambulance type"
+  status status(Available|Dispatched|En route|On scene|Transporting|Maintenance) "Status"
+  driver_name text "Driver name"
+  driver_phone phone "Driver phone"
+  current_location text "Current location"
+  base_fare decimal "Base fare"
+  per_km_rate decimal "Per km rate"
+  is_active bool "Active" default=1
+
+entity kehr_ambulance_requests "Ambulance request" "Ambulance requests" title=request_number date=requested_at group="Blood bank and ambulance"
+  patient ref(kehr_patients) "Patient"
+  ambulance ref(kehr_ambulances) "Ambulance"
+  request_number auto(AR-) "Request number"
+  pickup_address long "Pickup address"
+  destination_address long "Destination address"
+  status status(Pending|Open|In progress|On hold|Completed|Closed) "Status"
+  priority select(Normal|Urgent|Routine|Emergency|STAT|High) "Priority"
+  requested_at datetime "Requested at"
+  dispatched_at datetime "Dispatched at"
+  completed_at datetime "Completed at"
+  estimated_fare decimal "Estimated fare"
+  is_active bool "Active" default=1
+
+entity kehr_message_threads "Message thread" "Message threads" title=subject date=last_message_at group="Messages"
+  subject text "Subject"
+  thread_type text "Thread type"
+  patient ref(kehr_patients) "Patient"
+  last_message_at datetime "Last message at"
+  is_active bool "Active" default=1
+
+entity kehr_message_participants "Message participant" "Message participants" title=thread+last_read_at date=last_read_at owner=user group="Messages"
+  thread ref(kehr_message_threads) "Thread"
+  user user "User"
+  last_read_at datetime "Last read at"
+  is_muted bool "Muted"
+  is_active bool "Active" default=1
+
+entity kehr_messages "Message" "Messages" title=attachment_file_name date=sent_at group="Messages"
+  thread ref(kehr_message_threads) "Thread"
+  sender_user user "Sender user"
+  message_type select(Text|Image|File|Voice|System|Video) "Message type"
+  content html "Content"
+  attachment_url file "Attachment URL"
+  attachment_data_base64 image "Attachment data base64"
+  attachment_file_name text "Attachment file name"
+  attachment_size int "Attachment size"
+  is_read bool "Read"
+  sent_at datetime "Sent at"
+  is_active bool "Active" default=1
+
+entity kehr_staff_broadcasts "Staff broadcast" "Staff broadcasts" title=title date=scheduled_at group="Messages"
+  sender_user user "Sender user"
+  title text "Title"
+  content html "Content"
+  priority select(Low|Normal|High|Critical) "Priority"
+  target_departments text "Target departments"
+  target_roles text "Target roles"
+  target_audience text "Target audience"
+  target_role_name text "Target role name"
+  target_user_ids_json long "Target user ids json"
+  is_scheduled bool "Scheduled"
+  scheduled_at datetime "Scheduled at"
+  meeting_url url "Meeting URL"
+  sent_at datetime "Sent at"
+  expires_at datetime "Expires at"
+  requires_acknowledgment bool "Requires acknowledgment"
+  is_active bool "Active" default=1
+
+entity kehr_video_sessions "Video session" "Video sessions" title=target_role_name date=scheduled_at group="Clinical"
+  patient ref(kehr_patients) "Patient"
+  doctor user "Doctor"
+  appointment ref(kehr_appointments) "Appointment"
+  invite_type text "Invite type"
+  target_role_name text "Target role name"
+  invited_user user "Invited user"
+  session_code auto(VS-) "Session code"
+  status status(Scheduled|Waiting|In progress|Completed|Cancelled) "Status"
+  scheduled_at datetime "Scheduled at"
+  started_at datetime "Started at"
+  ended_at datetime "Ended at"
+  meeting_url url "Meeting URL"
+  recording_url url "Recording URL"
+  is_active bool "Active" default=1
+
+entity kehr_ai_clinical_assistants "AI clinical assistant" "AI clinical assistants" title=user+generated_at date=generated_at owner=user group="Clinical"
+  user user "User"
+  patient ref(kehr_patients) "Patient"
+  prompt_type text "Prompt type"
+  input_text long "Input text"
+  ai_response text "AI response"
+  model text "Model"
+  tokens_used int "Tokens used"
+  generated_at datetime "Generated at"
+  is_active bool "Active" default=1
+
+entity kehr_ward_blocks "Ward block" "Ward blocks" title=name group="Wards and beds"
+  code text "Code"
+  name text "Name"
+  description long "Description"
+  is_active bool "Active" default=1
+
+entity kehr_ward_floors "Ward floor" "Ward floors" title=name group="Wards and beds"
+  block ref(kehr_ward_blocks) "Block"
+  floor_number auto(WF-) "Floor number"
+  name text "Name"
+  is_active bool "Active" default=1
+
+entity kehr_ward_rooms "Ward room" "Ward rooms" title=name group="Wards and beds"
+  floor ref(kehr_ward_floors) "Floor"
+  room_number text "Room number"
+  name text "Name"
+  room_type text "Room type"
+  capacity int "Capacity" default=1
+  is_active bool "Active" default=1
+
+entity kehr_patient_attachments "Patient attachment" "Patient attachments" title=file_name group="Clinical"
+  patient ref(kehr_patients) "Patient"
+  file_name text "File name"
+  category text "Category"
+  file_base64 image "File base64"
+  is_active bool "Active" default=1
+
+entity kehr_pharmacy_suppliers "Pharmacy supplier" "Pharmacy suppliers" title=name group="Pharmacy"
+  code text "Code"
+  name text "Name"
+  contact_person text "Contact person"
+  phone phone "Phone"
+  email email "Email"
+  address long "Address"
+  gst_number text "GST number"
+  payment_terms long "Payment terms"
+  is_active bool "Active" default=1
+
+entity kehr_pharmacy_purchase_orders "Pharmacy purchase order" "Pharmacy purchase orders" title=supplier+order_date date=order_date group="Pharmacy" printtitle="Pharmacy purchase order"
+  supplier ref(kehr_pharmacy_suppliers) "Supplier"
+  po_number text "PO number"
+  order_date date "Order date"
+  expected_delivery_date date "Expected delivery date"
+  status status(Draft|Ordered|Partially received|Received|Cancelled) "Status"
+  total_amount money "Total amount"
+  notes long "Notes"
+  is_active bool "Active" default=1
+
+entity kehr_pharmacy_purchase_order_items "Pharmacy purchase order item" "Pharmacy purchase order items" title=drug parent=kehr_pharmacy_purchase_orders
+  drug ref(kehr_drugs) "Drug"
+  quantity_ordered int "Quantity ordered"
+  quantity_received int "Quantity received"
+  unit_cost money "Unit cost"
+  is_active bool "Active" default=1
+
+entity kehr_pharmacy_stock_movements "Pharmacy stock movement" "Pharmacy stock movements" title=drug+entry_date date=entry_date group="Pharmacy"
+  drug ref(kehr_drugs) "Drug"
+  inventory ref(kehr_pharmacy_inventory) "Inventory"
+  movement_type select(Receive|Dispense|Adjust|Transfer|Return) "Movement type"
+  quantity int "Quantity"
+  reference_type select(Manual|Purchase order) "Reference type"
+  reference_id int "Reference"
+  notes long "Notes"
+  performed_by_user user "Performed by user"
+  is_active bool "Active" default=1
+  entry_date date "Date" default=today
+
+entity kehr_hospital_assets "Hospital asset" "Hospital assets" title=name date=purchase_date group="Assets"
+  asset_code auto(HA-) "Asset code"
+  name text "Name"
+  category int "Category"
+  serial_number text "Serial number"
+  model text "Model"
+  manufacturer text "Manufacturer"
+  purchase_date date "Purchase date"
+  purchase_cost money "Purchase cost"
+  current_value money "Current value"
+  location text "Location"
+  department ref(kehr_departments) "Department"
+  assigned_to_user user "Assigned to user"
+  status status(Available|In use|Under maintenance|Retired|Disposed) "Status"
+  warranty_expiry date "Warranty expiry"
+  next_maintenance_date date "Next maintenance date"
+  is_active bool "Active" default=1
+
+entity kehr_asset_maintenance_records "Asset maintenance record" "Asset maintenance records" title=asset+scheduled_date date=scheduled_date group="Assets"
+  asset ref(kehr_hospital_assets) "Asset"
+  maintenance_type text "Maintenance type"
+  scheduled_date date "Scheduled date"
+  completed_date date "Completed date"
+  cost money "Cost"
+  performed_by text "Performed by"
+  notes long "Notes"
+  status status(Open|In progress|On hold|Completed|Closed) "Status"
+  is_active bool "Active" default=1
+
+entity kehr_asset_assignments "Asset assignment" "Asset assignments" title=asset+assigned_at date=assigned_at owner=user group="Assets"
+  asset ref(kehr_hospital_assets) "Asset"
+  user user "User"
+  department ref(kehr_departments) "Department"
+  assigned_at datetime "Assigned at"
+  returned_at datetime "Returned at"
+  notes long "Notes"
+  is_active bool "Active" default=1
+
+entity kehr_employee_profiles "Employee profile" "Employee profiles" title=user date=date_of_joining owner=user group="People and pay"
+  user user "User"
+  date_of_joining date "Date of joining"
+  designation text "Designation"
+  employment_type text "Employment type"
+  salary money "Salary"
+  emergency_contact text "Emergency contact"
+  address long "Address"
+  bank_account text "Bank account"
+  qualifications long "Qualifications"
+  is_active bool "Active" default=1
+
+entity kehr_leave_requests "Leave request" "Leave requests" title=user+start_date date=start_date owner=user group="People and pay"
+  user user "User"
+  leave_type select(Casual|Sick|Annual|Maternity|Paternity|Unpaid) "Leave type"
+  start_date date "Start date"
+  end_date date "End date"
+  reason long "Reason"
+  status status(Pending|Approved|Fulfilled|Rejected) "Status"
+  approved_by_user user "Approved by user"
+  approved_at datetime "Approved at"
+  approval_notes long "Approval notes"
+  is_active bool "Active" default=1
+
+entity kehr_payroll_records "Payroll record" "Payroll records" title=user+pay_period_start date=pay_period_start owner=user group="People and pay"
+  user user "User"
+  pay_period_start datetime "Pay period start"
+  pay_period_end datetime "Pay period end"
+  basic_salary money "Basic salary"
+  allowances money "Allowances"
+  deductions money "Deductions"
+  total_hours decimal "Total hours"
+  regular_hours decimal "Regular hours"
+  overtime_hours decimal "Overtime hours"
+  hourly_rate decimal "Hourly rate"
+  regular_pay money "Regular pay"
+  overtime_pay money "Overtime pay"
+  leave_deduction money "Leave deduction"
+  net_pay formula(basic_salary + allowances - deductions) "Net pay" money
+  status status(Draft|Approved|Paid) "Status"
+  paid_at datetime "Paid at"
+  notes long "Notes"
+  is_active bool "Active" default=1
+
+entity kehr_work_shifts "Work shift" "Work shifts" title=name group="People and pay"
+  name text "Name"
+  start_time time "Start time"
+  end_time time "End time"
+  department ref(kehr_departments) "Department"
+  grace_minutes int "Grace minutes" default=15
+  is_active bool "Active" default=1
+
+entity kehr_staff_face_profiles "Staff face profile" "Staff face profiles" title=user+enrolled_at date=enrolled_at owner=user group="People and pay"
+  user user "User"
+  face_descriptor text "Face descriptor"
+  face_image_data image "Face image data"
+  enrolled_at datetime "Enrolled at"
+  last_verified_at datetime "Last verified at"
+  enrollment_count int "Enrollment count" default=1
+  is_active bool "Active" default=1
+
+entity kehr_attendance_records "Attendance record" "Attendance records" title=user+check_in_time date=check_in_time owner=user group="People and pay"
+  user user "User"
+  shift ref(kehr_work_shifts) "Shift"
+  check_in_time datetime "Check in time"
+  check_out_time datetime "Check out time"
+  total_hours decimal "Total hours"
+  regular_hours decimal "Regular hours"
+  overtime_hours decimal "Overtime hours"
+  status status(Present|Absent|Late|Half day|On leave) "Status"
+  face_verified bool "Face verified"
+  face_match_score decimal "Face match score"
+  location text "Location"
+  notes long "Notes"
+  capture_image_data image "Capture image data"
+  is_active bool "Active" default=1
+
+entity kehr_role_attendance_policies "Role attendance policy" "Role attendance policies" title=standard_hours_per_day group="People and pay"
+  standard_hours_per_day decimal "Standard hours per day" default=8
+  overtime_threshold_hours_per_day decimal "Overtime threshold hours per day" default=8
+  overtime_multiplier decimal "Overtime multiplier" default=1.5
+  hourly_rate_override decimal "Hourly rate override"
+  monthly_working_days decimal "Monthly working days" default=26
+  annual_leave_days int "Annual leave days" default=12
+  sick_leave_days int "Sick leave days" default=6
+  casual_leave_days int "Casual leave days" default=6
+  maternity_leave_days int "Maternity leave days" default=90
+  paternity_leave_days int "Paternity leave days" default=5
+  require_face_verification bool "Require face verification" default=1
+  late_grace_minutes int "Late grace minutes" default=15
+  minimum_session_minutes int "Minimum session minutes" default=15
+  is_active bool "Active" default=1
+
+entity kehr_department_workflows "Department workflow" "Department workflows" title=name group="Workflow"
+  department ref(kehr_departments) "Department"
+  name text "Name"
+  workflow_type text "Workflow type"
+  description long "Description"
+  is_active bool "Active" default=1
+
+entity kehr_workflow_tasks "Workflow task" "Workflow tasks" title=title date=due_date group="Workflow"
+  workflow ref(kehr_department_workflows) "Workflow"
+  department ref(kehr_departments) "Department"
+  title text "Title"
+  description long "Description"
+  assigned_to_user user "Assigned to user"
+  priority int "Priority" default=2
+  status status(Pending|In progress|Completed|Escalated|Cancelled) "Status"
+  due_date date "Due date"
+  related_entity_type text "Related entity type"
+  related_entity_id int "Related entity"
+  completed_at datetime "Completed at"
+  is_active bool "Active" default=1
+
+entity kehr_workflow_task_status_histories "Workflow task status history" "Workflow task status histories" title=task+changed_at date=changed_at group="Workflow"
+  task ref(kehr_workflow_tasks) "Task"
+  changed_by_user user "Changed by user"
+  from_status int "From status"
+  to_status int "To status"
+  notes long "Notes"
+  changed_at datetime "Changed at"
+  is_active bool "Active" default=1
+
+entity kehr_workflow_task_comments "Workflow task comment" "Workflow task comments" title=message date=posted_at group="Workflow"
+  task ref(kehr_workflow_tasks) "Task"
+  author_user user "Author user"
+  message long "Message"
+  is_handoff_note bool "Handoff note"
+  posted_at datetime "Posted at"
+  is_active bool "Active" default=1
+
+entity kehr_rcm_patient_referrals "Rcm patient referral" "Rcm patient referrals" title=referral_number date=referral_date group="Claims and revenue"
+  patient ref(kehr_patients) "Patient"
+  referring_provider_user user "Referring provider user"
+  referred_to_provider_user user "Referred to provider user"
+  referred_to_department ref(kehr_departments) "Referred to department"
+  referral_number auto(RPR-) "Referral number"
+  status status(Open|Active|Inactive) "Status"
+  reason long "Reason"
+  diagnosis_summary long "Diagnosis summary"
+  referral_date date "Referral date"
+  expires_at datetime "Expires at"
+  is_active bool "Active" default=1
+
+entity kehr_rcm_prior_authorizations "Rcm prior authorization" "Rcm prior authorizations" title=authorization_number date=requested_at group="Claims and revenue"
+  patient ref(kehr_patients) "Patient"
+  insurance_plan ref(kehr_insurance_plans) "Insurance plan"
+  provider_user user "Provider user"
+  authorization_number auto(RPA-) "Authorization number"
+  status status(Draft|Submitted|Pending|Approved|Denied|Expired|Cancelled) "Status"
+  service_description long "Service description"
+  cpt_codes text "CPT codes"
+  icd10_codes text "Icd10 codes"
+  requested_at datetime "Requested at"
+  approved_at datetime "Approved at"
+  expires_at datetime "Expires at"
+  edi278_request text "Edi278 request"
+  edi278_response text "Edi278 response"
+  notes long "Notes"
+  is_active bool "Active" default=1
+
+entity kehr_rcm_patient_consents "Rcm patient consent" "Rcm patient consents" title=patient+signed_at date=signed_at group="Claims and revenue"
+  patient ref(kehr_patients) "Patient"
+  consent_type text "Consent type"
+  status status(Pending|Active|Inactive) "Status"
+  signed_at datetime "Signed at"
+  document_reference text "Document reference"
+  notes long "Notes"
+  is_active bool "Active" default=1
+
+entity kehr_rcm_cost_estimates "Rcm cost estimate" "Rcm cost estimates" title=estimate_number date=estimated_at group="Claims and revenue"
+  patient ref(kehr_patients) "Patient"
+  insurance_plan ref(kehr_insurance_plans) "Insurance plan"
+  appointment ref(kehr_appointments) "Appointment"
+  estimate_number auto(RCE-) "Estimate number"
+  estimated_total money "Estimated total"
+  estimated_copay money "Estimated copay"
+  estimated_coinsurance decimal "Estimated coinsurance"
+  estimated_deductible money "Estimated deductible"
+  patient_responsibility decimal "Patient responsibility"
+  service_summary long "Service summary"
+  estimated_at datetime "Estimated at"
+  is_active bool "Active" default=1
+
+entity kehr_rcm_financial_counseling "Rcm financial counseling" "Rcm financial counseling" title=patient+session_date date=session_date group="Claims and revenue"
+  patient ref(kehr_patients) "Patient"
+  counselor_user user "Counselor user"
+  cost_estimate ref(kehr_rcm_cost_estimates) "Cost estimate"
+  session_notes long "Session notes"
+  payment_plan_offered text "Payment plan offered"
+  session_date date "Session date"
+  is_active bool "Active" default=1
+
+entity kehr_rcm_charge_encounters "Rcm charge encounter" "Rcm charge encounters" title=encounter_number date=service_date group="Claims and revenue"
+  patient ref(kehr_patients) "Patient"
+  appointment ref(kehr_appointments) "Appointment"
+  bed_assignment ref(kehr_bed_assignments) "Bed assignment"
+  rendering_provider_user user "Rendering provider user"
+  encounter_number auto(RCE-) "Encounter number"
+  status status(Open|In review|Completed|Billed|Cancelled) "Status"
+  service_date date "Service date"
+  completed_at datetime "Completed at"
+  place_of_service text "Place of service"
+  missed_charge_flags text "Missed charge flags"
+  validation_notes long "Validation notes"
+  is_active bool "Active" default=1
+
+entity kehr_rcm_charge_lines "Rcm charge line" "Rcm charge lines" title=description group="Claims and revenue"
+  charge_encounter ref(kehr_rcm_charge_encounters) "Charge encounter"
+  cpt_hcpcs_code text "CPT hcpcs code"
+  modifiers text "Modifiers"
+  icd10_code text "Icd10 code"
+  description long "Description"
+  units decimal "Units" default=1
+  charge_amount money "Charge amount"
+  provider_reviewed bool "Provider reviewed"
+  is_validated bool "Validated"
+  is_active bool "Active" default=1
+
+entity kehr_rcm_coding_work_items "Rcm coding work item" "Rcm coding work items" title=charge_encounter+completed_at date=completed_at group="Claims and revenue"
+  charge_encounter ref(kehr_rcm_charge_encounters) "Charge encounter"
+  insurance_claim ref(kehr_insurance_claims) "Insurance claim"
+  patient ref(kehr_patients) "Patient"
+  coder_user user "Coder user"
+  status status(Pending|In progress|Cdi review|Validated|Audited|Rejected) "Status"
+  icd10_cm_codes text "Icd10 cm codes"
+  icd10_pcs_codes text "Icd10 pcs codes"
+  cpt_codes text "CPT codes"
+  hcpcs_codes text "Hcpcs codes"
+  modifiers text "Modifiers"
+  cdi_notes long "Cdi notes"
+  audit_notes long "Audit notes"
+  completed_at datetime "Completed at"
+  is_active bool "Active" default=1
+
+entity kehr_rcm_claim_batches "Rcm claim batch" "Rcm claim batches" title=clearing_house_transaction+submitted_at date=submitted_at group="Claims and revenue"
+  batch_number text "Batch number"
+  claim_form_type text "Claim form type"
+  status status(Open|Pending|Approved|Rejected|Cancelled) "Status"
+  claim_count int "Claim count"
+  total_billed_amount money "Total billed amount"
+  submitted_at datetime "Submitted at"
+  clearing_house_transaction ref(kehr_clearing_house_transactions) "Clearing house transaction"
+  is_active bool "Active" default=1
+
+entity kehr_rcm_payment_postings "Rcm payment posting" "Rcm payment postings" title=insurance_claim+posted_at date=posted_at group="Claims and revenue"
+  insurance_claim ref(kehr_insurance_claims) "Insurance claim"
+  invoice ref(kehr_invoices) "Invoice"
+  patient ref(kehr_patients) "Patient"
+  posting_type select(Manual|ERA835) "Posting type"
+  era835_reference text "Era835 reference"
+  payment_amount money "Payment amount"
+  adjustment_amount money "Adjustment amount"
+  patient_responsibility decimal "Patient responsibility"
+  write_off_amount money "Write off amount"
+  payment_method select(EFT|Cash|UPI|Card|Bank transfer|Cheque|Online) "Payment method"
+  check_number text "Check number"
+  payment_reference text "Payment reference"
+  posted_at datetime "Posted at"
+  posted_by_user user "Posted by user"
+  notes long "Notes"
+  is_active bool "Active" default=1
+
+entity kehr_rcm_ar_accounts "Rcm ar account" "Rcm ar accounts" title=patient+last_payment_at date=last_payment_at group="Claims and revenue"
+  patient ref(kehr_patients) "Patient"
+  insurance_claim ref(kehr_insurance_claims) "Insurance claim"
+  invoice ref(kehr_invoices) "Invoice"
+  account_type text "Account type"
+  balance_amount money "Balance amount"
+  aging_bucket select(Current|Days31 to60|Days61 to90|Days91 to120|Over120) "Aging bucket"
+  last_payment_at datetime "Last payment at"
+  status status(Open|Active|Inactive) "Status"
+  is_active bool "Active" default=1
+
+entity kehr_rcm_ar_follow_ups "Rcm ar follow up" "Rcm ar follow ups" title=ar_account+due_date date=due_date group="Claims and revenue"
+  ar_account ref(kehr_rcm_ar_accounts) "Ar account"
+  assigned_to_user user "Assigned to user"
+  task_type text "Task type"
+  status status(Open|Active|Inactive) "Status"
+  priority select(Normal|Urgent|Routine|Emergency|STAT|High) "Priority"
+  due_date date "Due date"
+  completed_at datetime "Completed at"
+  notes long "Notes"
+  is_active bool "Active" default=1
+
+entity kehr_rcm_patient_payment_plans "Rcm patient payment plan" "Rcm patient payment plans" title=plan_number date=start_date group="Claims and revenue"
+  patient ref(kehr_patients) "Patient"
+  invoice ref(kehr_invoices) "Invoice"
+  plan_number auto(RPPP-) "Plan number"
+  total_amount money "Total amount"
+  installment_amount money "Installment amount"
+  installment_count int "Installment count"
+  paid_installments int "Paid installments"
+  status status(Active|Pending|Paid|Failed|Refunded) "Status"
+  start_date date "Start date"
+  next_due_date date "Next due date"
+  is_active bool "Active" default=1
+
+entity kehr_rcm_claim_denials "Rcm claim denial" "Rcm claim denials" title=denial_code date=denied_at group="Claims and revenue"
+  insurance_claim ref(kehr_insurance_claims) "Insurance claim"
+  category select(Other|Eligibility|Authorization|Coding|Medical necessity|Duplicate|Timely filing|Coordination of benefits) "Category"
+  denial_code auto(RCD-) "Denial code"
+  denial_reason long "Denial reason"
+  root_cause_analysis text "Root cause analysis"
+  denied_amount money "Denied amount"
+  denied_at datetime "Denied at"
+  status status(Open|Pending|Approved|Rejected|Cancelled) "Status"
+  is_active bool "Active" default=1
+
+entity kehr_rcm_claim_appeals "Rcm claim appeal" "Rcm claim appeals" title=appeal_number date=submitted_at group="Claims and revenue"
+  claim_denial ref(kehr_rcm_claim_denials) "Claim denial"
+  insurance_claim ref(kehr_insurance_claims) "Insurance claim"
+  appeal_number auto(RCA-) "Appeal number"
+  status status(Draft|Pending|Approved|Rejected|Cancelled) "Status"
+  appeal_letter text "Appeal letter"
+  submitted_at datetime "Submitted at"
+  resolved_at datetime "Resolved at"
+  outcome_notes long "Outcome notes"
+  is_active bool "Active" default=1
+
+entity kehr_rcm_patient_statements "Rcm patient statement" "Rcm patient statements" title=statement_number date=statement_date group="Claims and revenue"
+  patient ref(kehr_patients) "Patient"
+  invoice ref(kehr_invoices) "Invoice"
+  statement_number auto(RPS-) "Statement number"
+  statement_amount money "Statement amount"
+  balance_due decimal "Balance due"
+  delivery_method text "Delivery method"
+  status status(Generated|Draft|Sent|Part paid|Paid|Overdue|Cancelled) "Status"
+  statement_date date "Statement date"
+  sent_at datetime "Sent at"
+  payment_portal_link url "Payment portal link"
+  is_active bool "Active" default=1
+
+entity kehr_rcm_payer_contracts "Rcm payer contract" "Rcm payer contracts" title=contract_name date=effective_from group="Claims and revenue"
+  insurance_company ref(kehr_insurance_companies) "Insurance company"
+  contract_number auto(RPC-) "Contract number"
+  contract_name text "Contract name"
+  effective_from datetime "Effective from"
+  effective_to date "Effective to"
+  reimbursement_rules_json long "Reimbursement rules json"
+  expected_reimbursement_percent percent "Expected reimbursement percent"
+  status status(Active|Inactive) "Status"
+  is_active bool "Active" default=1
+
+entity kehr_rcm_fee_schedules "Rcm fee schedule" "Rcm fee schedules" title=schedule_name date=effective_from group="Claims and revenue"
+  payer_contract ref(kehr_rcm_payer_contracts) "Payer contract"
+  schedule_name text "Schedule name"
+  schedule_type text "Schedule type"
+  effective_from datetime "Effective from"
+  effective_to date "Effective to"
+  is_active bool "Active" default=1
+
+entity kehr_rcm_fee_schedule_items "Rcm fee schedule item" "Rcm fee schedule items" title=description parent=kehr_rcm_fee_schedules
+  procedure_code text "Procedure code"
+  modifiers text "Modifiers"
+  description long "Description"
+  allowed_amount money "Allowed amount"
+  is_active bool "Active" default=1
+
+entity kehr_rcm_provider_credentials "Rcm provider credential" "Rcm provider credentials" title=user+license_expires_at owner=user group="Claims and revenue"
+  user user "User"
+  credential_type text "Credential type"
+  status status(Pending|Active|Inactive) "Status"
+  npi_number text "NPI number"
+  taxonomy_code text "Taxonomy code"
+  license_number text "License number"
+  license_expires_at datetime "License expires at"
+  payer_company_id int "Payer company"
+  notes long "Notes"
+  is_active bool "Active" default=1
+
+entity kehr_rcm_patient_insurance_coverages "Rcm patient insurance coverage" "Rcm patient insurance coverages" title=patient+effective_from date=effective_from group="Claims and revenue"
+  patient ref(kehr_patients) "Patient"
+  insurance_plan ref(kehr_insurance_plans) "Insurance plan"
+  coverage_order int "Coverage order" default=1
+  coverage_type text "Coverage type"
+  member_id text "Member"
+  group_number text "Group number"
+  effective_from datetime "Effective from"
+  effective_to date "Effective to"
+  is_active_coverage bool "Active coverage" default=1
+  is_active bool "Active" default=1
+
+entity kehr_rcm_integration_endpoints "Rcm integration endpoint" "Rcm integration endpoints" title=name group="Claims and revenue"
+  name text "Name"
+  integration_type text "Integration type"
+  protocol select(Rest|Fhir|Hl7v2|X12 edi|Ncpdp) "Protocol"
+  vendor_name text "Vendor name"
+  base_url url "Base URL"
+  configuration_json long "Configuration json"
+  is_production bool "Production"
+  status status(Active|Inactive) "Status"
+  is_active bool "Active" default=1
+
+entity kehr_rcm_edi_message_logs "Rcm EDI message log" "Rcm EDI message logs" title=integration_endpoint+processed_at date=processed_at group="Claims and revenue"
+  integration_endpoint ref(kehr_rcm_integration_endpoints) "Integration endpoint"
+  transaction_set select(Unknown|X270|X271|X276|X277|X278|X835|X837P|X837I|X837D) "Transaction set"
+  direction text "Direction"
+  control_number text "Control number"
+  reference_id text "Reference"
+  patient ref(kehr_patients) "Patient"
+  insurance_claim ref(kehr_insurance_claims) "Insurance claim"
+  status status(Processed|New|In progress|Accepted|Closed) "Status"
+  response_payload text "Response payload"
+  processed_at datetime "Processed at"
+  is_active bool "Active" default=1
+
+entity kehr_rcm_automation_jobs "Rcm automation job" "Rcm automation jobs" title=job_type date=run_at group="Claims and revenue"
+  job_type text "Job type"
+  status status(Completed|Open|In progress|On hold|Closed) "Status"
+  related_entity_id int "Related entity"
+  related_entity_type text "Related entity type"
+  input_summary long "Input summary"
+  output_summary long "Output summary"
+  confidence_score decimal "Confidence score"
+  run_at datetime "Run at"
+  is_active bool "Active" default=1
+
+entity kehr_rcm_pipeline_runs "Rcm pipeline run" "Rcm pipeline runs" title=run_number date=started_at group="Claims and revenue"
+  patient ref(kehr_patients) "Patient"
+  appointment ref(kehr_appointments) "Appointment"
+  charge_encounter ref(kehr_rcm_charge_encounters) "Charge encounter"
+  insurance_claim ref(kehr_insurance_claims) "Insurance claim"
+  run_number auto(RPR-) "Run number"
+  status status(Running|Completed|Failed|Paused) "Status"
+  current_step text "Current step"
+  ai_automation_enabled bool "AI automation enabled" default=1
+  last_error text "Last error"
+  started_at datetime "Started at"
+  completed_at datetime "Completed at"
+  is_active bool "Active" default=1
+
+entity kehr_rcm_pipeline_step_logs "Rcm pipeline step log" "Rcm pipeline step logs" title=pipeline_run+executed_at date=executed_at group="Claims and revenue"
+  pipeline_run ref(kehr_rcm_pipeline_runs) "Pipeline run"
+  step_type select(Patient registration|Insurance verification|Appointment scheduling|Provider encounter|Charge capture|Medical coding|Claim scrubbing|Claim submission837|Clearinghouse|Insurance payer|Payment835 era|Payment posting|Denial management|Accounts receivable|Patient billing|Collections reporting) "Step type"
+  status status(Completed|Active|Inactive) "Status"
+  ai_model text "AI model"
+  input_summary long "Input summary"
+  output_summary long "Output summary"
+  confidence_score decimal "Confidence score"
+  executed_at datetime "Executed at"
+  is_active bool "Active" default=1
+
+entity kehr_rcm_code_references "Rcm code reference" "Rcm code references" title=code group="Claims and revenue"
+  code_system select(Icd10 cm|Icd10 pcs|Cpt|Hcpcs|Cdt|Revenue|Payer) "Code system"
+  code text "Code"
+  description long "Description"
+  keywords tags "Keywords"
+  default_charge_amount money "Default charge amount"
+  modifier_hints text "Modifier hints"
+  is_active bool "Active" default=1
+
+entity kehr_rcm_rule_definitions "Rcm rule definition" "Rcm rule definitions" title=rule_name group="Claims and revenue"
+  rule_code text "Rule code"
+  rule_name text "Rule name"
+  category text "Category"
+  severity select(Error|Info|Critical|Warning|High|Medium) "Severity"
+  expression text "Expression"
+  ai_hint text "AI hint"
+  is_active_rule bool "Active rule" default=1
+  is_active bool "Active" default=1
+
+entity kehr_public_site_pages "Public site page" "Public site pages" title=title public path=ehr-pages publicwhere="is_active = 1" group="Website"
+  page_key text "Page key"
+  title text "Title"
+  hero_title text "Hero title"
+  hero_subtitle text "Hero subtitle"
+  content_json long "Content json"
+  is_active bool "Active" default=1 private
+
+# ---- rules
+rule "Post to accounts: Invoice" on kehr_invoices when becomes('status','Paid') do post "Receipt" dr "Cash" total_amount cr "Sales" total_amount
+
+# ---- figures and reports
+kpi "Patients" count kehr_patients
+kpi "Appointments: scheduled" count kehr_appointments where status = 'Scheduled'
+chart "Appointments by status" kehr_appointments by status
+kpi "Invoices this month" sum kehr_invoices.total_amount where invoice_date >= monthstart
+chart "Invoices by status" kehr_invoices by status
+chart "Total amount by date: Invoices" kehr_invoices by invoice_date sum total_amount
+kpi "Lab orders: ordered" count kehr_lab_orders where status = 'Ordered'
+chart "Lab orders by status" kehr_lab_orders by status
+kpi "Insurance claims this month" sum kehr_insurance_claims.paid_amount where submitted_at >= monthstart
+chart "Insurance claims by status" kehr_insurance_claims by status
+chart "Paid amount by date: Insurance claims" kehr_insurance_claims by submitted_at sum paid_amount
+kpi "Bed assignments" count kehr_bed_assignments
+kpi "Pharmacy purchase orders this month" sum kehr_pharmacy_purchase_orders.total_amount where order_date >= monthstart
+kpi "Ambulance requests: pending" count kehr_ambulance_requests where status = 'Pending'
+report "Patients" kehr_patients columns first_name,mrn,last_name,date_of_birth,gender,blood_group
+report "Patients by gender" kehr_patients by gender
+report "Appointments" kehr_appointments columns patient,scheduled_at,doctor,department,duration_minutes,status,ai_suggested_slot,consultation_fee
+report "Appointments by status" kehr_appointments by status
+report "Appointments by patient" kehr_appointments by patient
+report "Beds" kehr_beds columns department,room,block,floor,bed_number,room_number,status
+report "Bed assignments" kehr_bed_assignments columns bed,admitted_at,patient,discharged_at,diagnosis_at_discharge,discharge_condition
+report "Bed assignments by bed" kehr_bed_assignments by bed
+report "Patient vitals" kehr_patient_vitals columns patient,recorded_at,appointment,bed_assignment,recorded_by_user,systolic_blood_pressure,diastolic_blood_pressure
+report "Clinical notes" kehr_clinical_notes columns patient,doctor,supervising_doctor,appointment,chief_complaint,ai_draft,icd_codes
+report "Ccda documents" kehr_ccda_documents columns title,patient,document_type,generated_by_user,generated_at
+report "Drugs" kehr_drugs columns name,code,generic_name,brand_name,dosage_form,strength,unit_price
+report "Pharmacy inventory" kehr_pharmacy_inventory columns drug,expiry_date,batch_number,quantity_on_hand,quantity_reserved,location
+report "Prescriptions" kehr_prescriptions columns patient,prescribed_at,doctor,appointment,pharmacy_invoice,status
+report "Prescription test requests" kehr_prescription_test_requests columns test_name,prescription,request_type,lab_test,department,modality,status
+report "Lab tests" kehr_lab_tests columns name,code,category,sample_type,turnaround_hours,reference_range,price
+report "Lab orders" kehr_lab_orders columns order_number,patient,ordered_by_user,appointment,status,ordered_at
+report "Lab orders by status" kehr_lab_orders by status
+report "Lab orders by patient" kehr_lab_orders by patient
+report "Radiology orders" kehr_radiology_orders columns patient,ordered_at,ordered_by_user,appointment,modality,study_type,status
+report "Insurance companies" kehr_insurance_companies columns name,code,payer_id,contact_phone,claim_submission_endpoint
+report "Insurance plans" kehr_insurance_plans columns plan_code,plan_name,insurance_company,plan_type,copay_amount,deductible sum copay_amount,deductible
+report "Insurance claims" kehr_insurance_claims columns claim_number,patient,insurance_plan,status,diagnosis_codes,procedure_codes,billed_amount,allowed_amount,paid_amount sum billed_amount,allowed_amount,paid_amount
+report "Insurance claims by status" kehr_insurance_claims by status sum paid_amount
+report "Insurance claims by patient" kehr_insurance_claims by patient sum paid_amount
+report "Claim communications" kehr_claim_communications columns subject,claim,sender_user,sender_side,sent_at
+report "Claim status histories" kehr_claim_status_histories columns claim,changed_at,changed_by_user,from_status,to_status
+report "Claim remittances" kehr_claim_remittances columns remittance_number,claim,processed_by_user,patient_responsibility,payment_method,payment_reference,paid_amount,allowed_amount,adjustment_amount sum paid_amount,allowed_amount,adjustment_amount
+
+# ---- working screens
+screen "Today" todo items="Appointments: kehr_appointments where status = 'Scheduled'; Invoices: kehr_invoices where status = 'Pending'; Lab orders: kehr_lab_orders where status = 'Ordered'; Insurance claims: kehr_insurance_claims where status = 'Draft'; Pharmacy purchase orders: kehr_pharmacy_purchase_orders where status = 'Draft'; Ambulance requests: kehr_ambulance_requests where status = 'Pending'; Prescription test requests: kehr_prescription_test_requests where status = 'Requested'; Radiology orders: kehr_radiology_orders where status = 'Ordered'; Claim status histories: kehr_claim_status_histories where from_status = 'Draft'" about="Everything waiting for you"
+screen "Appointment board" flow of=kehr_appointments states="Scheduled>Confirmed>In progress>Completed" skip="Cancelled,No show" show=patient,doctor,department,scheduled_at about="Move each appointment to its next step"
+screen "Invoice board" flow of=kehr_invoices states="Pending>Draft>Sent>Part paid>Paid>Overdue" skip="Cancelled" show=patient,bed_assignment,sub_total,tax_amount lines=kehr_invoice_line_items about="Move each invoice to its next step"
+screen "Lab order board" flow of=kehr_lab_orders states="Ordered>Pending>Confirmed>Processing>Completed" skip="Cancelled" show=patient,ordered_by_user,appointment,ordered_at lines=kehr_lab_order_items about="Move each lab order to its next step"
+screen "Patient file" profile of=kehr_patients show=mrn,first_name,last_name,date_of_birth,gender,blood_group about="Everything about one patient, in order of time"
+screen "Appointments month by month" pivot of=kehr_appointments rows=patient cols=scheduled_at about="Totals for each month"
+screen "Invoices month by month" pivot of=kehr_invoices rows=patient cols=invoice_date sum=total_amount about="Totals for each month"
+screen "Lab orders month by month" pivot of=kehr_lab_orders rows=patient cols=ordered_at about="Totals for each month"
+
+# ---- people
+role "Karsh EHR manager" view,create,edit,delete: kehr_departments, kehr_patients, kehr_appointments, kehr_beds, kehr_bed_assignments, kehr_patient_vitals, kehr_clinical_notes, kehr_ccda_documents, kehr_drugs, kehr_pharmacy_inventory, kehr_prescriptions, kehr_prescription_items, kehr_prescription_test_requests, kehr_prescription_test_request_documents, kehr_lab_tests, kehr_lab_orders, kehr_lab_order_items, kehr_radiology_orders, kehr_insurance_companies, kehr_insurance_plans, kehr_insurance_claims, kehr_claim_documents, kehr_claim_communications, kehr_claim_status_histories, kehr_claim_remittances, kehr_clearing_house_transactions, kehr_insurance_eligibility_checks, kehr_invoices, kehr_invoice_line_items, kehr_invoice_payments, kehr_bill_templates, kehr_blood_groups, kehr_blood_inventory, kehr_blood_requests, kehr_ambulances, kehr_ambulance_requests, kehr_message_threads, kehr_message_participants, kehr_messages, kehr_staff_broadcasts, kehr_video_sessions, kehr_ai_clinical_assistants, kehr_ward_blocks, kehr_ward_floors, kehr_ward_rooms, kehr_patient_attachments, kehr_pharmacy_suppliers, kehr_pharmacy_purchase_orders, kehr_pharmacy_purchase_order_items, kehr_pharmacy_stock_movements, kehr_hospital_assets, kehr_asset_maintenance_records, kehr_asset_assignments, kehr_employee_profiles, kehr_leave_requests, kehr_payroll_records, kehr_work_shifts, kehr_staff_face_profiles, kehr_attendance_records, kehr_role_attendance_policies, kehr_department_workflows, kehr_workflow_tasks, kehr_workflow_task_status_histories, kehr_workflow_task_comments, kehr_rcm_patient_referrals, kehr_rcm_prior_authorizations, kehr_rcm_patient_consents, kehr_rcm_cost_estimates, kehr_rcm_financial_counseling, kehr_rcm_charge_encounters, kehr_rcm_charge_lines, kehr_rcm_coding_work_items, kehr_rcm_claim_batches, kehr_rcm_payment_postings, kehr_rcm_ar_accounts, kehr_rcm_ar_follow_ups, kehr_rcm_patient_payment_plans, kehr_rcm_claim_denials, kehr_rcm_claim_appeals, kehr_rcm_patient_statements, kehr_rcm_payer_contracts, kehr_rcm_fee_schedules, kehr_rcm_fee_schedule_items, kehr_rcm_provider_credentials, kehr_rcm_patient_insurance_coverages, kehr_rcm_integration_endpoints, kehr_rcm_edi_message_logs, kehr_rcm_automation_jobs, kehr_rcm_pipeline_runs, kehr_rcm_pipeline_step_logs, kehr_rcm_code_references, kehr_rcm_rule_definitions, kehr_public_site_pages
+role "Karsh EHR staff" view,create,edit: kehr_patients, kehr_appointments, kehr_beds, kehr_bed_assignments, kehr_patient_vitals, kehr_clinical_notes, kehr_ccda_documents, kehr_drugs, kehr_pharmacy_inventory, kehr_prescriptions, kehr_prescription_items, kehr_prescription_test_requests, kehr_prescription_test_request_documents, kehr_lab_tests, kehr_lab_orders, kehr_lab_order_items, kehr_radiology_orders, kehr_insurance_companies, kehr_insurance_plans, kehr_insurance_claims, kehr_claim_documents, kehr_claim_communications, kehr_claim_status_histories, kehr_claim_remittances, kehr_clearing_house_transactions, kehr_insurance_eligibility_checks, kehr_invoices, kehr_invoice_line_items, kehr_invoice_payments, kehr_blood_groups, kehr_blood_inventory, kehr_blood_requests, kehr_ambulances, kehr_ambulance_requests, kehr_message_threads, kehr_message_participants, kehr_messages, kehr_staff_broadcasts, kehr_video_sessions, kehr_ai_clinical_assistants, kehr_ward_blocks, kehr_ward_floors, kehr_ward_rooms, kehr_patient_attachments, kehr_pharmacy_suppliers, kehr_pharmacy_purchase_orders, kehr_pharmacy_purchase_order_items, kehr_pharmacy_stock_movements, kehr_hospital_assets, kehr_asset_maintenance_records, kehr_asset_assignments, kehr_employee_profiles, kehr_leave_requests, kehr_payroll_records, kehr_work_shifts, kehr_staff_face_profiles, kehr_attendance_records, kehr_role_attendance_policies, kehr_department_workflows, kehr_workflow_tasks, kehr_workflow_task_status_histories, kehr_workflow_task_comments, kehr_rcm_patient_referrals, kehr_rcm_prior_authorizations, kehr_rcm_patient_consents, kehr_rcm_cost_estimates, kehr_rcm_financial_counseling, kehr_rcm_charge_encounters, kehr_rcm_charge_lines, kehr_rcm_coding_work_items, kehr_rcm_claim_batches, kehr_rcm_payment_postings, kehr_rcm_ar_accounts, kehr_rcm_ar_follow_ups, kehr_rcm_patient_payment_plans, kehr_rcm_claim_denials, kehr_rcm_claim_appeals, kehr_rcm_patient_statements, kehr_rcm_payer_contracts, kehr_rcm_fee_schedules, kehr_rcm_fee_schedule_items, kehr_rcm_provider_credentials, kehr_rcm_patient_insurance_coverages, kehr_rcm_integration_endpoints, kehr_rcm_edi_message_logs, kehr_rcm_automation_jobs, kehr_rcm_pipeline_runs, kehr_rcm_pipeline_step_logs, kehr_rcm_code_references, kehr_rcm_rule_definitions, kehr_public_site_pages; view: kehr_departments, kehr_bill_templates
+ai "Summarise this patient" on kehr_patients "Summarise this record in five short points for the person handling it, then suggest the next step. Use only what the record says."

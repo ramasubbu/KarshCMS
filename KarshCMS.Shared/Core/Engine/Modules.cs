@@ -63,7 +63,7 @@ public sealed record BulkDef(string Label, string Entity, string Member, string 
 public sealed class ModuleDef
 {
     public string Name = "", Title = "", Package = "Other", Description = "", Tagline = "", Home = "", Version = "1.0", Text = "", File = "";
-    public List<string> Depends = [], Features = [];
+    public List<string> Depends = [], Features = [], Styles = [], Scripts = [];
     public List<EntityDef> Entities = [];
     public List<RuleDef> Rules = [];
     public List<KpiDef> Kpis = [];
@@ -292,17 +292,22 @@ public static class ModuleLibrary
         {
             Errors.Clear();
             foreach (var root in roots.Where(Directory.Exists))
-                foreach (var file in Directory.EnumerateFiles(root, "*.module", SearchOption.AllDirectories))
+            {
+                // modules/{name}/{name}.module with {name}.info beside it. A single file made in the browser has everything in one.
+                foreach (var info in Directory.Exists(System.IO.Path.Combine(root, "core")) ? Directory.EnumerateFiles(System.IO.Path.Combine(root, "core"), "*.info", new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 1 }) : [])
+                    if (Cms.CoreModules.Get(System.IO.Path.GetFileNameWithoutExtension(info)) is { } part) foreach (var (key, v) in ModuleFiles.Lines(File.ReadAllText(info))) { if (key == "name") part.Title = v; else if (key == "description") part.Description = v; }
+                foreach (var file in Directory.EnumerateFiles(root, "*.module", new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 2 }))
                 {
                     var name = System.IO.Path.GetFileNameWithoutExtension(file).ToLowerInvariant();
                     try
                     {
                         // Reading and checking all module files takes a moment, so each is read again only after it changed.
-                        var at = File.GetLastWriteTimeUtc(file); ModuleDef d; if (Parsed.TryGetValue(file, out var was) && was.At == at) d = was.Def; else { d = ModuleDef.Parse(name, File.ReadAllText(file)); d.File = file; d.Core = d.Package == "Core"; Parsed[file] = (at, d); }
+                        var about = System.IO.Path.ChangeExtension(file, ".info"); var at = File.GetLastWriteTimeUtc(file); if (File.Exists(about) && File.GetLastWriteTimeUtc(about) is var at2 && at2 > at) at = at2; ModuleDef d; if (Parsed.TryGetValue(file, out var was) && was.At == at) d = was.Def; else { d = ModuleDef.Parse(name, File.ReadAllText(file)); if (File.Exists(about)) ModuleFiles.Describe(d, File.ReadAllText(about)); d.File = file; d.Core = d.Package == "Core"; Parsed[file] = (at, d); }
                         all[name] = d;
                     }
                     catch (UserError e) { Errors.Add(e.Message); }
                 }
+            }
         }
         return all;
     }

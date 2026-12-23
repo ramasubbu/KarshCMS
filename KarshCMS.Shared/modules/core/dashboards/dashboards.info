@@ -1,0 +1,7 @@
+; Dashboards and reports
+name = Dashboards and reports
+description = Build charts and reports from any records.
+package = Site building
+version = 7.1
+core = 7.x
+configure = admin/reports/dashboards

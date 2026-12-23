@@ -1,0 +1,117 @@
+# Research Notebook: record types, rules, reports, screens and roles. Its name and files are in notebook_lm.info.
+
+entity nb_notebook "Notebook" title=name hidden
+  name text "Name" required
+
+entity nb_source "Source" title=name hidden
+  notebook ref(nb_notebook) "Notebook" required
+  name text "Name" required
+  body long "Text"
+
+entity nb_note "Saved note" title=name owner
+  name text "Title" required
+  notebook ref(nb_notebook) "Notebook"
+  body long "Note"
+
+kpi "Notebooks" count nb_notebook
+kpi "Sources" count nb_source
+role "Researcher" view,create,edit: nb_note
+
+entity nb_card "Study card" title=question owner
+  notebook ref(nb_notebook) "Notebook"
+  question text "Question" required
+  answer long "Answer" required
+  known bool "I know this"
+
+entity nb_quiz "Quiz" "Quizzes" title=name owner
+  name text "Name" required
+  notebook ref(nb_notebook) "Notebook"
+  questions long "Questions" required
+  answers long "Answers"
+  score int "Best score"
+
+entity nb_timeline "Timeline entry" "Timeline" title=what date=day owner
+  notebook ref(nb_notebook) "Notebook"
+  day date "Date" required
+  what text "What happened" required
+  source text "Source"
+
+entity nb_share "Shared notebook" title=notebook owner
+  notebook ref(nb_notebook) "Notebook" required
+  person user "With" required
+  may select(Read|Edit) "May" default=Read
+
+ai "Make study cards" on nb_note "Write eight question and answer study cards from this note only."
+ai "Make a quiz" on nb_source "Write ten questions with answers, using this source only."
+ai "Make a study guide" on nb_source "Write a study guide from this source only: key ideas, terms with meanings, and questions to think about."
+ai "Write a podcast script" on nb_source "Turn this source into a five-minute conversation between two hosts. Use only facts in the source."
+report "Sources by notebook" nb_source by notebook
+report "Study cards by notebook" nb_card by notebook
+
+# ---- working screens
+screen "Notebook" profile of=nb_notebook about="Sources, notes, cards and quizzes together"
+screen "Cards to learn" find of=nb_card facets=notebook,known show=answer about="Study questions and answers"
+screen "Time line" gantt of=nb_timeline start=day by=notebook months=12 about="Events found in your sources"
+screen "Quiz scores" rank of=nb_quiz value=score name=name show=notebook about="Best scores first"
+
+# ---- roles, reminders and samples
+role "Researcher" view,create,edit: nb_card, nb_quiz, nb_timeline, nb_share, nb_notebook, nb_source
+
+# ---- complete product
+extend nb_card
+  box int "Learning step" default=1 private
+  next_on date "Ask again on" default=today
+entity nb_ask "Question asked" "Questions asked" title=question date=asked_on owner group="Answers"
+  notebook ref(nb_notebook) "Notebook"
+  question text "Question" required
+  answer long "Answer"
+  useful select(Yes|Partly|No) "Useful?"
+  asked_on date "Date" default=today
+entity nb_outline "Outline" title=name owner group="Writing"
+  name text "Title" required
+  notebook ref(nb_notebook) "Notebook"
+  body html "Text"
+  words int "Words wanted" default=1000
+  due date "Due"
+  status status(Idea|Outline|Draft|Finished)
+entity nb_quote "Quotation" title=text_start owner group="Writing"
+  text_start text "Starts with" required
+  notebook ref(nb_notebook) "Notebook"
+  body long "Full text" required
+  author text "Author"
+  page text "Page"
+  link url "Address"
+entity nb_todo "Reading list item" "Reading list" title=name owner date=due group="Reading"
+  name text "What to read" required
+  notebook ref(nb_notebook) "Notebook"
+  link url "Address"
+  due date "By"
+  minutes int "Minutes" default=20
+  status status(To read|Reading|Read)
+entity nb_goal "Study goal" title=name owner date=due group="Reading"
+  name text "Goal" required
+  notebook ref(nb_notebook) "Notebook"
+  hours decimal "Hours planned" default=10
+  spent decimal "Hours studied" default=0 readonly
+  progress formula(if(hours > 0, min(round(spent / hours * 100, 0), 100), 0)) "Progress %"
+  due date "By"
+entity nb_session "Study session" title=goal date=day owner group="Reading"
+  goal ref(nb_goal) "Goal" required
+  day date "Day" default=today
+  hours decimal "Hours" required
+  note text "What you studied"
+rule "Card learned" on nb_card when changed('known') and known = 1 do set box = min(box + 1, 6) ; set next_on = adddays(today(), pow(2, box))
+rule "Card forgotten" on nb_card when changed('known') and known = 0 and not created() do set box = 1 ; set next_on = today()
+rule "Hours studied" on nb_session when created() do require hours > 0 "Enter the hours." ; add goal.spent hours
+rule "Hours taken back" on nb_session when deleted() do add goal.spent -hours
+action "Study now" on=nb_goal make=nb_session set="goal = id; hours = 1"
+action "Turn into a card" on=nb_quote make=nb_card set="notebook = notebook; question = 'Who wrote: ' + text_start; answer = author"
+action "Start writing" on=nb_note make=nb_outline set="name = name; notebook = notebook; body = body"
+screen "Study plan" todo items="Cards to repeat: nb_card where next_on <= today; To read this week: nb_todo where status != 'Read' and due <= week; Goals: nb_goal where due <= soon; Texts to finish: nb_outline where status != 'Finished'" about="What to learn today"
+screen "Writing desk" flow of=nb_outline states="Idea>Outline>Draft>Finished" date=due show=notebook,words about="From idea to finished text"
+screen "Reading list" flow of=nb_todo states="To read>Reading>Read" date=due show=minutes,link about="What to read next"
+screen "Hours studied" pivot of=nb_session rows=goal cols=day sum=hours about="Your study time"
+report "Study sessions" nb_session columns goal,day,hours,note sum hours
+report "Questions asked" nb_ask columns question,notebook,useful,asked_on
+kpi "Cards to repeat" count nb_card where next_on <= today
+role "Researcher" view,create,edit: nb_ask, nb_outline, nb_quote, nb_todo, nb_goal, nb_session, nb_note

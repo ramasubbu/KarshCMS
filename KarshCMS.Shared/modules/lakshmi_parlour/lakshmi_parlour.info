@@ -1,0 +1,28 @@
+; Lakshmi Beauty Parlour
+name = Lakshmi Beauty Parlour
+description = Services, bookings, gallery, testimonials and enquiries from the LakshmiBeautyParlour project.
+package = Karsh projects
+version = 1.0
+core = 7.x
+tagline = Look your best, on your day.
+home = /apps/lakshmi_parlour
+
+stylesheets[all][] = css/lakshmi_parlour.css
+scripts[] = js/lakshmi_parlour.js
+
+files[] = lakshmi_parlour.module
+files[] = scss/lakshmi_parlour.scss
+files[] = templates/dashboard.tpl.html
+files[] = templates/list.tpl.html
+files[] = templates/record.tpl.html
+files[] = templates/form.tpl.html
+files[] = templates/import.tpl.html
+files[] = templates/reports.tpl.html
+files[] = templates/report.tpl.html
+files[] = templates/screen.tpl.html
+files[] = templates/settings.tpl.html
+files[] = templates/setup.tpl.html
+files[] = templates/public-list.tpl.html
+files[] = templates/public-record.tpl.html
+
+configure = app/lakshmi_parlour/settings

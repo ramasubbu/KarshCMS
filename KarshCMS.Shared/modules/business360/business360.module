@@ -1,0 +1,82 @@
+# Business 360: record types, rules, reports, screens and roles. Its name and files are in business360.info.
+
+entity b360_market_shops "Market shop" "Market shops" title=name submit=authenticated cta="List your shop" thanks="Thank you. We have received it." owner public path=b360-shops publicwhere="is_active = 1"
+  owner_user user "Owner user" private
+  name text "Name"
+  description long "Description"
+  address long "Address"
+  logo_base64 image "Logo base64"
+  logo_url image "Logo URL"
+  latitude decimal "Latitude" private
+  longitude decimal "Longitude" private
+  opens_at time "Opens at"
+  closes_at time "Closes at"
+  is_active bool "Active" private
+
+entity b360_market_products "Market product" "Market products" title=name_english public path=b360-products publicwhere="is_available = 1"
+  shop ref(b360_market_shops) "Shop"
+  name_english text "Name english"
+  name_tamil text "Name tamil"
+  name_tanglish text "Name tanglish"
+  description long "Description"
+  image_base64 image "Image base64"
+  image_url image "Image URL"
+  price money "Price"
+  unit text "Unit"
+  is_available bool "Available" default=1
+
+entity b360_market_orders "Market order" "Market orders" title=customer_name date=entry_date owner=customer_user printtitle="Market order"
+  shop ref(b360_market_shops) "Shop"
+  customer_user user "Customer user"
+  customer_name text "Customer name"
+  customer_phone phone "Customer phone"
+  customer_email email "Customer email"
+  delivery_address long "Delivery address"
+  collection_mode text "Collection mode"
+  status status(Awaiting payment|Pending|Confirmed|Processing|Completed|Cancelled) "Status"
+  payment_status select(Pending|Unpaid|Part paid|Paid|Refunded) "Payment status"
+  distance_km decimal "Distance km"
+  subtotal money "Subtotal"
+  delivery_charge money "Delivery charge"
+  commission_amount money "Commission amount"
+  total money "Total"
+  entry_date date "Date" default=today
+
+entity b360_market_order_items "Market order item" "Market order items" title=product_name parent=b360_market_orders
+  product ref(b360_market_products) "Product"
+  product_name text "Product name"
+  unit_price money "Unit price"
+  quantity int "Quantity"
+
+entity b360_marketplace_settings "Marketplace setting" "Marketplace settings" title=commission_percent group="Setup"
+  commission_percent percent "Commission percent"
+  base_delivery_charge money "Base delivery charge" default=25
+  delivery_charge_per_km decimal "Delivery charge per km" default=8
+  maximum_delivery_distance_km decimal "Maximum delivery distance km" default=15
+
+# ---- rules
+rule "Post to accounts: Market order" on b360_market_orders when becomes('payment_status','Paid') do post "Receipt" dr "Cash" total cr "Sales" total
+rule "Tell the person: Market order" on b360_market_orders when becomes('status','Confirmed') and not empty(customer_email) do mail customer_email "Your market order is confirmed" "Hello, your market order is now confirmed. Thank you."
+
+# ---- figures and reports
+kpi "Market orders this month" sum b360_market_orders.total where entry_date >= monthstart
+chart "Market orders by status" b360_market_orders by status
+chart "Total by date: Market orders" b360_market_orders by entry_date sum total
+kpi "Market products" count b360_market_products
+kpi "Market shops" count b360_market_shops
+report "Market shops" b360_market_shops columns name,owner_user,latitude,longitude
+report "Market products" b360_market_products columns name_english,shop,name_tamil,name_tanglish,unit,price
+report "Market products by shop" b360_market_products by shop
+report "Market orders" b360_market_orders columns customer_name,shop,customer_user,customer_phone,collection_mode,status,subtotal,delivery_charge,commission_amount sum subtotal,delivery_charge,commission_amount
+report "Market orders by status" b360_market_orders by status sum total
+report "Market orders by shop" b360_market_orders by shop sum total
+
+# ---- working screens
+screen "Today" todo items="Market orders: b360_market_orders where status = 'Pending'" about="Everything waiting for you"
+screen "Market order board" flow of=b360_market_orders states="Awaiting payment>Pending>Confirmed>Processing>Completed" skip="Cancelled" show=shop,customer_user,customer_phone,subtotal lines=b360_market_order_items about="Move each market order to its next step"
+screen "Market orders month by month" pivot of=b360_market_orders rows=shop cols=entry_date sum=total about="Totals for each month"
+
+# ---- people
+role "Business 360 manager" view,create,edit,delete: b360_market_shops, b360_market_products, b360_market_orders, b360_market_order_items, b360_marketplace_settings
+role "Business 360 staff" view,create,edit: b360_market_shops, b360_market_products, b360_market_orders, b360_market_order_items; view: b360_marketplace_settings
+ai "Summarise this market order" on b360_market_orders "Summarise this record in five short points for the person handling it, then suggest the next step. Use only what the record says."

@@ -1,0 +1,7 @@
+; Database logging
+name = Database logging
+description = Records system events in the database.
+package = Core
+version = 7.1
+core = 7.x
+configure = admin/reports/dblog

@@ -1,0 +1,11 @@
+/* Made from erp.scss. Change that file, not this one. */
+.mod-erp{--mod-accent: #a84a0e;--mod-call: #ffb067;}
+.mod-erp .mod-tagline{margin: 0 0 1rem;color: #a84a0e;font-weight: 600;}
+.mod-erp h2.section{text-decoration: underline;text-decoration-color: #a84a0e;text-decoration-thickness: 2px;text-underline-offset: .35em;}
+.mod-erp.mod-dashboard .launch a:hover{border-color: #a84a0e;}
+.mod-erp.mod-list tbody tr:hover{outline: 1px solid #a84a0e;outline-offset: -1px;}
+.mod-erp.mod-form :is(input, select, textarea):focus-visible{outline-color: #a84a0e;}
+@media (prefers-color-scheme: dark){.mod-erp .mod-tagline{color: inherit;}
+}
+@media print{.mod-erp .mod-tagline{display: none;}
+}

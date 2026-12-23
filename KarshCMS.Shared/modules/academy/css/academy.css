@@ -1,0 +1,11 @@
+/* Made from academy.scss. Change that file, not this one. */
+.mod-academy{--mod-accent: #0f5c7d;--mod-call: #0f3d5e;}
+.mod-academy .mod-tagline{margin: 0 0 1rem;color: #0f5c7d;font-weight: 600;}
+.mod-academy h2.section{text-decoration: underline;text-decoration-color: #0f5c7d;text-decoration-thickness: 2px;text-underline-offset: .35em;}
+.mod-academy.mod-dashboard .launch a:hover{border-color: #0f5c7d;}
+.mod-academy.mod-list tbody tr:hover{outline: 1px solid #0f5c7d;outline-offset: -1px;}
+.mod-academy.mod-form :is(input, select, textarea):focus-visible{outline-color: #0f5c7d;}
+@media (prefers-color-scheme: dark){.mod-academy .mod-tagline{color: inherit;}
+}
+@media print{.mod-academy .mod-tagline{display: none;}
+}

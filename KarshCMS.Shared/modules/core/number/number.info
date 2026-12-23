@@ -1,0 +1,7 @@
+; Number
+name = Number
+description = Whole number, decimal and float fields.
+package = Core
+version = 7.1
+core = 7.x
+dependencies[] = field

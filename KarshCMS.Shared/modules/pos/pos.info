@@ -1,0 +1,31 @@
+; Point of Sale
+name = Point of Sale
+description = Touch till with barcode scanning, discounts, cash, UPI, card or credit, receipts and day closing.
+package = Commerce
+version = 1.0
+core = 7.x
+tagline = Scan, take payment, next customer.
+home = pos
+dependencies[] = party
+dependencies[] = catalog
+features[] = pos
+
+stylesheets[all][] = css/pos.css
+scripts[] = js/pos.js
+
+files[] = pos.module
+files[] = scss/pos.scss
+files[] = templates/dashboard.tpl.html
+files[] = templates/list.tpl.html
+files[] = templates/record.tpl.html
+files[] = templates/form.tpl.html
+files[] = templates/import.tpl.html
+files[] = templates/reports.tpl.html
+files[] = templates/report.tpl.html
+files[] = templates/screen.tpl.html
+files[] = templates/settings.tpl.html
+files[] = templates/setup.tpl.html
+files[] = templates/public-list.tpl.html
+files[] = templates/public-record.tpl.html
+
+configure = app/pos/settings

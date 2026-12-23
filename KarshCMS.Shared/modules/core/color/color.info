@@ -1,0 +1,7 @@
+; Color
+name = Color
+description = Lets administrators change the colours of compatible themes.
+package = Core
+version = 7.1
+core = 7.x
+configure = admin/appearance

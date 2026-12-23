@@ -1,0 +1,31 @@
+; Karsh Teams Up
+name = Karsh Teams Up
+description = Teams, channels, meetings, calendar events and files from the KarshTeamsUp project. Chat and calls use the CMS rooms.
+package = Karsh projects
+version = 1.0
+core = 7.x
+tagline = Your team, in step.
+home = chat
+dependencies[] = realtime
+features[] = chat
+features[] = meet
+
+stylesheets[all][] = css/teams_up.css
+scripts[] = js/teams_up.js
+
+files[] = teams_up.module
+files[] = scss/teams_up.scss
+files[] = templates/dashboard.tpl.html
+files[] = templates/list.tpl.html
+files[] = templates/record.tpl.html
+files[] = templates/form.tpl.html
+files[] = templates/import.tpl.html
+files[] = templates/reports.tpl.html
+files[] = templates/report.tpl.html
+files[] = templates/screen.tpl.html
+files[] = templates/settings.tpl.html
+files[] = templates/setup.tpl.html
+files[] = templates/public-list.tpl.html
+files[] = templates/public-record.tpl.html
+
+configure = app/teams_up/settings

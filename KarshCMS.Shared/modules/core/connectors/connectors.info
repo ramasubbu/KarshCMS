@@ -1,0 +1,7 @@
+; API connectors
+name = API connectors
+description = Brings in data from other web services.
+package = Site building
+version = 7.1
+core = 7.x
+configure = admin/config/services/connectors

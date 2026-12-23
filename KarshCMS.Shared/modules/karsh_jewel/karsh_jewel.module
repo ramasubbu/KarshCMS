@@ -1,0 +1,429 @@
+# Karsh Jewel ERP: record types, rules, reports, screens and roles. Its name and files are in karsh_jewel.info.
+
+entity kjewl_company_settings "Company setting" "Company settings" title=company_name group="Setup"
+  company_name text "Company name" required
+  company_logo image "Company logo"
+  gstin_number text "GSTIN number"
+  contact_number phone "Contact number"
+  email_address email "Email address"
+  store_address long "Store address"
+  invoice_terms_and_conditions text "Invoice terms and conditions"
+  license_key text "License key"
+  license_validation_payload text "License validation payload"
+  locked_devices_json long "Locked devices json"
+
+entity kjewl_home_page_settings "Home page setting" "Home page settings" title=page_title group="Setup"
+  page_title text "Page title"
+  page_subtitle text "Page subtitle"
+  page_description long "Page description"
+  page_contact_info text "Page contact info"
+
+entity kjewl_branches "Branch" "Branches" title=name group="Setup"
+  name text "Name" required
+  code text "Code" required
+  phone_number phone "Phone number"
+  address long "Address"
+  is_active bool "Active" default=1
+
+entity kjewl_attendance "Attendance" "Attendance" title=user+date date=date owner=user group="People and pay"
+  user user "User"
+  branch ref(kjewl_branches) "Branch"
+  date date "Date" required
+  status status(Present|Absent|Late|Half day|On leave) "Status"
+  remarks long "Remarks"
+
+entity kjewl_salaries "Salary" "Salaries" title=user+paid_date date=paid_date owner=user group="People and pay"
+  user user "User"
+  branch ref(kjewl_branches) "Branch"
+  month int "Month"
+  year int "Year"
+  base_salary money "Base salary"
+  total_working_days int "Total working days"
+  present_days int "Present days"
+  absent_days int "Absent days"
+  allowed_leaves int "Allowed leaves"
+  leaves_taken int "Leaves taken"
+  extra_leaves int "Extra leaves"
+  deduction_amount money "Deduction amount"
+  bonus_amount money "Bonus amount"
+  net_salary formula(base_salary - deduction_amount + bonus_amount) "Net salary" money
+  status status(Pending|Draft|Approved|Paid) "Status"
+  paid_date date "Paid date"
+  remarks long "Remarks"
+
+entity kjewl_product_categories "Product category" "Product categories" title=category_name group="Setup"
+  category_name text "Category name" required
+  category_type select(GM|CT) "Category type"
+  category_code auto(PC-) "Category code"
+  is_active bool "Active" default=1
+
+entity kjewl_product_groups "Product group" "Product groups" title=group_name
+  category ref(kjewl_product_categories) "Category" required
+  group_name text "Group name" required
+  group_code auto(PG-) "Group code"
+  is_active bool "Active" default=1
+
+entity kjewl_products "Product" "Products" title=product_name
+  category ref(kjewl_product_categories) "Category" required
+  group ref(kjewl_product_groups) "Group" required
+  product_name text "Product name" required
+  hsn_number text "HSN number"
+  gst_percent percent "GST percent"
+  stock_weight decimal "Stock weight"
+  low_stock_alert_weight decimal "Low stock alert weight"
+  bar_code text "Bar code"
+  qr_code text "QR code"
+  product_image_url image "Product image URL"
+  selling_price money "Selling price"
+  is_promoted_to_catalog bool "Promoted to catalog"
+  is_active bool "Active" default=1
+
+entity kjewl_customers "Customer" "Customers" title=name
+  name text "Name" required
+  phone_number phone "Phone number"
+  email email "Email"
+  address long "Address"
+  city text "City"
+  state text "State"
+  gst_no text "GST no"
+  aadhar_card text "Aadhar card"
+  pan_card text "PAN card"
+  is_active bool "Active" default=1
+
+entity kjewl_suppliers "Supplier" "Suppliers" title=name group="Purchasing"
+  name text "Name" required
+  phone_number phone "Phone number"
+  email email "Email"
+  address long "Address"
+  city text "City"
+  state text "State"
+  gst_no text "GST no"
+  pan_card text "PAN card"
+  is_active bool "Active" default=1
+
+entity kjewl_goldsmiths "Goldsmith" "Goldsmiths" title=name
+  name text "Name" required
+  phone_number phone "Phone number"
+  email email "Email"
+  address long "Address"
+  city text "City"
+  state text "State"
+  aadhar_card text "Aadhar card"
+  pan_card text "PAN card"
+  is_active bool "Active" default=1
+
+entity kjewl_daily_rates "Daily rate" "Daily rates" title=branch+rate_date date=rate_date
+  rate_date date "Rate date" required
+  branch ref(kjewl_branches) "Branch"
+  gold_rate decimal "Gold rate"
+  silver_rate decimal "Silver rate"
+  diamond_rate decimal "Diamond rate"
+  platinum_rate decimal "Platinum rate"
+
+entity kjewl_scheme_plans "Scheme plan" "Scheme plans" title=name group="Setup"
+  name text "Name" required
+  duration_months int "Duration months"
+  monthly_amount money "Monthly amount"
+  is_active bool "Active" default=1
+
+entity kjewl_savings_schemes "Savings scheme" "Savings schemes" title=customer+enrolment_start_date date=enrolment_start_date
+  customer ref(kjewl_customers) "Customer"
+  scheme_plan ref(kjewl_scheme_plans) "Scheme plan"
+  enrolment_start_date date "Enrolment start date" required
+  is_active bool "Active" default=1
+  total_paid_amount money "Total paid amount"
+  total_installments_paid int "Total installments paid"
+
+entity kjewl_installments "Installment" "Installments" title=savings_scheme+collection_date date=collection_date
+  savings_scheme ref(kjewl_savings_schemes) "Savings scheme" required
+  collection_date date "Collection date" required
+  subscription_month int "Subscription month"
+  amount money "Amount"
+  payment_mode select(Cash|Gold|Card|UPI|Net banking|Bank) "Payment mode"
+  remarks long "Remarks"
+  transaction_reference text "Transaction reference"
+  collected_by_user user "Collected by user"
+  branch ref(kjewl_branches) "Branch"
+
+entity kjewl_purchase_orders "Purchase order" "Purchase orders" title=order_number date=order_date group="Purchasing"
+  order_number auto(PO-) "Order number"
+  supplier ref(kjewl_suppliers) "Supplier"
+  branch ref(kjewl_branches) "Branch"
+  order_date date "Order date" required
+  product ref(kjewl_products) "Product"
+  rate decimal "Rate"
+  weight decimal "Weight"
+  touch decimal "Touch"
+  pure_weight decimal "Pure weight"
+  total_price money "Total price"
+  settled_pure_weight decimal "Settled pure weight"
+  settlement_status status(Pending|Settled|Partial) "Settlement status"
+  bar_code text "Bar code"
+  qr_code text "QR code"
+  remarks long "Remarks"
+  remaining_settle_pure_weight formula(max(0, pure_weight - settled_pure_weight)) "Remaining settle pure weight"
+
+entity kjewl_purchase_settlements "Purchase settlement" "Purchase settlements" title=settlement_number date=settlement_date group="Purchasing"
+  settlement_number auto(PS-) "Settlement number"
+  supplier ref(kjewl_suppliers) "Supplier"
+  purchase_order ref(kjewl_purchase_orders) "Purchase order"
+  branch ref(kjewl_branches) "Branch"
+  settlement_date date "Settlement date" required
+  product ref(kjewl_products) "Product"
+  payment_mode select(Gold|Cash|Card|UPI|Net banking|Bank) "Payment mode"
+  rate decimal "Rate"
+  weight decimal "Weight"
+  touch decimal "Touch"
+  pure_weight decimal "Pure weight"
+  cash_amount money "Cash amount"
+  bar_code text "Bar code"
+  qr_code text "QR code"
+  remarks long "Remarks"
+
+entity kjewl_goldsmith_orders "Goldsmith order" "Goldsmith orders" title=order_number date=order_date
+  order_number auto(GO-) "Order number"
+  goldsmith ref(kjewl_goldsmiths) "Goldsmith"
+  branch ref(kjewl_branches) "Branch"
+  order_date date "Order date" required
+  product ref(kjewl_products) "Product"
+  pieces int "Pieces"
+  rate decimal "Rate"
+  weight decimal "Weight"
+  remark long "Remark"
+  image_path image "Image path"
+  status status(Pending|Confirmed|Processing|Completed|Cancelled) "Status"
+  bar_code text "Bar code"
+  qr_code text "QR code"
+  expected_delivery_date date "Expected delivery date" required
+  instructions long "Instructions"
+
+entity kjewl_goldsmith_receipts "Goldsmith receipt" "Goldsmith receipts" title=receipt_number date=receipt_date group="Money"
+  receipt_number auto(GR-) "Receipt number"
+  goldsmith ref(kjewl_goldsmiths) "Goldsmith"
+  goldsmith_order ref(kjewl_goldsmith_orders) "Goldsmith order"
+  branch ref(kjewl_branches) "Branch"
+  receipt_date date "Receipt date" required
+  product ref(kjewl_products) "Product"
+  rate decimal "Rate"
+  weight decimal "Weight"
+  wastage_percent percent "Wastage percent"
+  wastage_weight decimal "Wastage weight"
+  wastage_value money "Wastage value"
+  stone_weight decimal "Stone weight"
+  stone_value money "Stone value"
+  making_charges money "Making charges"
+  other_charges money "Other charges"
+  touch decimal "Touch"
+  pure_weight decimal "Pure weight"
+  amount_paid money "Amount paid"
+  bar_code text "Bar code"
+  qr_code text "QR code"
+  remarks long "Remarks"
+
+entity kjewl_goldsmith_stock_balances "Goldsmith stock balance" "Goldsmith stock balances" title=goldsmith group="Stock"
+  goldsmith ref(kjewl_goldsmiths) "Goldsmith"
+  metal_type text "Metal type"
+  balance_weight decimal "Balance weight"
+  transaction_type select(Receipt|Order) "Transaction type"
+  reference_id int "Reference"
+  remarks long "Remarks"
+
+entity kjewl_quotations "Quotation" "Quotations" title=quotation_number date=quotation_date printtitle="Quotation"
+  quotation_number auto(QUO-) "Quotation number"
+  quotation_date date "Quotation date"
+  order_person_type select(Customer|Supplier) "Order person type"
+  customer ref(kjewl_customers) "Customer"
+  supplier ref(kjewl_suppliers) "Supplier"
+  branch ref(kjewl_branches) "Branch"
+  use_gold_plan_amount bool "Use gold plan amount"
+  gold_plan_deduction money "Gold plan deduction"
+  payment_type select(Cash|Gold|UPI|Card|Net banking|Multiple|Bank) "Payment type"
+  terms_and_conditions text "Terms and conditions"
+  remarks long "Remarks"
+  sub_total_metal sum(kjewl_quotation_metal_items.total_amount) "Sub total metal" money
+  sub_total_stone sum(kjewl_quotation_stone_items.amount) "Sub total stone" money
+  grand_total formula(sub_total_metal + sub_total_stone) "Grand total" money
+  discount money "Discount"
+  round_off_amount money "Round off amount"
+  final_amount formula(round(grand_total - discount - if(use_gold_plan_amount, gold_plan_deduction, 0), 0)) "Final amount" money
+  status status(Draft|Sent|Accepted|Rejected|Expired) "Status"
+  bar_code text "Bar code"
+  qr_code text "QR code"
+
+entity kjewl_quotation_metal_items "Quotation metal item" "Quotation metal items" title=product parent=kjewl_quotations
+  serial_no int "Serial no"
+  product ref(kjewl_products) "Product"
+  item_description long "Item description"
+  pieces int "Pieces"
+  weight decimal "Weight"
+  wastage_percent percent "Wastage percent"
+  wastage_value formula(round(max(0, weight - stone_weight) * wastage_percent / 100, 4)) "Wastage weight"
+  old_metal_weight decimal "Old metal weight"
+  stone_weight decimal "Stone weight"
+  stone_value money "Stone value"
+  amount_paid money "Amount paid"
+  paid_weight decimal "Paid weight"
+  net_weight formula(weight - stone_weight - old_metal_weight + round(max(0, weight - stone_weight) * wastage_percent / 100, 4)) "Net weight"
+  rate money "Rate"
+  making_charges money "Making charges"
+  other_charges money "Other charges"
+  gst_percent percent "GST percent"
+  total_weight decimal "Total weight"
+  total_amount formula(round((net_weight * rate + making_charges + other_charges + stone_value) * (1 + gst_percent / 100), 2)) "Total amount" money
+
+entity kjewl_quotation_stone_items "Quotation stone item" "Quotation stone items" title=product parent=kjewl_quotations
+  serial_no int "Serial no"
+  product ref(kjewl_products) "Product"
+  item_description long "Item description"
+  pieces int "Pieces"
+  rate money "Rate"
+  ct decimal "Carat"
+  gst_percent percent "GST percent"
+  amount formula(round(ct * rate * (1 + gst_percent / 100), 2)) "Amount" money
+
+entity kjewl_bills "Bill" "Bills" title=bill_number date=bill_date printtitle="Bill"
+  bill_number auto(BIL-) "Bill number"
+  bill_date date "Bill date"
+  quotation ref(kjewl_quotations) "Quotation"
+  order_person_type select(Customer|Supplier) "Order person type"
+  customer ref(kjewl_customers) "Customer"
+  supplier ref(kjewl_suppliers) "Supplier"
+  branch ref(kjewl_branches) "Branch"
+  use_gold_plan_amount bool "Use gold plan amount"
+  gold_plan_deduction money "Gold plan deduction"
+  payment_type select(Cash|Gold|UPI|Card|Net banking|Multiple|Bank) "Payment type"
+  terms_and_conditions text "Terms and conditions"
+  remarks long "Remarks"
+  sub_total_metal sum(kjewl_bill_metal_items.total_amount) "Sub total metal" money
+  sub_total_stone sum(kjewl_bill_stone_items.amount) "Sub total stone" money
+  grand_total formula(sub_total_metal + sub_total_stone) "Grand total" money
+  discount money "Discount"
+  round_off_amount formula(final_amount - (grand_total - discount - if(use_gold_plan_amount, gold_plan_deduction, 0))) "Round off" money
+  final_amount formula(round(grand_total - discount - if(use_gold_plan_amount, gold_plan_deduction, 0), 0)) "Final amount" money
+  paid_amount money "Paid amount"
+  balance_amount formula(final_amount - paid_amount) "Balance amount" money
+  balance_gold_weight decimal "Balance gold weight"
+  payment_status select(Pending|Unpaid|Part paid|Paid|Refunded) "Payment status"
+  status status(Active|Draft|Sent|Part paid|Paid|Overdue|Cancelled) "Status"
+  bar_code text "Bar code"
+  qr_code text "QR code"
+
+entity kjewl_bill_metal_items "Bill metal item" "Bill metal items" title=product parent=kjewl_bills
+  serial_no int "Serial no"
+  product ref(kjewl_products) "Product"
+  item_description long "Item description"
+  pieces int "Pieces"
+  weight decimal "Weight"
+  wastage_percent percent "Wastage percent"
+  wastage_value formula(round(max(0, weight - stone_weight) * wastage_percent / 100, 4)) "Wastage weight"
+  old_metal_weight decimal "Old metal weight"
+  stone_weight decimal "Stone weight"
+  stone_value money "Stone value"
+  amount_paid money "Amount paid"
+  paid_weight decimal "Paid weight"
+  net_weight formula(weight - stone_weight - old_metal_weight + round(max(0, weight - stone_weight) * wastage_percent / 100, 4)) "Net weight"
+  rate money "Rate"
+  making_charges money "Making charges"
+  other_charges money "Other charges"
+  gst_percent percent "GST percent"
+  total_weight decimal "Total weight"
+  total_amount formula(round((net_weight * rate + making_charges + other_charges + stone_value) * (1 + gst_percent / 100), 2)) "Total amount" money
+
+entity kjewl_bill_stone_items "Bill stone item" "Bill stone items" title=product parent=kjewl_bills
+  serial_no int "Serial no"
+  product ref(kjewl_products) "Product"
+  item_description long "Item description"
+  pieces int "Pieces"
+  rate money "Rate"
+  ct decimal "Carat"
+  gst_percent percent "GST percent"
+  amount formula(round(ct * rate * (1 + gst_percent / 100), 2)) "Amount" money
+
+entity kjewl_bill_payments "Bill payment" "Bill payments" title=received_by_user+payment_date parent=kjewl_bills
+  payment_date date "Payment date" required
+  payment_mode select(Cash|Gold|Card|UPI|Net banking|Bank) "Payment mode"
+  cash_amount money "Cash amount"
+  gold_weight decimal "Gold weight"
+  gold_rate decimal "Gold rate"
+  total_payment_value money "Total payment value"
+  transaction_reference text "Transaction reference"
+  remarks long "Remarks"
+  received_by_user user "Received by user"
+
+entity kjewl_product_deliveries "Product delivery" "Product deliveries" title=bill+delivered_date date=delivered_date
+  bill ref(kjewl_bills) "Bill"
+  delivery_status status(Yet to deliver|Delivered) "Delivery status"
+  delivered_date date "Delivered date"
+  delivered_by_user user "Delivered by user"
+  remarks long "Remarks"
+
+entity kjewl_bill_templates "Bill template" "Bill templates" title=template_name group="Setup"
+  template_type select(Purchase order|Purchase settlement|Goldsmith order|Goldsmith receipt|Quotation|Sales bill) "Template type"
+  template_name text "Template name" required
+  template_html html "Template html"
+  is_default bool "Default"
+  is_active bool "Active" default=1
+
+# ---- rules
+rule "Post to accounts: Salary" on kjewl_salaries when becomes('status','Paid') do post "Payment" dr "Office Expenses" net_salary cr "Cash" net_salary
+rule "Post to accounts: Bill" on kjewl_bills when becomes('payment_status','Paid') do post "Receipt" dr "Cash" grand_total cr "Sales" grand_total
+
+# ---- figures and reports
+kpi "Bills this month" sum kjewl_bills.grand_total where bill_date >= monthstart
+chart "Bills by status" kjewl_bills by status
+chart "Grand total by date: Bills" kjewl_bills by bill_date sum grand_total
+kpi "Quotations this month" sum kjewl_quotations.grand_total where quotation_date >= monthstart
+chart "Quotations by status" kjewl_quotations by status
+chart "Grand total by date: Quotations" kjewl_quotations by quotation_date sum grand_total
+kpi "Goldsmith orders: pending" count kjewl_goldsmith_orders where status = 'Pending'
+chart "Goldsmith orders by status" kjewl_goldsmith_orders by status
+kpi "Purchase orders this month" sum kjewl_purchase_orders.total_price where order_date >= monthstart
+chart "Purchase orders by settlement status" kjewl_purchase_orders by settlement_status
+kpi "Savings schemes" count kjewl_savings_schemes
+kpi "Installments this month" sum kjewl_installments.amount where collection_date >= monthstart
+report "Attendance" kjewl_attendance columns user,date,branch,status
+report "Salaries" kjewl_salaries columns user,paid_date,branch,month,year,total_working_days,present_days,base_salary,deduction_amount sum deduction_amount
+report "Product groups" kjewl_product_groups columns group_code,group_name,category
+report "Products" kjewl_products columns product_name,category,group,hsn_number,stock_weight,low_stock_alert_weight,selling_price
+report "Customers" kjewl_customers columns name,phone_number,city,state,gst_no,aadhar_card
+report "Suppliers" kjewl_suppliers columns name,phone_number,city,state,gst_no,pan_card
+report "Goldsmiths" kjewl_goldsmiths columns name,phone_number,city,state,aadhar_card,pan_card
+report "Daily rates" kjewl_daily_rates columns rate_date,branch,gold_rate,silver_rate,diamond_rate,platinum_rate
+report "Savings schemes" kjewl_savings_schemes columns customer,enrolment_start_date,scheme_plan,total_installments_paid,total_paid_amount sum total_paid_amount
+report "Savings schemes by customer" kjewl_savings_schemes by customer
+report "Installments" kjewl_installments columns savings_scheme,collection_date,subscription_month,payment_mode,transaction_reference,collected_by_user,branch,amount sum amount
+report "Installments by payment mode" kjewl_installments by payment_mode sum amount
+report "Installments by savings scheme" kjewl_installments by savings_scheme sum amount
+report "Purchase orders" kjewl_purchase_orders columns order_number,supplier,branch,order_date,product,rate,total_price,settlement_status
+report "Purchase orders by settlement status" kjewl_purchase_orders by settlement_status sum total_price
+report "Purchase orders by supplier" kjewl_purchase_orders by supplier sum total_price
+report "Purchase settlements" kjewl_purchase_settlements columns settlement_number,supplier,purchase_order,branch,settlement_date,product,cash_amount sum cash_amount
+report "Goldsmith orders" kjewl_goldsmith_orders columns order_number,goldsmith,branch,order_date,product,pieces,status
+report "Goldsmith orders by status" kjewl_goldsmith_orders by status
+report "Goldsmith orders by goldsmith" kjewl_goldsmith_orders by goldsmith
+report "Goldsmith receipts" kjewl_goldsmith_receipts columns receipt_number,goldsmith,goldsmith_order,branch,receipt_date,product,wastage_value,stone_value,making_charges sum wastage_value,stone_value,making_charges
+report "Goldsmith stock balances" kjewl_goldsmith_stock_balances columns goldsmith,metal_type,balance_weight,transaction_type,reference_id
+report "Quotations" kjewl_quotations columns quotation_number,quotation_date,order_person_type,customer,supplier,branch,gold_plan_deduction,sub_total_metal,sub_total_stone sum gold_plan_deduction,sub_total_metal,sub_total_stone
+report "Quotations by status" kjewl_quotations by status sum grand_total
+report "Quotations by customer" kjewl_quotations by customer sum grand_total
+report "Bills" kjewl_bills columns bill_number,bill_date,quotation,order_person_type,customer,supplier,gold_plan_deduction,sub_total_metal,sub_total_stone sum gold_plan_deduction,sub_total_metal,sub_total_stone
+report "Bills by status" kjewl_bills by status sum grand_total
+report "Bills by quotation" kjewl_bills by quotation sum grand_total
+
+# ---- working screens
+screen "Today" todo items="Bills: kjewl_bills where status = 'Draft'; Quotations: kjewl_quotations where status = 'Draft'; Goldsmith orders: kjewl_goldsmith_orders where status = 'Pending'; Purchase orders: kjewl_purchase_orders where settlement_status = 'Pending'; Salaries: kjewl_salaries where status = 'Pending'" about="Everything waiting for you"
+screen "Bill board" flow of=kjewl_bills states="Active>Draft>Sent>Part paid>Paid>Overdue" skip="Cancelled" show=bill_date,quotation,customer,supplier lines=kjewl_bill_metal_items about="Move each bill to its next step"
+screen "Quotation board" flow of=kjewl_quotations states="Draft>Sent>Accepted" skip="Rejected,Expired" show=quotation_date,customer,supplier,branch lines=kjewl_quotation_metal_items about="Move each quotation to its next step"
+screen "Goldsmith order board" flow of=kjewl_goldsmith_orders states="Pending>Confirmed>Processing>Completed" skip="Cancelled" show=goldsmith,branch,order_date,product about="Move each goldsmith order to its next step"
+screen "Customer file" profile of=kjewl_customers show=name,phone_number,email,city,state,gst_no about="Everything about one customer, in order of time"
+screen "Goldsmith file" profile of=kjewl_goldsmiths show=name,phone_number,email,city,state,aadhar_card about="Everything about one goldsmith, in order of time"
+screen "Supplier file" profile of=kjewl_suppliers show=name,phone_number,email,city,state,gst_no about="Everything about one supplier, in order of time"
+screen "Bills month by month" pivot of=kjewl_bills rows=quotation cols=bill_date sum=grand_total about="Totals for each month"
+screen "Quotations month by month" pivot of=kjewl_quotations rows=customer cols=quotation_date sum=grand_total about="Totals for each month"
+screen "Goldsmith orders month by month" pivot of=kjewl_goldsmith_orders rows=goldsmith cols=order_date about="Totals for each month"
+screen "Gold calculator" tool name=gold about="Work out a price from weight, purity, wastage and rate"
+
+# ---- people
+role "Karsh Jewel ERP manager" view,create,edit,delete: kjewl_company_settings, kjewl_home_page_settings, kjewl_branches, kjewl_attendance, kjewl_salaries, kjewl_product_categories, kjewl_product_groups, kjewl_products, kjewl_customers, kjewl_suppliers, kjewl_goldsmiths, kjewl_daily_rates, kjewl_scheme_plans, kjewl_savings_schemes, kjewl_installments, kjewl_purchase_orders, kjewl_purchase_settlements, kjewl_goldsmith_orders, kjewl_goldsmith_receipts, kjewl_goldsmith_stock_balances, kjewl_quotations, kjewl_quotation_metal_items, kjewl_quotation_stone_items, kjewl_bills, kjewl_bill_metal_items, kjewl_bill_stone_items, kjewl_bill_payments, kjewl_product_deliveries, kjewl_bill_templates
+role "Karsh Jewel ERP staff" view,create,edit: kjewl_attendance, kjewl_salaries, kjewl_product_groups, kjewl_products, kjewl_customers, kjewl_suppliers, kjewl_goldsmiths, kjewl_daily_rates, kjewl_savings_schemes, kjewl_installments, kjewl_purchase_orders, kjewl_purchase_settlements, kjewl_goldsmith_orders, kjewl_goldsmith_receipts, kjewl_goldsmith_stock_balances, kjewl_quotations, kjewl_quotation_metal_items, kjewl_quotation_stone_items, kjewl_bills, kjewl_bill_metal_items, kjewl_bill_stone_items, kjewl_bill_payments, kjewl_product_deliveries; view: kjewl_company_settings, kjewl_home_page_settings, kjewl_branches, kjewl_product_categories, kjewl_scheme_plans, kjewl_bill_templates
+ai "Summarise this bill" on kjewl_bills "Summarise this record in five short points for the person handling it, then suggest the next step. Use only what the record says."

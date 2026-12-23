@@ -1,0 +1,11 @@
+/* Made from college.scss. Change that file, not this one. */
+.mod-college{--mod-accent: #8c2f22;--mod-call: #f2b632;}
+.mod-college .mod-tagline{margin: 0 0 1rem;color: #8c2f22;font-weight: 600;}
+.mod-college h2.section{text-decoration: underline;text-decoration-color: #8c2f22;text-decoration-thickness: 2px;text-underline-offset: .35em;}
+.mod-college.mod-dashboard .launch a:hover{border-color: #8c2f22;}
+.mod-college.mod-list tbody tr:hover{outline: 1px solid #8c2f22;outline-offset: -1px;}
+.mod-college.mod-form :is(input, select, textarea):focus-visible{outline-color: #8c2f22;}
+@media (prefers-color-scheme: dark){.mod-college .mod-tagline{color: inherit;}
+}
+@media print{.mod-college .mod-tagline{display: none;}
+}

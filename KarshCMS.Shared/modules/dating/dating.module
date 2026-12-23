@@ -1,0 +1,98 @@
+# Dating: record types, rules, reports, screens and roles. Its name and files are in dating.info.
+
+entity dat_profile "Dating profile" title=name submit=authenticated owner cta="Create your profile" thanks="Your profile is ready."
+  name text "First name" required
+  born date "Date of birth" required help="You must be 18 or older."
+  gender select(Woman|Man|Non-binary) "I am a" required
+  looking_for select(Woman|Man|Non-binary|Everyone) "Looking for" required default=Everyone
+  city text "City" required
+  interests tags "Interests" required
+  photo image "Photo"
+  about long "About me"
+  verified bool "Verified" private
+  status status(Active|Paused|Blocked)
+
+entity dat_choice "Choice" title=other hidden
+  other user "Person" required
+  choice select(Like|Pass) "Choice" required
+
+entity dat_report "Safety report" title=reason submit=authenticated owner cta="Report someone"
+  person_name text "Who" required
+  reason select(Fake profile|Rude or threatening|Asked for money|Under 18|Other) "Reason" required
+  details long "What happened?"
+  status status(Open|Action taken|Closed)
+
+entity dat_plan "Plan" title=plan+uid_name submit=authenticated owner cta="Choose a plan" pay=price payfield=payment_status onpaid="payment_status:Paid"
+  uid_name text "Your name"
+  plan select(Monthly|Quarterly) "Plan" default=Monthly
+  price money "Price" default=299 private
+  payment_status select(Unpaid|Paid) "Payment" default=Unpaid
+
+rule "Plan price" on dat_plan when created() do set price = if(plan = 'Monthly', 299, 699)
+rule "Adults only" on dat_profile when not deleted() do require age(born) >= 18 "You must be 18 or older to use this app."
+kpi "Active profiles" count dat_profile where status = 'Active'
+kpi "Safety reports open" count dat_report where status = 'Open'
+chart "Profiles by city" dat_profile by city
+role "Safety team" view,edit: dat_profile, dat_report
+ai "Safety check" on dat_profile "Say whether anything in this profile suggests a scam, a fake account or someone under 18, and why. Don't guess about protected traits."
+
+# ---- working screens
+screen "Safety desk" todo items="Reports open: dat_report where status = 'Open'; Profiles to verify: dat_profile where verified = 0; Paused profiles: dat_profile where status = 'Paused'" about="Reports and profiles to check"
+screen "Reports" flow of=dat_report states="Open>Action taken>Closed" show=person_name,details about="Handle each report"
+screen "Profiles" find of=dat_profile facets=gender,city,status show=city,interests,verified about="Search members for support"
+screen "Members by city" pivot of=dat_profile rows=city cols=gender about="Where members are"
+screen "Plans sold" pivot of=dat_plan rows=plan cols=payment_status sum=price about="Paid and unpaid"
+
+# ---- roles, reminders and samples
+role "Safety team" view: dat_choice, dat_plan
+
+# ---- complete product
+extend dat_profile
+  height int "Height in cm"
+  job text "Work"
+  education text "Education"
+  smokes select(No|Sometimes|Yes) "Smokes"
+  drinks select(No|Sometimes|Yes) "Drinks"
+  wants select(Long-term|Something casual|New friends|Not sure) "Looking for"
+  photo2 image "Second photo"
+  photo3 image "Third photo"
+  premium_until date "Member until" private
+extend dat_report
+  profile ref(dat_profile) "Their profile" private
+  note long "What was done" private
+extend dat_plan
+  starts date "From" private
+  ends date "Until" private
+entity dat_check "Photo check" title=name owner submit=authenticated cta="Verify my profile" group="Safety"
+  name text "First name" required
+  profile ref(dat_profile) "Profile" private
+  selfie image "A photo of you holding today's date" required
+  status status(Waiting|Approved|Rejected)
+entity dat_block "Blocked person" "Blocked people" title=person owner submit=authenticated cta="Block someone" group="Safety"
+  person user "Person" required
+  reason text "Reason"
+entity dat_date "Planned date" title=place date=time owner submit=authenticated cta="Plan a date safely" group="Safety"
+  place text "Where" required help="Meet in a public place the first time."
+  time datetime "When" required
+  friend_email email "A friend to tell" required
+  came_home bool "I'm home safely"
+entity dat_story "Success story" "Success stories" title=names public path=success-stories submit=authenticated owner cta="Share your story" publicwhere="status = 'Published'"
+  names text "Your names" required
+  story html "Your story" required
+  photo image "Photo"
+  status status(Sent|Published|Declined)
+rule "Plan starts when paid" on dat_plan when becomes('payment_status','Paid') do set starts = today() ; set ends = adddays(today(), if(plan = 'Monthly', 30, 90)) ; post "Receipt" dr "Bank" price cr "Service Income" price
+rule "Verified" on dat_check when becomes('status','Approved') do require profile > 0 "Choose the profile this photo belongs to." ; set profile.verified = 1 ; notify uid "Your profile is verified."
+rule "Not verified" on dat_check when becomes('status','Rejected') do notify uid "We couldn't verify your photo. Please send a clearer one."
+rule "Act on a report" on dat_report when becomes('status','Action taken') do require note != '' "Write what was done." ; set profile.status = 'Blocked'
+rule "Tell a friend" on dat_date when created() do mail friend_email "A friend shared their plan with you" "They are meeting someone at {place} on {time}. If you don't hear from them afterwards, please call."
+action "Check a photo" on=dat_profile make=dat_check set="name = name; profile = id; selfie = photo" when="verified = 0"
+screen "Photo checks" flow of=dat_check states="Waiting>Approved" skip="Rejected" show=profile,selfie about="Real people only"
+screen "Members" pivot of=dat_profile rows=gender cols=status about="Who is here"
+report "Plans sold" dat_plan by plan sum price where payment_status = 'Paid'
+report "Safety reports" dat_report columns person_name,reason,status,note
+report "New members" dat_profile columns name,city,gender,verified,status
+report "Members by city" dat_profile by city
+kpi "Photos to check" count dat_check where status = 'Waiting'
+kpi "Plan income" sum dat_plan.price where payment_status = 'Paid'
+role "Safety team" view,edit: dat_check, dat_date, dat_block, dat_story

@@ -1,0 +1,11 @@
+/* Made from inventory.scss. Change that file, not this one. */
+.mod-inventory{--mod-accent: #a0440f;--mod-call: #f2a56f;}
+.mod-inventory .mod-tagline{margin: 0 0 1rem;color: #a0440f;font-weight: 600;}
+.mod-inventory h2.section{text-decoration: underline;text-decoration-color: #a0440f;text-decoration-thickness: 2px;text-underline-offset: .35em;}
+.mod-inventory.mod-dashboard .launch a:hover{border-color: #a0440f;}
+.mod-inventory.mod-list tbody tr:hover{outline: 1px solid #a0440f;outline-offset: -1px;}
+.mod-inventory.mod-form :is(input, select, textarea):focus-visible{outline-color: #a0440f;}
+@media (prefers-color-scheme: dark){.mod-inventory .mod-tagline{color: inherit;}
+}
+@media print{.mod-inventory .mod-tagline{display: none;}
+}

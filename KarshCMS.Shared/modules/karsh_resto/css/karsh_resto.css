@@ -1,0 +1,11 @@
+/* Made from karsh_resto.scss. Change that file, not this one. */
+.mod-karsh_resto{--mod-accent: #3d5a27;--mod-call: #a0461c;}
+.mod-karsh_resto .mod-tagline{margin: 0 0 1rem;color: #3d5a27;font-weight: 600;}
+.mod-karsh_resto h2.section{text-decoration: underline;text-decoration-color: #3d5a27;text-decoration-thickness: 2px;text-underline-offset: .35em;}
+.mod-karsh_resto.mod-dashboard .launch a:hover{border-color: #3d5a27;}
+.mod-karsh_resto.mod-list tbody tr:hover{outline: 1px solid #3d5a27;outline-offset: -1px;}
+.mod-karsh_resto.mod-form :is(input, select, textarea):focus-visible{outline-color: #3d5a27;}
+@media (prefers-color-scheme: dark){.mod-karsh_resto .mod-tagline{color: inherit;}
+}
+@media print{.mod-karsh_resto .mod-tagline{display: none;}
+}

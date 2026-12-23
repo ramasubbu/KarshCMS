@@ -1,0 +1,27 @@
+; Academy and Coaching Centre
+name = Academy and Coaching Centre
+description = Courses, batches, enrolment, class schedule, tests, fees in instalments and online study material.
+package = Education
+version = 1.0
+core = 7.x
+tagline = Fill every batch and track every student.
+
+stylesheets[all][] = css/academy.css
+scripts[] = js/academy.js
+
+files[] = academy.module
+files[] = scss/academy.scss
+files[] = templates/dashboard.tpl.html
+files[] = templates/list.tpl.html
+files[] = templates/record.tpl.html
+files[] = templates/form.tpl.html
+files[] = templates/import.tpl.html
+files[] = templates/reports.tpl.html
+files[] = templates/report.tpl.html
+files[] = templates/screen.tpl.html
+files[] = templates/settings.tpl.html
+files[] = templates/setup.tpl.html
+files[] = templates/public-list.tpl.html
+files[] = templates/public-record.tpl.html
+
+configure = app/academy/settings

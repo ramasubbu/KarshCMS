@@ -20,6 +20,7 @@ public static class FrontController
             var mine = Path.Combine(Themes.UserDir(site), p[1]);
             await Themes.Serve(h, Directory.Exists(mine) ? mine : Path.Combine(sites.ThemesDir, p[1]), p[2]); return;
         }
+        if (path.StartsWith("modules/")) { await ModuleFiles.Serve(h, site, path[8..]); return; }
         if (path.StartsWith("styles/")) { await ConfigPages.ServeStyle(h, site, path[7..]); return; }
         if (path.StartsWith("files/")) { await Themes.Serve(h, site.FilesDir, path[6..], true); return; }
         if (path == "manifest.webmanifest") { await Manifest(h, site); return; }

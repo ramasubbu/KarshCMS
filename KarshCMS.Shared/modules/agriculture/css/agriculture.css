@@ -1,0 +1,11 @@
+/* Made from agriculture.scss. Change that file, not this one. */
+.mod-agriculture{--mod-accent: #2f6b2a;--mod-call: #2f6b2a;}
+.mod-agriculture .mod-tagline{margin: 0 0 1rem;color: #2f6b2a;font-weight: 600;}
+.mod-agriculture h2.section{text-decoration: underline;text-decoration-color: #2f6b2a;text-decoration-thickness: 2px;text-underline-offset: .35em;}
+.mod-agriculture.mod-dashboard .launch a:hover{border-color: #2f6b2a;}
+.mod-agriculture.mod-list tbody tr:hover{outline: 1px solid #2f6b2a;outline-offset: -1px;}
+.mod-agriculture.mod-form :is(input, select, textarea):focus-visible{outline-color: #2f6b2a;}
+@media (prefers-color-scheme: dark){.mod-agriculture .mod-tagline{color: inherit;}
+}
+@media print{.mod-agriculture .mod-tagline{display: none;}
+}

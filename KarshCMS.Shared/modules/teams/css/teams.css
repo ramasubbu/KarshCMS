@@ -1,0 +1,11 @@
+/* Made from teams.scss. Change that file, not this one. */
+.mod-teams{--mod-accent: #5140bd;--mod-call: #5140bd;}
+.mod-teams .mod-tagline{margin: 0 0 1rem;color: #5140bd;font-weight: 600;}
+.mod-teams h2.section{text-decoration: underline;text-decoration-color: #5140bd;text-decoration-thickness: 2px;text-underline-offset: .35em;}
+.mod-teams.mod-dashboard .launch a:hover{border-color: #5140bd;}
+.mod-teams.mod-list tbody tr:hover{outline: 1px solid #5140bd;outline-offset: -1px;}
+.mod-teams.mod-form :is(input, select, textarea):focus-visible{outline-color: #5140bd;}
+@media (prefers-color-scheme: dark){.mod-teams .mod-tagline{color: inherit;}
+}
+@media print{.mod-teams .mod-tagline{display: none;}
+}

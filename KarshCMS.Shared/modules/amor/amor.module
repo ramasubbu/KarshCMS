@@ -1,0 +1,199 @@
+# Amor: record types, rules, reports, screens and roles. Its name and files are in amor.info.
+
+entity amor_member_profiles "Member profile" "Member profiles" title=headline submit=authenticated cta="Create your Amor profile" thanks="Thank you. We have received it." owner=user group="Setup"
+  user user "User"
+  headline text "Headline"
+  about_me text "About me"
+  gender select(Male|Female|Other) "Gender"
+  pronouns text "Pronouns"
+  connection_mode select(Dating|Friendship|Travel|Activities) "Connection mode"
+  relationship_intent select(Long term relationship|Serious dating|Casual dating|Marriage|Friendship|Activity partner|Travel companion|Social connection) "Relationship intent"
+  interests text "Interests"
+  experience_focus text "Experience focus"
+  country text "Country"
+  city text "City"
+  latitude decimal "Latitude"
+  longitude decimal "Longitude"
+  preferred_minimum_age int "Preferred minimum age" default=18
+  preferred_maximum_age int "Preferred maximum age" default=80
+  maximum_distance_km int "Maximum distance km" default=50
+  verified_only_discovery bool "Verified only discovery"
+  is_visible bool "Visible" private
+
+entity amor_member_interactions "Member interaction" "Member interactions" title=actor_user+target_user
+  actor_user user "Actor user"
+  target_user user "Target user"
+  kind select(Pass|Like|Super like) "Kind"
+
+entity amor_member_matches "Member match" "Member matches" title=user_one+matched_at date=matched_at
+  user_one user "User one"
+  user_two user "User two"
+  matched_at datetime "Matched at"
+
+entity amor_matching_weights "Matching weight" "Matching weights" title=key
+  key text "Key"
+  weight decimal "Weight"
+  enabled bool "Enabled" default=1
+
+entity amor_member_blocks "Member block" "Member blocks" title=blocker_user+blocked_user
+  blocker_user user "Blocker user"
+  blocked_user user "Blocked user"
+
+entity amor_safety_reports "Safety report" "Safety reports" title=reporter_user+reviewed_at date=reviewed_at submit=authenticated cta="Report a member" thanks="Thank you. We have received it." owner
+  reporter_user user "Reporter user"
+  reported_user user "Reported user"
+  reason select(Fake profile|Harassment|Inappropriate content|Safety concern|Underage concern|Other) "Reason"
+  details long "Details"
+  status status(New|Under review|Actioned|Dismissed) "Status" private
+  reviewed_by_user user "Reviewed by user" private
+  review_note long "Review note"
+  reviewed_at datetime "Reviewed at" private
+
+entity amor_member_messages "Member message" "Member messages" title=sender_user+sent_at date=sent_at group="Messages"
+  sender_user user "Sender user"
+  recipient_user user "Recipient user"
+  body html "Body"
+  sent_at datetime "Sent at"
+  read_at datetime "Read at"
+
+entity amor_profile_photos "Profile photo" "Profile photos" title=owner_user+uploaded_at date=uploaded_at
+  owner_user user "Owner user"
+  content_base64 image "Content base64"
+  size_bytes int "Size bytes"
+  review_status status(Pending|Approved|Rejected) "Review status"
+  is_primary bool "Primary"
+  uploaded_at datetime "Uploaded at"
+  reviewed_at datetime "Reviewed at"
+  review_note long "Review note"
+
+entity amor_profile_videos "Profile video" "Profile videos" title=owner_user+uploaded_at date=uploaded_at
+  owner_user user "Owner user"
+  content_base64 image "Content base64"
+  thumbnail_base64 image "Thumbnail base64"
+  duration_seconds int "Duration seconds"
+  size_bytes int "Size bytes"
+  review_status status(Pending|Approved|Rejected) "Review status"
+  review_note long "Review note"
+  uploaded_at datetime "Uploaded at"
+  reviewed_at datetime "Reviewed at"
+
+entity amor_profile_verifications "Profile verification" "Profile verifications" title=user+submitted_at date=submitted_at owner=user
+  user user "User"
+  selfie_base64 image "Selfie base64"
+  challenge_prompt text "Challenge prompt"
+  status status(Pending|Approved|Rejected) "Status"
+  review_note long "Review note"
+  submitted_at datetime "Submitted at"
+  reviewed_at datetime "Reviewed at"
+  reviewed_by_user user "Reviewed by user"
+
+entity amor_membership_plans "Membership plan" "Membership plans" title=name group="Setup"
+  key text "Key"
+  name text "Name"
+  description long "Description"
+  price money "Price"
+  currency text "Currency"
+  duration_days int "Duration days"
+  daily_like_limit int "Daily like limit"
+  super_likes_per_period int "Super likes per period"
+  boosts_per_period int "Boosts per period"
+  can_see_likes bool "Can see likes"
+  is_active bool "Active"
+  sort_order int "Sort order"
+
+entity amor_promo_codes "Promo code" "Promo codes" title=code date=valid_from
+  code text "Code"
+  description long "Description"
+  discount_percent percent "Discount percent"
+  flat_discount_amount money "Flat discount amount"
+  currency text "Currency"
+  max_redemptions int "Max redemptions"
+  redemption_count int "Redemption count"
+  valid_from datetime "Valid from"
+  valid_until datetime "Valid until"
+  is_active bool "Active" default=1
+
+entity amor_payment_orders "Payment order" "Payment orders" title=user+paid_at date=paid_at owner=user group="Money"
+  public_reference text "Public reference"
+  user user "User"
+  plan ref(amor_membership_plans) "Plan"
+  promo_code ref(amor_promo_codes) "Promo code"
+  gateway_order_id text "Gateway order"
+  gateway_payment_id text "Gateway payment"
+  original_amount_minor int "Original amount minor"
+  discount_minor int "Discount minor"
+  amount_minor int "Amount minor"
+  currency text "Currency"
+  status status(Created|Paid|Failed|Refunded) "Status"
+  paid_at datetime "Paid at"
+
+entity amor_member_subscriptions "Member subscription" "Member subscriptions" title=user+started_at date=started_at owner=user
+  user user "User"
+  plan ref(amor_membership_plans) "Plan"
+  payment_order ref(amor_payment_orders) "Payment order"
+  remaining_super_likes int "Remaining super likes"
+  remaining_boosts int "Remaining boosts"
+  started_at datetime "Started at"
+  ends_at datetime "Ends at"
+  status status(Active|Expired|Cancelled|Refunded) "Status"
+
+entity amor_member_boosts "Member boost" "Member boosts" title=user+started_at date=started_at owner=user
+  user user "User"
+  started_at datetime "Started at"
+  ends_at datetime "Ends at"
+
+entity amor_contact_inquiries "Contact inquiry" "Contact inquiries" title=name date=entry_date submit=anonymous cta="Contact Amor" thanks="Thank you. We have received it." owner
+  name text "Name"
+  email email "Email"
+  phone phone "Phone"
+  subject text "Subject"
+  message long "Message"
+  entry_date date "Date" default=today
+
+# ---- rules
+
+# ---- figures and reports
+kpi "Member profiles" count amor_member_profiles
+kpi "Member matches" count amor_member_matches
+kpi "Safety reports: new" count amor_safety_reports where status = 'New'
+chart "Safety reports by status" amor_safety_reports by status
+kpi "Payment orders: created" count amor_payment_orders where status = 'Created'
+chart "Payment orders by status" amor_payment_orders by status
+kpi "Member subscriptions: active" count amor_member_subscriptions where status = 'Active'
+chart "Member subscriptions by status" amor_member_subscriptions by status
+kpi "Contact inquiries" count amor_contact_inquiries
+report "Member profiles" amor_member_profiles columns headline,user,about_me,gender,pronouns,connection_mode
+report "Member profiles by gender" amor_member_profiles by gender
+report "Member interactions" amor_member_interactions columns actor_user,target_user,kind
+report "Member matches" amor_member_matches columns user_one,matched_at,user_two
+report "Matching weights" amor_matching_weights columns key,weight
+report "Member blocks" amor_member_blocks columns blocker_user,blocked_user
+report "Safety reports" amor_safety_reports columns reporter_user,reviewed_at,reported_user,reason,status,reviewed_by_user
+report "Safety reports by status" amor_safety_reports by status
+report "Member messages" amor_member_messages columns sender_user,sent_at,recipient_user,read_at
+report "Profile photos" amor_profile_photos columns owner_user,uploaded_at,size_bytes,review_status,reviewed_at
+report "Profile videos" amor_profile_videos columns owner_user,uploaded_at,duration_seconds,size_bytes,review_status,reviewed_at
+report "Profile verifications" amor_profile_verifications columns user,submitted_at,challenge_prompt,status,reviewed_at,reviewed_by_user
+report "Promo codes" amor_promo_codes columns code,currency,max_redemptions,redemption_count,valid_from,valid_until,flat_discount_amount sum flat_discount_amount
+report "Payment orders" amor_payment_orders columns user,paid_at,public_reference,plan,promo_code,gateway_order_id,gateway_payment_id,status
+report "Payment orders by status" amor_payment_orders by status
+report "Payment orders by plan" amor_payment_orders by plan
+report "Member subscriptions" amor_member_subscriptions columns user,started_at,plan,payment_order,remaining_super_likes,remaining_boosts,ends_at,status
+report "Member subscriptions by status" amor_member_subscriptions by status
+report "Member subscriptions by plan" amor_member_subscriptions by plan
+report "Member boosts" amor_member_boosts columns user,started_at,ends_at
+report "Contact inquiries" amor_contact_inquiries columns name,phone,subject,entry_date
+
+# ---- working screens
+screen "Today" todo items="Safety reports: amor_safety_reports where status = 'New'; Profile photos: amor_profile_photos where review_status = 'Pending'; Profile videos: amor_profile_videos where review_status = 'Pending'; Profile verifications: amor_profile_verifications where status = 'Pending'" about="Everything waiting for you"
+screen "Safety report board" flow of=amor_safety_reports states="New>Under review>Actioned>Dismissed" show=reporter_user,reported_user,reviewed_by_user,reviewed_at about="Move each safety report to its next step"
+screen "Payment order board" flow of=amor_payment_orders states="Created>Paid" skip="Failed,Refunded" show=user,plan,promo_code,paid_at about="Move each payment order to its next step"
+screen "Member profile file" profile of=amor_member_profiles show=headline,about_me,gender,pronouns,connection_mode,relationship_intent about="Everything about one member profile, in order of time"
+screen "Safety reports month by month" pivot of=amor_safety_reports rows=status cols=reviewed_at about="Totals for each month"
+screen "Payment orders month by month" pivot of=amor_payment_orders rows=plan cols=paid_at about="Totals for each month"
+screen "Member subscriptions month by month" pivot of=amor_member_subscriptions rows=plan cols=started_at about="Totals for each month"
+
+# ---- people
+role "Amor manager" view,create,edit,delete: amor_member_profiles, amor_member_interactions, amor_member_matches, amor_matching_weights, amor_member_blocks, amor_safety_reports, amor_member_messages, amor_profile_photos, amor_profile_videos, amor_profile_verifications, amor_membership_plans, amor_promo_codes, amor_payment_orders, amor_member_subscriptions, amor_member_boosts, amor_contact_inquiries
+role "Amor staff" view,create,edit: amor_member_interactions, amor_member_matches, amor_matching_weights, amor_member_blocks, amor_safety_reports, amor_member_messages, amor_profile_photos, amor_profile_videos, amor_profile_verifications, amor_promo_codes, amor_payment_orders, amor_member_subscriptions, amor_member_boosts, amor_contact_inquiries; view: amor_member_profiles, amor_membership_plans
+ai "Summarise this member profile" on amor_member_profiles "Summarise this record in five short points for the person handling it, then suggest the next step. Use only what the record says."

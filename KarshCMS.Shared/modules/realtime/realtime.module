@@ -1,0 +1,24 @@
+# Messaging: record types, rules, reports, screens and roles. Its name and files are in realtime.info.
+
+entity rt_channel "Channel" title=name hidden
+  name text "Name" required
+  kind select(Open|Group|Direct) "Kind" default=Group
+
+entity rt_member "Channel member" title=person hidden
+  channel ref(rt_channel) "Channel" required
+  person user "Person" required
+
+entity rt_message "Message" title=body hidden
+  channel ref(rt_channel) "Channel" required
+  body long "Message"
+  attachment file "File"
+
+entity rt_meeting "Meeting" title=name date=starts hidden
+  name text "Name" required
+  code text "Code" required unique
+  starts datetime "Starts"
+  host user "Host"
+  mode select(Meeting|Broadcast) "Mode" default=Meeting
+
+# ---- roles, reminders and samples
+role "Chat administrator" view,create,edit,delete: rt_channel, rt_member, rt_message, rt_meeting

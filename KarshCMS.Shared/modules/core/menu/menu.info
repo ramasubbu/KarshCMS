@@ -1,0 +1,7 @@
+; Menu
+name = Menu
+description = Lets administrators customise the site's menus.
+package = Core
+version = 7.1
+core = 7.x
+configure = admin/structure/menu

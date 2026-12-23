@@ -1,0 +1,7 @@
+; Forms
+name = Forms
+description = Build any form: choose its elements, rules, emails and layout, and collect the answers.
+package = Site building
+version = 7.1
+core = 7.x
+configure = admin/structure/forms

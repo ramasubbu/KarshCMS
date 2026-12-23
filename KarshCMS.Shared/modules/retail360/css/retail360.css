@@ -1,0 +1,11 @@
+/* Made from retail360.scss. Change that file, not this one. */
+.mod-retail360{--mod-accent: #3d5a27;--mod-call: #a0461c;}
+.mod-retail360 .mod-tagline{margin: 0 0 1rem;color: #3d5a27;font-weight: 600;}
+.mod-retail360 h2.section{text-decoration: underline;text-decoration-color: #3d5a27;text-decoration-thickness: 2px;text-underline-offset: .35em;}
+.mod-retail360.mod-dashboard .launch a:hover{border-color: #3d5a27;}
+.mod-retail360.mod-list tbody tr:hover{outline: 1px solid #3d5a27;outline-offset: -1px;}
+.mod-retail360.mod-form :is(input, select, textarea):focus-visible{outline-color: #3d5a27;}
+@media (prefers-color-scheme: dark){.mod-retail360 .mod-tagline{color: inherit;}
+}
+@media print{.mod-retail360 .mod-tagline{display: none;}
+}

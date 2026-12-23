@@ -1,0 +1,8 @@
+; Taxonomy
+name = Taxonomy
+description = Categorises content with vocabularies and terms.
+package = Core
+version = 7.1
+core = 7.x
+dependencies[] = options
+configure = admin/structure/taxonomy

@@ -1,0 +1,175 @@
+# Real Estate: record types, rules, reports, screens and roles. Its name and files are in realestate.info.
+
+entity re_property "Property" "Properties" title=name public path=properties publicwhere="status = 'Available'" apply=re_enquiry applyfield=property
+  name text "Title" required
+  deal select(Sale|Rent) "For" required default=Sale
+  kind select(Apartment|House|Plot|Villa|Office|Shop) "Kind" required
+  city text "City" required
+  area_name text "Area"
+  price money "Price" required
+  sqft int "Square feet"
+  bedrooms int "Bedrooms"
+  photo image "Photo"
+  about html "Description"
+  owner_name text "Owner" private
+  owner_phone phone "Owner phone" private
+  status status(Available|Reserved|Sold|Rented|Hidden)
+
+entity re_enquiry "Enquiry" "Enquiries" title=name submit=anonymous cta="Ask about this property"
+  name text "Name" required
+  phone phone "Phone" required
+  email email "Email"
+  property ref(re_property) "Property"
+  budget money "Budget"
+  message long "Message"
+  status status(New|Contacted|Visit planned|Closed won|Lost)
+
+entity re_visit "Site visit" title=visitor date=time
+  visitor text "Visitor" required
+  property ref(re_property) "Property" required
+  time datetime "Date and time" required
+  agent user "Shown by" default=me
+  feedback long "Feedback"
+  status status(Scheduled|Completed|No show|Cancelled)
+
+entity re_booking "Property booking" title=customer owner=customer.user date=booked_on
+  customer ref(party_customer) "Customer" required
+  property ref(re_property) "Property" required
+  price money "Agreed price" from=property.price
+  paid money "Paid so far" readonly default=0
+  balance formula(price - paid) "Balance" money
+  booked_on date "Booked" default=today
+  agreement file "Agreement"
+  status status(Booked|Registered|Cancelled)
+
+entity re_instalment "Instalment" title=booking date=due owner=customer.user pay=amount payfield=payment_status onpaid="payment_status:Paid"
+  booking ref(re_booking) "Booking" required
+  customer ref(party_customer) "Customer" from=booking.customer
+  amount money "Amount" required
+  due date "Due" required
+  payment_status select(Unpaid|Paid) "Payment" default=Unpaid
+
+entity re_lease "Lease" title=tenant date=ends owner=tenant.user
+  tenant ref(party_customer) "Tenant" required
+  property ref(re_property) "Property" required
+  rent money "Monthly rent" from=property.price
+  deposit money "Deposit"
+  starts date "Starts" required
+  ends date "Ends" required
+  status status(Active|Notice|Ended)
+
+rule "Reserve on booking" on re_booking when created() do require property.status = 'Available' "That property isn't available." ; set property.status = 'Reserved'
+rule "Sold when registered" on re_booking when becomes('status','Registered') do set property.status = 'Sold'
+rule "Free again" on re_booking when becomes('status','Cancelled') do set property.status = 'Available'
+rule "Instalment received" on re_instalment when becomes('payment_status','Paid') do add booking.paid amount ; post "Receipt" dr "Bank" amount cr "Sales" amount
+rule "Rented" on re_lease when created() do set property.status = 'Rented'
+kpi "Available" count re_property where status = 'Available'
+kpi "New enquiries" count re_enquiry where status = 'New'
+kpi "Visits today" count re_visit where time >= today and time < tomorrow
+kpi "Still to collect" sum re_booking.balance where status != 'Cancelled'
+chart "Properties by kind" re_property by kind
+chart "Enquiries by stage" re_enquiry by status
+role "Property agent" view,create,edit: re_property, re_enquiry, re_visit, re_booking, re_instalment, re_lease, party_customer
+ai "Write the listing" on re_property "Write an honest, appealing listing of about 100 words from these facts. Add nothing that isn't given."
+ai "Match properties" on re_enquiry "From the related records, say what this person seems to want and which questions to ask next."
+seed re_property _demo=1|name=Sea-facing apartment|deal=Sale|kind=Apartment|city=Chennai|area_name=Besant Nagar|price=14500000|sqft=1450|bedrooms=3|about=East-facing flat on the fourth floor with covered parking. ; _demo=1|name=Office on Residency Road|deal=Rent|kind=Office|city=Bengaluru|price=95000|sqft=1200 ; _demo=1|name=Corner plot near the highway|deal=Sale|kind=Plot|city=Coimbatore|price=3800000|sqft=2400
+
+entity re_project "Project" title=name public path=projects group="Sales"
+  name text "Name" required
+  city text "City" required
+  units int "Units"
+  sold_units int "Sold" default=0
+  ready_by date "Ready by"
+  rera text "RERA number"
+  photo image "Photo"
+  about html "About"
+  status status(Planned|Building|Ready)
+
+entity re_unit "Unit" title=project+number group="Sales"
+  project ref(re_project) "Project" required
+  number text "Unit number" required
+  floor int "Floor"
+  sqft int "Square feet"
+  price money "Price" required
+  status status(Available|Blocked|Sold)
+
+entity re_document "Property document" title=kind+property group="Office"
+  property ref(re_property) "Property" required
+  kind select(Title deed|Encumbrance certificate|Approved plan|Tax receipt|Agreement|Other) "Document" required
+  file file "File" required private
+  checked bool "Checked by lawyer"
+
+entity re_rent "Rent" title=lease+month_name date=due pay=amount payfield=payment_status onpaid="payment_status:Paid" printtitle="Rent receipt" group="Rentals" owner=customer.user
+  lease ref(re_lease) "Lease" required
+  customer ref(party_customer) "Tenant" from=lease.tenant
+  month_name text "Month" required
+  amount money "Amount" from=lease.rent
+  due date "Due" required
+  payment_status select(Unpaid|Paid) "Payment" default=Unpaid
+
+entity re_repair "Repair request" title=what date=asked_on submit=authenticated owner cta="Ask for a repair" group="Rentals"
+  property ref(re_property) "Property" required
+  what text "What needs repair?" required
+  photo image "Photo"
+  asked_on date "Date" default=today
+  worker text "Given to" private
+  cost money "Cost" default=0 private
+  status status(Open|In progress|Fixed)
+
+entity re_loan "Home loan help" title=name submit=anonymous cta="Get help with a home loan" group="Sales"
+  name text "Name" required
+  phone phone "Phone" required
+  income money "Monthly income" required
+  wanted money "Loan wanted" required
+  years int "Years" default=20
+  emi formula(round(wanted * 0.00708 * pow(1.00708, years * 12) / (pow(1.00708, years * 12) - 1), 0)) "EMI at 8.5%" money
+  status status(New|With bank|Approved|Rejected)
+
+entity re_ad "Advert" title=name group="Marketing"
+  name text "Name" required
+  property ref(re_property) "Property"
+  channel select(Newspaper|Portal|Social media|Hoarding) "Channel" required
+  cost money "Cost" default=0
+  enquiries int "Enquiries" default=0
+
+rule "Rent received" on re_rent when becomes('payment_status','Paid') do post "Receipt" dr "Bank" amount cr "Rent Income" amount
+kpi "Rent to collect" sum re_rent.amount where payment_status = 'Unpaid'
+report "Property list" re_property columns name,deal,kind,city,price,sqft,bedrooms,status
+report "Properties by city" re_property by city sum price
+report "Enquiries by property" re_enquiry by property
+report "Visits by agent" re_visit by agent
+report "Bookings" re_booking columns customer,property,booked_on,price,paid,balance,status sum price,paid,balance
+report "Instalments due" re_instalment columns booking,customer,due,amount sum amount where payment_status = 'Unpaid'
+report "Leases ending" re_lease columns tenant,property,rent,ends where status = 'Active'
+report "Rent collection" re_rent columns lease,month_name,due,amount,payment_status sum amount
+report "Advert results" re_ad by channel sum cost,enquiries
+
+# ---- working screens
+screen "Today" todo items="New enquiries: re_enquiry where status = 'New'; Visits to come: re_visit where status = 'Scheduled' and time >= today; Instalments overdue: re_instalment where payment_status = 'Unpaid' and due < today; Rent overdue: re_rent where payment_status = 'Unpaid' and due < today; Repairs open: re_repair where status = 'Open'; Leases ending: re_lease where status = 'Active' and ends < soon; Loan requests: re_loan where status = 'New'" about="Enquiries, visits, rent and repairs"
+screen "Find a property" find of=re_property facets=deal,kind,city,bedrooms,status range=price,sqft show=kind,city,area_name,price,sqft,bedrooms about="By price, size, city and rooms"
+screen "Enquiry board" pipeline of=re_enquiry sum=budget won="Closed won" lost=Lost show=property,phone about="From enquiry to sale"
+screen "Site visits" schedule of=re_visit by=agent time=time minutes=60 show=property,status where="status != 'Cancelled'" from=8 to=20 about="Agents side by side; click a gap to plan"
+screen "Units on sale" map of=re_unit group=project show=floor,sqft,price about="Every flat of a project: free, blocked or sold"
+screen "Property file" profile of=re_property show=deal,kind,city,area_name,price,sqft,bedrooms,owner_name,owner_phone about="Visits, enquiries, papers and leases"
+screen "Raise monthly rent" run of=re_lease make=re_rent link=lease ask=month_name,due once=month_name set="amount = rent" edit=amount where="status = 'Active'" show=property,ends button="Raise rent" about="For every running lease"
+screen "Collect instalments" desk of=party_customer into=re_instalment link=customer amount=amount columns=booking,due where="payment_status = 'Unpaid'" set="payment_status = 'Paid'" show=phone,city about="Take money and print a receipt"
+screen "Leases" gantt of=re_lease start=starts end=ends by=property months=12 about="Who rents what, until when"
+screen "Repairs" flow of=re_repair states="Open>In progress>Fixed" show=property,worker,cost about="Requests from tenants"
+screen "Buyer statement" statement of=party_customer plus="re_booking.customer.price.booked_on where status != 'Cancelled'" minus="re_instalment.customer.amount.due where payment_status = 'Paid'" up="Price" about="Price, paid and still to pay"
+screen "Loan calculator" tool name=emi about="Monthly instalment for a home loan"
+action "Plan a visit" on=re_enquiry make=re_visit set="visitor = name; property = property; time = text(tomorrow()) + 'T10:00'" then="status = 'Visit planned'" when="property > 0 and status != 'Lost' and status != 'Closed won'"
+action "Add an instalment" on=re_booking make=re_instalment set="booking = id; customer = customer; amount = round(balance / 10, 0); due = adddays(today(), 30)" when="status != 'Cancelled' and balance > 0"
+
+# ---- roles, reminders and samples
+screen "Raise rents" change of=re_lease field=rent where="status = 'Active'" show=property,ends button="Raise the rent" about="By percent or amount"
+role "Property agent" view,create,edit: re_project, re_unit, re_document, re_loan, re_ad
+role "Rental manager" view,create,edit: re_lease, re_rent, re_repair, re_document; view: re_property, party_customer
+remind "Instalment due" re_instalment where payment_status = 'Unpaid' and due <= week mail customer.email "Instalment due" "Your instalment of {amount} for {booking} is due on {due}. You can pay online from your account."
+remind "Rent due" re_rent where payment_status = 'Unpaid' and due <= week mail customer.email "Rent due" "Your rent of {amount} for {month_name} is due on {due}."
+seed re_enquiry _demo=1|name=Prakash|phone=9840061001|property=Sea-facing apartment|budget=15000000|message=Can we see it this weekend? ; _demo=1|name=Anu|phone=9840061002|property=Office on Residency Road|status=Contacted
+seed re_visit _demo=1|visitor=Prakash|property=Sea-facing apartment|time=today+1
+seed re_project _demo=1|name=Green Acres|city=Chengalpattu|units=48|sold_units=12|ready_by=today+400|rera=TN/29/2026
+seed re_unit _demo=1|project=Green Acres|number=A-101|floor=1|sqft=980|price=5200000 ; _demo=1|project=Green Acres|number=A-102|floor=1|sqft=1120|price=5900000|status=Blocked ; _demo=1|project=Green Acres|number=A-201|floor=2|sqft=980|price=5300000|status=Sold
+seed re_lease _demo=1|tenant=Vikram Traders|property=Office on Residency Road|rent=65000|deposit=390000|starts=today-330|ends=today+28
+seed re_repair _demo=1|property=Office on Residency Road|what=Air conditioner leaking
+seed re_loan _demo=1|name=Prakash|phone=9840061001|income=180000|wanted=9000000|years=20

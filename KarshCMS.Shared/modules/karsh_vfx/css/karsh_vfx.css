@@ -1,0 +1,11 @@
+/* Made from karsh_vfx.scss. Change that file, not this one. */
+.mod-karsh_vfx{--mod-accent: #5b3a8c;--mod-call: #b25a00;}
+.mod-karsh_vfx .mod-tagline{margin: 0 0 1rem;color: #5b3a8c;font-weight: 600;}
+.mod-karsh_vfx h2.section{text-decoration: underline;text-decoration-color: #5b3a8c;text-decoration-thickness: 2px;text-underline-offset: .35em;}
+.mod-karsh_vfx.mod-dashboard .launch a:hover{border-color: #5b3a8c;}
+.mod-karsh_vfx.mod-list tbody tr:hover{outline: 1px solid #5b3a8c;outline-offset: -1px;}
+.mod-karsh_vfx.mod-form :is(input, select, textarea):focus-visible{outline-color: #5b3a8c;}
+@media (prefers-color-scheme: dark){.mod-karsh_vfx .mod-tagline{color: inherit;}
+}
+@media print{.mod-karsh_vfx .mod-tagline{display: none;}
+}

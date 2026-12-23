@@ -1,0 +1,11 @@
+/* Made from live_stream.scss. Change that file, not this one. */
+.mod-live_stream{--mod-accent: #16457f;--mod-call: #c4391b;}
+.mod-live_stream .mod-tagline{margin: 0 0 1rem;color: #16457f;font-weight: 600;}
+.mod-live_stream h2.section{text-decoration: underline;text-decoration-color: #16457f;text-decoration-thickness: 2px;text-underline-offset: .35em;}
+.mod-live_stream.mod-dashboard .launch a:hover{border-color: #16457f;}
+.mod-live_stream.mod-list tbody tr:hover{outline: 1px solid #16457f;outline-offset: -1px;}
+.mod-live_stream.mod-form :is(input, select, textarea):focus-visible{outline-color: #16457f;}
+@media (prefers-color-scheme: dark){.mod-live_stream .mod-tagline{color: inherit;}
+}
+@media print{.mod-live_stream .mod-tagline{display: none;}
+}

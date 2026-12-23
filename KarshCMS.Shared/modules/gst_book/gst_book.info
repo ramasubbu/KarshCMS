@@ -1,0 +1,30 @@
+; GST Book
+name = GST Book
+description = GST invoices and purchase bills with CGST, SGST and IGST, and summaries for GSTR-1 and GSTR-3B.
+package = Finance
+version = 1.0
+core = 7.x
+tagline = GST invoices and return figures without spreadsheets.
+dependencies[] = party
+dependencies[] = catalog
+dependencies[] = accounts
+
+stylesheets[all][] = css/gst_book.css
+scripts[] = js/gst_book.js
+
+files[] = gst_book.module
+files[] = scss/gst_book.scss
+files[] = templates/dashboard.tpl.html
+files[] = templates/list.tpl.html
+files[] = templates/record.tpl.html
+files[] = templates/form.tpl.html
+files[] = templates/import.tpl.html
+files[] = templates/reports.tpl.html
+files[] = templates/report.tpl.html
+files[] = templates/screen.tpl.html
+files[] = templates/settings.tpl.html
+files[] = templates/setup.tpl.html
+files[] = templates/public-list.tpl.html
+files[] = templates/public-record.tpl.html
+
+configure = app/gst_book/settings

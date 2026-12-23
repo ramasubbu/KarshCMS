@@ -1,0 +1,11 @@
+/* Made from kt_construction.scss. Change that file, not this one. */
+.mod-kt_construction{--mod-accent: #0b6e4f;--mod-call: #b4540a;}
+.mod-kt_construction .mod-tagline{margin: 0 0 1rem;color: #0b6e4f;font-weight: 600;}
+.mod-kt_construction h2.section{text-decoration: underline;text-decoration-color: #0b6e4f;text-decoration-thickness: 2px;text-underline-offset: .35em;}
+.mod-kt_construction.mod-dashboard .launch a:hover{border-color: #0b6e4f;}
+.mod-kt_construction.mod-list tbody tr:hover{outline: 1px solid #0b6e4f;outline-offset: -1px;}
+.mod-kt_construction.mod-form :is(input, select, textarea):focus-visible{outline-color: #0b6e4f;}
+@media (prefers-color-scheme: dark){.mod-kt_construction .mod-tagline{color: inherit;}
+}
+@media print{.mod-kt_construction .mod-tagline{display: none;}
+}

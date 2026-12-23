@@ -1,0 +1,11 @@
+/* Made from realtime.scss. Change that file, not this one. */
+.mod-realtime{--mod-accent: #8a3b12;--mod-call: #0b5c74;}
+.mod-realtime .mod-tagline{margin: 0 0 1rem;color: #8a3b12;font-weight: 600;}
+.mod-realtime h2.section{text-decoration: underline;text-decoration-color: #8a3b12;text-decoration-thickness: 2px;text-underline-offset: .35em;}
+.mod-realtime.mod-dashboard .launch a:hover{border-color: #8a3b12;}
+.mod-realtime.mod-list tbody tr:hover{outline: 1px solid #8a3b12;outline-offset: -1px;}
+.mod-realtime.mod-form :is(input, select, textarea):focus-visible{outline-color: #8a3b12;}
+@media (prefers-color-scheme: dark){.mod-realtime .mod-tagline{color: inherit;}
+}
+@media print{.mod-realtime .mod-tagline{display: none;}
+}

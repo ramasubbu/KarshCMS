@@ -1,0 +1,6 @@
+; Poll
+name = Poll
+description = Collects votes on multiple choice questions.
+package = Core
+version = 7.1
+core = 7.x

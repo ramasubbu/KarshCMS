@@ -1,0 +1,11 @@
+/* Made from video_conference.scss. Change that file, not this one. */
+.mod-video_conference{--mod-accent: #3d5a27;--mod-call: #a0461c;}
+.mod-video_conference .mod-tagline{margin: 0 0 1rem;color: #3d5a27;font-weight: 600;}
+.mod-video_conference h2.section{text-decoration: underline;text-decoration-color: #3d5a27;text-decoration-thickness: 2px;text-underline-offset: .35em;}
+.mod-video_conference.mod-dashboard .launch a:hover{border-color: #3d5a27;}
+.mod-video_conference.mod-list tbody tr:hover{outline: 1px solid #3d5a27;outline-offset: -1px;}
+.mod-video_conference.mod-form :is(input, select, textarea):focus-visible{outline-color: #3d5a27;}
+@media (prefers-color-scheme: dark){.mod-video_conference .mod-tagline{color: inherit;}
+}
+@media print{.mod-video_conference .mod-tagline{display: none;}
+}

@@ -1,0 +1,6 @@
+; Blog
+name = Blog
+description = Gives each person a blog.
+package = Core
+version = 7.1
+core = 7.x

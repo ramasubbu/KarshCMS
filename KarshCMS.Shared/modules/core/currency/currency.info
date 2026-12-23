@@ -1,0 +1,7 @@
+; Currency
+name = Currency
+description = Currencies, exchange rates and a currency switcher.
+package = Site building
+version = 7.1
+core = 7.x
+configure = admin/config/regional/currency

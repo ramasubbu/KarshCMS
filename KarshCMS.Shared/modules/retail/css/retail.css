@@ -1,0 +1,11 @@
+/* Made from retail.scss. Change that file, not this one. */
+.mod-retail{--mod-accent: #2b3fa8;--mod-call: #1a2562;}
+.mod-retail .mod-tagline{margin: 0 0 1rem;color: #2b3fa8;font-weight: 600;}
+.mod-retail h2.section{text-decoration: underline;text-decoration-color: #2b3fa8;text-decoration-thickness: 2px;text-underline-offset: .35em;}
+.mod-retail.mod-dashboard .launch a:hover{border-color: #2b3fa8;}
+.mod-retail.mod-list tbody tr:hover{outline: 1px solid #2b3fa8;outline-offset: -1px;}
+.mod-retail.mod-form :is(input, select, textarea):focus-visible{outline-color: #2b3fa8;}
+@media (prefers-color-scheme: dark){.mod-retail .mod-tagline{color: inherit;}
+}
+@media print{.mod-retail .mod-tagline{display: none;}
+}

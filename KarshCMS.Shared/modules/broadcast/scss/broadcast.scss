@@ -1,0 +1,35 @@
+// Broadcasting: styles for the pages of this module only.
+// The CMS makes css/broadcast.css from this file the next time the page is opened.
+$accent: #c5271d;
+$call: #ff4b3e;
+
+.mod-broadcast {
+  --mod-accent: #{$accent};
+  --mod-call: #{$call};
+
+  .mod-tagline {
+    margin: 0 0 1rem;
+    color: $accent;
+    font-weight: 600;
+  }
+
+  h2.section {
+    text-decoration: underline;
+    text-decoration-color: $accent;
+    text-decoration-thickness: 2px;
+    text-underline-offset: .35em;
+  }
+
+  // Pages of one kind
+  &.mod-dashboard .launch a:hover { border-color: $accent; }
+  &.mod-list tbody tr:hover { outline: 1px solid $accent; outline-offset: -1px; }
+  &.mod-form :is(input, select, textarea):focus-visible { outline-color: $accent; }
+
+  @media (prefers-color-scheme: dark) {
+    .mod-tagline { color: inherit; }
+  }
+
+  @media print {
+    .mod-tagline { display: none; }
+  }
+}

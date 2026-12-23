@@ -1,0 +1,11 @@
+/* Made from video_merger.scss. Change that file, not this one. */
+.mod-video_merger{--mod-accent: #16457f;--mod-call: #c4391b;}
+.mod-video_merger .mod-tagline{margin: 0 0 1rem;color: #16457f;font-weight: 600;}
+.mod-video_merger h2.section{text-decoration: underline;text-decoration-color: #16457f;text-decoration-thickness: 2px;text-underline-offset: .35em;}
+.mod-video_merger.mod-dashboard .launch a:hover{border-color: #16457f;}
+.mod-video_merger.mod-list tbody tr:hover{outline: 1px solid #16457f;outline-offset: -1px;}
+.mod-video_merger.mod-form :is(input, select, textarea):focus-visible{outline-color: #16457f;}
+@media (prefers-color-scheme: dark){.mod-video_merger .mod-tagline{color: inherit;}
+}
+@media print{.mod-video_merger .mod-tagline{display: none;}
+}

@@ -1,0 +1,27 @@
+; Leave Management
+name = Leave Management
+description = Employees, leave requests with approval, projects, project mapping and holidays from the LeaveManagementSystem project.
+package = Karsh projects
+version = 1.0
+core = 7.x
+tagline = Ask, approve, and see who is away.
+
+stylesheets[all][] = css/leave_management.css
+scripts[] = js/leave_management.js
+
+files[] = leave_management.module
+files[] = scss/leave_management.scss
+files[] = templates/dashboard.tpl.html
+files[] = templates/list.tpl.html
+files[] = templates/record.tpl.html
+files[] = templates/form.tpl.html
+files[] = templates/import.tpl.html
+files[] = templates/reports.tpl.html
+files[] = templates/report.tpl.html
+files[] = templates/screen.tpl.html
+files[] = templates/settings.tpl.html
+files[] = templates/setup.tpl.html
+files[] = templates/public-list.tpl.html
+files[] = templates/public-record.tpl.html
+
+configure = app/leave_management/settings

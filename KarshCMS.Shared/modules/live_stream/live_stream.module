@@ -1,0 +1,31 @@
+# Karsh Live Stream: record types, rules, reports, screens and roles. Its name and files are in live_stream.info.
+
+entity kcast_live_events "Live event" "Live events" title=title public path=live-events publicwhere="requires_authentication = 0"
+  title text "Title"
+  description long "Description"
+  cover_data_url url "Cover data URL"
+  is_live bool "Live"
+  requires_authentication bool "Requires authentication" private
+
+entity kcast_announcements "Announcement" "Announcements" title=title group="Messages"
+  title text "Title"
+  message long "Message"
+
+entity kcast_site_settings "Site setting" "Site settings" title=setting_key group="Setup"
+  setting_key text "Setting key"
+  setting_value long "Setting value"
+
+# ---- rules
+
+# ---- figures and reports
+kpi "Live events" count kcast_live_events
+kpi "Announcements" count kcast_announcements
+report "Live events" kcast_live_events columns title
+report "Announcements" kcast_announcements columns title
+
+# ---- working screens
+
+# ---- people
+role "Karsh Live Stream manager" view,create,edit,delete: kcast_live_events, kcast_announcements, kcast_site_settings
+role "Karsh Live Stream staff" view,create,edit: kcast_live_events, kcast_announcements; view: kcast_site_settings
+ai "Summarise this live event" on kcast_live_events "Summarise this record in five short points for the person handling it, then suggest the next step. Use only what the record says."

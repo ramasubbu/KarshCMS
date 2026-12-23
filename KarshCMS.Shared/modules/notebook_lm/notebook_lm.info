@@ -1,0 +1,29 @@
+; Research Notebook
+name = Research Notebook
+description = Add your documents, then ask questions and get answers with sources, in the style of NotebookLM.
+package = Knowledge
+version = 1.0
+core = 7.x
+tagline = Answers that show where they came from.
+home = notebook
+features[] = notebook
+
+stylesheets[all][] = css/notebook_lm.css
+scripts[] = js/notebook_lm.js
+
+files[] = notebook_lm.module
+files[] = scss/notebook_lm.scss
+files[] = templates/dashboard.tpl.html
+files[] = templates/list.tpl.html
+files[] = templates/record.tpl.html
+files[] = templates/form.tpl.html
+files[] = templates/import.tpl.html
+files[] = templates/reports.tpl.html
+files[] = templates/report.tpl.html
+files[] = templates/screen.tpl.html
+files[] = templates/settings.tpl.html
+files[] = templates/setup.tpl.html
+files[] = templates/public-list.tpl.html
+files[] = templates/public-record.tpl.html
+
+configure = app/notebook_lm/settings

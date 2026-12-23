@@ -1,0 +1,27 @@
+; Karsh Technology
+name = Karsh Technology
+description = Software products, plans, customers, licences, renewals, setups, payments and support tickets from the KarshTechnology project.
+package = Karsh projects
+version = 1.0
+core = 7.x
+tagline = Sell software and look after it.
+
+stylesheets[all][] = css/karsh_technology.css
+scripts[] = js/karsh_technology.js
+
+files[] = karsh_technology.module
+files[] = scss/karsh_technology.scss
+files[] = templates/dashboard.tpl.html
+files[] = templates/list.tpl.html
+files[] = templates/record.tpl.html
+files[] = templates/form.tpl.html
+files[] = templates/import.tpl.html
+files[] = templates/reports.tpl.html
+files[] = templates/report.tpl.html
+files[] = templates/screen.tpl.html
+files[] = templates/settings.tpl.html
+files[] = templates/setup.tpl.html
+files[] = templates/public-list.tpl.html
+files[] = templates/public-record.tpl.html
+
+configure = app/karsh_technology/settings

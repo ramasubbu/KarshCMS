@@ -1,0 +1,7 @@
+; Block
+name = Block
+description = Controls the boxes of content shown in the regions of a page.
+package = Core
+version = 7.1
+core = 7.x
+configure = admin/structure/block

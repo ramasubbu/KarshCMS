@@ -1,0 +1,7 @@
+; Entity reference
+name = Entity reference
+description = Fields that point to other content or to users.
+package = Site building
+version = 7.1
+core = 7.x
+dependencies[] = field

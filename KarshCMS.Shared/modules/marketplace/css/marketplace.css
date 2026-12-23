@@ -1,0 +1,11 @@
+/* Made from marketplace.scss. Change that file, not this one. */
+.mod-marketplace{--mod-accent: #0b6266;--mod-call: #0b6266;}
+.mod-marketplace .mod-tagline{margin: 0 0 1rem;color: #0b6266;font-weight: 600;}
+.mod-marketplace h2.section{text-decoration: underline;text-decoration-color: #0b6266;text-decoration-thickness: 2px;text-underline-offset: .35em;}
+.mod-marketplace.mod-dashboard .launch a:hover{border-color: #0b6266;}
+.mod-marketplace.mod-list tbody tr:hover{outline: 1px solid #0b6266;outline-offset: -1px;}
+.mod-marketplace.mod-form :is(input, select, textarea):focus-visible{outline-color: #0b6266;}
+@media (prefers-color-scheme: dark){.mod-marketplace .mod-tagline{color: inherit;}
+}
+@media print{.mod-marketplace .mod-tagline{display: none;}
+}

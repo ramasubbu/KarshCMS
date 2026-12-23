@@ -1,0 +1,27 @@
+; Karsh Tuition Centre
+name = Karsh Tuition Centre
+description = Classes, sections, subjects, students, parents, teachers, attendance, leave, fees and reminders from the KarshTutionCentre project.
+package = Karsh projects
+version = 1.0
+core = 7.x
+tagline = Small classes, clear records.
+
+stylesheets[all][] = css/tuition_centre.css
+scripts[] = js/tuition_centre.js
+
+files[] = tuition_centre.module
+files[] = scss/tuition_centre.scss
+files[] = templates/dashboard.tpl.html
+files[] = templates/list.tpl.html
+files[] = templates/record.tpl.html
+files[] = templates/form.tpl.html
+files[] = templates/import.tpl.html
+files[] = templates/reports.tpl.html
+files[] = templates/report.tpl.html
+files[] = templates/screen.tpl.html
+files[] = templates/settings.tpl.html
+files[] = templates/setup.tpl.html
+files[] = templates/public-list.tpl.html
+files[] = templates/public-record.tpl.html
+
+configure = app/tuition_centre/settings

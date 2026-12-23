@@ -1,0 +1,11 @@
+/* Made from hospital.scss. Change that file, not this one. */
+.mod-hospital{--mod-accent: #0b5c8e;--mod-call: #7ef0c5;}
+.mod-hospital .mod-tagline{margin: 0 0 1rem;color: #0b5c8e;font-weight: 600;}
+.mod-hospital h2.section{text-decoration: underline;text-decoration-color: #0b5c8e;text-decoration-thickness: 2px;text-underline-offset: .35em;}
+.mod-hospital.mod-dashboard .launch a:hover{border-color: #0b5c8e;}
+.mod-hospital.mod-list tbody tr:hover{outline: 1px solid #0b5c8e;outline-offset: -1px;}
+.mod-hospital.mod-form :is(input, select, textarea):focus-visible{outline-color: #0b5c8e;}
+@media (prefers-color-scheme: dark){.mod-hospital .mod-tagline{color: inherit;}
+}
+@media print{.mod-hospital .mod-tagline{display: none;}
+}

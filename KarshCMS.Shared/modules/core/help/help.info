@@ -1,0 +1,7 @@
+; Help
+name = Help
+description = Shows online help.
+package = Core
+version = 7.1
+core = 7.x
+configure = admin/help

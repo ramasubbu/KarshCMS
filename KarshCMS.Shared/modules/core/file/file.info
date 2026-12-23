@@ -1,0 +1,8 @@
+; File
+name = File
+description = A file field.
+package = Core
+version = 7.1
+core = 7.x
+dependencies[] = field
+configure = admin/config/media/file-system

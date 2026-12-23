@@ -1,0 +1,8 @@
+; Comment
+name = Comment
+description = Allows people to comment on and discuss published content.
+package = Core
+version = 7.1
+core = 7.x
+dependencies[] = text
+configure = admin/content/comment

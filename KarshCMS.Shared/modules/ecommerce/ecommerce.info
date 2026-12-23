@@ -1,0 +1,31 @@
+; Online Shop
+name = Online Shop
+description = Single-seller ecommerce: catalogue, cart, checkout, Razorpay or cash on delivery, orders, stock and returns.
+package = Commerce
+version = 1.0
+core = 7.x
+tagline = Your shop, open all day.
+home = shop
+dependencies[] = party
+dependencies[] = catalog
+features[] = shop
+
+stylesheets[all][] = css/ecommerce.css
+scripts[] = js/ecommerce.js
+
+files[] = ecommerce.module
+files[] = scss/ecommerce.scss
+files[] = templates/dashboard.tpl.html
+files[] = templates/list.tpl.html
+files[] = templates/record.tpl.html
+files[] = templates/form.tpl.html
+files[] = templates/import.tpl.html
+files[] = templates/reports.tpl.html
+files[] = templates/report.tpl.html
+files[] = templates/screen.tpl.html
+files[] = templates/settings.tpl.html
+files[] = templates/setup.tpl.html
+files[] = templates/public-list.tpl.html
+files[] = templates/public-record.tpl.html
+
+configure = app/ecommerce/settings

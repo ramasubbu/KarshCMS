@@ -1,0 +1,27 @@
+; Karsh Property Broker
+name = Karsh Property Broker
+description = Property listings, documents, access requests and payments from the PropertBroker project.
+package = Karsh projects
+version = 1.0
+core = 7.x
+tagline = Listed, checked and shown to the right buyer.
+
+stylesheets[all][] = css/property_broker.css
+scripts[] = js/property_broker.js
+
+files[] = property_broker.module
+files[] = scss/property_broker.scss
+files[] = templates/dashboard.tpl.html
+files[] = templates/list.tpl.html
+files[] = templates/record.tpl.html
+files[] = templates/form.tpl.html
+files[] = templates/import.tpl.html
+files[] = templates/reports.tpl.html
+files[] = templates/report.tpl.html
+files[] = templates/screen.tpl.html
+files[] = templates/settings.tpl.html
+files[] = templates/setup.tpl.html
+files[] = templates/public-list.tpl.html
+files[] = templates/public-record.tpl.html
+
+configure = app/property_broker/settings

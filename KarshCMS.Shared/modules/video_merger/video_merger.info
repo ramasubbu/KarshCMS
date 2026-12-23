@@ -1,0 +1,27 @@
+; Video Merger
+name = Video Merger
+description = Lists of clips to join, in order, with the FFmpeg command that joins them, from the VideoMerger project.
+package = Karsh projects
+version = 1.0
+core = 7.x
+tagline = Many clips, one file.
+
+stylesheets[all][] = css/video_merger.css
+scripts[] = js/video_merger.js
+
+files[] = video_merger.module
+files[] = scss/video_merger.scss
+files[] = templates/dashboard.tpl.html
+files[] = templates/list.tpl.html
+files[] = templates/record.tpl.html
+files[] = templates/form.tpl.html
+files[] = templates/import.tpl.html
+files[] = templates/reports.tpl.html
+files[] = templates/report.tpl.html
+files[] = templates/screen.tpl.html
+files[] = templates/settings.tpl.html
+files[] = templates/setup.tpl.html
+files[] = templates/public-list.tpl.html
+files[] = templates/public-record.tpl.html
+
+configure = app/video_merger/settings

@@ -1,0 +1,14 @@
+<Project>
+  <!-- The complete applications that run inside KarshCMS. The web and MAUI projects both import this file. -->
+  <ItemGroup>
+    <ProjectReference Include="$(MSBuildThisFileDirectory)karsh_crm\app\KarshCrm.Shared.csproj" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)karsh_erp\app\KarshErp.Shared.csproj" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)karsh_retailer\app\KarshRetailer.Shared.csproj" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)farm_tractor\app\FarmTractor.Shared.csproj" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)lakshmi_parlour\app\LakshmiBeautyParlour.Shared.csproj" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)karsh_resto\app\KarshResto.Shared.csproj" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)portfolio\app\RamPortfolio.csproj" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)video_player\app\BlazorAppVideoPlayer.csproj" />
+    <Compile Include="$(MSBuildThisFileDirectory)ProductList.cs" Link="ProductList.cs" />
+  </ItemGroup>
+</Project>

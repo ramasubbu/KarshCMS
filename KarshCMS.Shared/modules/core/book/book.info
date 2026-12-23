@@ -1,0 +1,7 @@
+; Book
+name = Book
+description = Lets people write related content as an ordered outline.
+package = Core
+version = 7.1
+core = 7.x
+configure = admin/content/book

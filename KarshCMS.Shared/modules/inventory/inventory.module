@@ -1,0 +1,133 @@
+# Inventory Management: record types, rules, reports, screens and roles. Its name and files are in inventory.info.
+
+entity inv_warehouse "Warehouse"
+  name text "Name" required
+  address long "Address"
+  keeper text "In charge"
+
+entity inv_purchase "Purchase order" title=number date=ordered_on
+  number auto(PO-) "Number"
+  supplier ref(party_supplier) "Supplier" required
+  warehouse ref(inv_warehouse) "Deliver to"
+  ordered_on date "Ordered" default=today
+  expected date "Expected"
+  total sum(inv_purchase_item.amount) "Total" money
+  status status(Draft|Ordered|Received|Cancelled)
+
+entity inv_purchase_item "Item" parent=inv_purchase
+  product ref(catalog_product) "Product" required
+  qty decimal "Qty" required
+  cost money "Cost" from=product.cost
+  batch text "Batch"
+  expiry date "Expiry"
+  amount formula(round(qty * cost, 2)) "Amount" money
+
+entity inv_move "Stock movement" title=product date=moved_on
+  product ref(catalog_product) "Product" required
+  kind select(In|Out|Transfer|Count correction) "Kind" required
+  qty decimal "Quantity" required
+  warehouse ref(inv_warehouse) "Warehouse"
+  to_warehouse ref(inv_warehouse) "To warehouse"
+  moved_on date "Date" default=today
+  reason text "Reason"
+
+entity inv_count "Stock count" title=product date=counted_on
+  product ref(catalog_product) "Product" required
+  counted_on date "Date" default=today
+  expected decimal "On record" from=product.stock
+  counted decimal "Counted" required
+  difference formula(counted - expected) "Difference"
+  status status(Counted|Applied)
+
+rule "Receive goods" on inv_purchase when becomes('status','Received') each inv_purchase_item do add product.stock qty ; set product.cost = cost ; create inv_move product = product, kind = 'In', qty = 0, reason = 'Received on ' + parent.number + ' quantity ' + qty
+rule "Post purchase" on inv_purchase when becomes('status','Received') do post "Purchase" dr "Purchases" total cr "Accounts Payable" total ; add supplier.balance total
+rule "Stock in" on inv_move when created() and kind = 'In' do add product.stock qty
+rule "Stock out" on inv_move when created() and kind = 'Out' do require product.stock >= qty "Only {product.stock} in stock." ; add product.stock -qty
+rule "Correction" on inv_move when created() and kind = 'Count correction' do add product.stock qty
+rule "Apply count" on inv_count when becomes('status','Applied') do set product.stock = counted
+kpi "Orders on the way" count inv_purchase where status = 'Ordered'
+kpi "On order" sum inv_purchase.total where status = 'Ordered'
+chart "Stock by product" catalog_product by name sum stock
+chart "Purchases by supplier" inv_purchase by supplier sum total
+role "Storekeeper" view,create,edit: inv_purchase, inv_move, inv_count; view: inv_warehouse, catalog_product, catalog_category, party_supplier, inv_purchase_item
+ai "What should we reorder" on inv_warehouse "From the records, list products that need reordering soon and suggest quantities with a short reason."
+seed inv_warehouse _demo=1|name=Main store
+seed inv_purchase _demo=1|supplier=Sri Balaji Wholesale|warehouse=Main store|expected=today+4|status=Ordered|inv_purchase_item[0].product=LED desk lamp|inv_purchase_item[0].qty=20
+
+entity inv_bin "Bin or shelf" "Bins and shelves" title=code
+  code text "Code" required unique
+  warehouse ref(inv_warehouse) "Warehouse" required
+  product ref(catalog_product) "Holds"
+  capacity decimal "Capacity"
+
+entity inv_serial "Serial number" title=serial
+  serial text "Serial number" required unique
+  product ref(catalog_product) "Product" required
+  bought_on date "Bought" default=today
+  sold_on date "Sold"
+  warranty_until date "Warranty until"
+  status status(In stock|Sold|Returned|Scrapped)
+
+entity inv_return "Purchase return" title=number date=returned_on
+  number auto(PRT-) "Number"
+  supplier ref(party_supplier) "Supplier" required
+  returned_on date "Date" default=today
+  total sum(inv_return_item.amount) "Total" money
+  reason text "Reason"
+  status status(Draft|Sent|Credited)
+
+entity inv_return_item "Item" parent=inv_return
+  product ref(catalog_product) "Product" required
+  qty decimal "Qty" required
+  cost money "Cost" from=product.cost
+  amount formula(round(qty * cost, 2)) "Amount" money
+
+entity inv_scrap "Damaged or lost stock" title=product date=found_on
+  product ref(catalog_product) "Product" required
+  qty decimal "Quantity" required
+  reason select(Damaged|Expired|Lost|Stolen) "Reason" required
+  found_on date "Date" default=today
+  value formula(round(qty * product.cost, 2)) "Value lost" money
+
+entity inv_quote "Supplier price" title=supplier+product
+  supplier ref(party_supplier) "Supplier" required
+  product ref(catalog_product) "Product" required
+  price money "Price" required
+  smallest decimal "Smallest order" default=1
+  days int "Days to deliver" default=7
+  valid_till date "Valid until"
+
+rule "Return to supplier" on inv_return when becomes('status','Sent') each inv_return_item do require product.stock >= qty "Only {product.stock} in stock." ; add product.stock -qty
+rule "Supplier credit" on inv_return when becomes('status','Credited') do add supplier.balance -total ; post "Debit note" dr "Accounts Payable" total cr "Purchases" total
+rule "Write off" on inv_scrap when created() do require product.stock >= qty "Only {product.stock} in stock." ; add product.stock -qty
+kpi "Value written off this month" sum inv_scrap.value where found_on >= monthstart
+report "Stock list" catalog_product columns sku,name,category,stock,reorder_level,cost,price sum stock
+report "Reorder list" catalog_product columns sku,name,stock,reorder_level,cost where stock <= reorder_level
+report "Purchase register" inv_purchase columns number,ordered_on,supplier,warehouse,total,status sum total
+report "Purchases by supplier" inv_purchase by supplier sum total
+report "Purchases by product" inv_purchase_item by product sum qty,amount
+report "Stock movements" inv_move columns moved_on,product,kind,qty,warehouse,reason sum qty
+report "Count differences" inv_count columns counted_on,product,expected,counted,difference sum difference
+report "Losses by reason" inv_scrap by reason sum qty,value
+
+# ---- working screens
+screen "Today" todo items="Running low: catalog_product where stock <= reorder_level; Deliveries expected: inv_purchase where status = 'Ordered' and expected <= today; Counts to apply: inv_count where status = 'Counted'; Returns to send: inv_return where status = 'Draft'; Warranties ending: inv_serial where status = 'Sold' and warranty_until < soon" about="Low stock and late deliveries"
+screen "Reorder" run of=catalog_product group=category make=inv_purchase lines=inv_purchase_item ask=supplier,warehouse,expected set="product = id; cost = cost; qty = max(reorder_level * 2 - stock, 1)" edit=qty where="stock <= reorder_level" show=stock,reorder_level button="Make purchase order" about="One purchase order for everything running low"
+screen "Stock count" register of=catalog_product group=category into=inv_count link=product date=counted_on cells=counted set="expected = stock" show=sku,stock,unit about="Count a category, then apply the difference"
+screen "Purchase orders" pipeline of=inv_purchase sum=total won=Received lost=Cancelled show=supplier,expected about="From draft to received"
+screen "Item history" profile of=catalog_product show=sku,category,price,cost,stock,reorder_level about="Every movement of one product"
+screen "Movements" pivot of=inv_move rows=product cols=kind sum=qty about="In, out and moved"
+screen "Purchases by month" pivot of=inv_purchase rows=supplier cols=ordered_on sum=total where="status = 'Received'" about="What each supplier sold you"
+screen "Supplier prices" find of=inv_quote facets=supplier,product range=price show=supplier,product,price,smallest,days about="Compare quotations"
+screen "Supplier account" statement of=party_supplier plus="inv_purchase.supplier.total.ordered_on where status = 'Received'" minus="inv_return.supplier.total.returned_on where status = 'Credited'" up=Bought down=Returned about="Bought and returned"
+screen "Bin labels" labels of=inv_bin group=warehouse show=product,capacity code=code about="For racks and shelves"
+screen "Product labels" labels of=catalog_product group=category show=sku,price code=barcode about="With bar codes"
+action "Apply this count" on=inv_count make=inv_move set="product = product; kind = 'Count correction'; qty = counted - expected; reason = 'Stock count'; moved_on = today()" when="status = 'Counted' and counted != expected"
+action "Return goods" on=inv_purchase make=inv_return set="supplier = supplier; returned_on = today()" lines="inv_purchase_item>inv_return_item: product = product; qty = qty; cost = cost" when="status = 'Received'"
+
+# ---- roles, reminders and samples
+role "Storekeeper" view,create,edit: inv_bin, inv_serial, inv_return, inv_scrap, inv_quote; view: inv_return_item
+role "Buyer" view,create,edit: inv_purchase, inv_quote, inv_return, party_supplier; view: inv_purchase_item, inv_return_item, catalog_product, inv_warehouse
+seed inv_quote _demo=1|supplier=Sri Balaji Wholesale|product=LED desk lamp|price=590|smallest=10|days=4|valid_till=today+20
+seed inv_bin _demo=1|code=A-01-03|warehouse=Main store|product=LED desk lamp|capacity=50
+seed inv_serial _demo=1|serial=LMP-0001|product=LED desk lamp|bought_on=today-40|warranty_until=today+325

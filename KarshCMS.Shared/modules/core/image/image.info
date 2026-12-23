@@ -1,0 +1,8 @@
+; Image
+name = Image
+description = Image fields and image styles.
+package = Core
+version = 7.1
+core = 7.x
+dependencies[] = file
+configure = admin/config/media/image-styles

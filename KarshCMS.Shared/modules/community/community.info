@@ -1,0 +1,32 @@
+; Community Network
+name = Community Network
+description = Feed, friends, photos, comments, groups, pages and events, in the style of Facebook.
+package = Social
+version = 1.0
+core = 7.x
+tagline = Share what matters with people you know.
+home = feed
+dependencies[] = social
+dependencies[] = realtime
+features[] = feed
+features[] = chat
+
+stylesheets[all][] = css/community.css
+scripts[] = js/community.js
+
+files[] = community.module
+files[] = scss/community.scss
+files[] = templates/dashboard.tpl.html
+files[] = templates/list.tpl.html
+files[] = templates/record.tpl.html
+files[] = templates/form.tpl.html
+files[] = templates/import.tpl.html
+files[] = templates/reports.tpl.html
+files[] = templates/report.tpl.html
+files[] = templates/screen.tpl.html
+files[] = templates/settings.tpl.html
+files[] = templates/setup.tpl.html
+files[] = templates/public-list.tpl.html
+files[] = templates/public-record.tpl.html
+
+configure = app/community/settings

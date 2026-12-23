@@ -1,0 +1,11 @@
+/* Made from portfolio.scss. Change that file, not this one. */
+.mod-portfolio{--mod-accent: #8a3b12;--mod-call: #0b5c74;}
+.mod-portfolio .mod-tagline{margin: 0 0 1rem;color: #8a3b12;font-weight: 600;}
+.mod-portfolio h2.section{text-decoration: underline;text-decoration-color: #8a3b12;text-decoration-thickness: 2px;text-underline-offset: .35em;}
+.mod-portfolio.mod-dashboard .launch a:hover{border-color: #8a3b12;}
+.mod-portfolio.mod-list tbody tr:hover{outline: 1px solid #8a3b12;outline-offset: -1px;}
+.mod-portfolio.mod-form :is(input, select, textarea):focus-visible{outline-color: #8a3b12;}
+@media (prefers-color-scheme: dark){.mod-portfolio .mod-tagline{color: inherit;}
+}
+@media print{.mod-portfolio .mod-tagline{display: none;}
+}

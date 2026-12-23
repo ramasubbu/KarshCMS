@@ -1,0 +1,7 @@
+; Shortcut
+name = Shortcut
+description = Lets people keep a list of shortcut links.
+package = Core
+version = 7.1
+core = 7.x
+configure = admin/config/user-interface/shortcut

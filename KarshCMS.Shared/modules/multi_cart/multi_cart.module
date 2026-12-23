@@ -1,0 +1,355 @@
+# Karsh Multi Cart: record types, rules, reports, screens and roles. Its name and files are in multi_cart.info.
+
+entity mcart_customer_profiles "Customer profile" "Customer profiles" title=full_name owner=user group="Setup"
+  user user "User"
+  full_name text "Full name"
+  preferred_language text "Preferred language"
+  date_of_birth date "Date of birth"
+
+entity mcart_user_addresses "User address" "User addresses" title=full_name owner=user
+  user user "User"
+  full_name text "Full name"
+  phone phone "Phone"
+  line1 text "Line1"
+  line2 text "Line2"
+  city text "City"
+  state text "State"
+  postal_code text "Postal code"
+  country text "Country"
+  is_default bool "Default"
+
+entity mcart_vendor_profiles "Vendor profile" "Vendor profiles" title=store_name submit=authenticated cta="Open a seller account" thanks="Thank you. We have received it." owner=user public path=multicart-sellers publicwhere="status = 'Active'" group="Setup"
+  user user "User"
+  store_name text "Store name"
+  store_slug text "Store slug"
+  description long "Description"
+  logo_base64 image "Logo base64"
+  banner_base64 image "Banner base64"
+  e_signature_base64 image "E signature base64" private
+  show_store_name_on_banner bool "Show store name on banner" default=1
+  business_type text "Business type"
+  gstin text "GSTIN" private
+  pan text "PAN" private
+  status status(Draft|Pending verification|Pending approval|Active|Suspended|Rejected|Closed) "Status" private
+  commission_rate_percent percent "Commission rate percent" private
+  upi_id text "UPI" private
+  upi_barcode_base64 image "UPI barcode base64" private
+  pay_pal_email email "Pay pal email" private
+
+entity mcart_vendor_addresses "Vendor address" "Vendor addresses" title=vendor_profile group="Purchasing"
+  vendor_profile ref(mcart_vendor_profiles) "Vendor profile"
+  address_type text "Address type"
+  line1 text "Line1"
+  line2 text "Line2"
+  city text "City"
+  state text "State"
+  postal_code text "Postal code"
+  country text "Country"
+
+entity mcart_categories "Category" "Categories" title=name public path=multicart-categories publicwhere="is_enabled = 1" group="Setup"
+  parent_category ref(mcart_categories) "Parent category"
+  name text "Name"
+  slug text "Slug"
+  icon_key text "Icon key"
+  sort_order int "Sort order" private
+  is_enabled bool "Enabled" default=1
+  default_gst_rate_percent percent "Default GST rate percent"
+
+entity mcart_category_attribute_fields "Category attribute field" "Category attribute fields" title=category group="Setup"
+  category ref(mcart_categories) "Category"
+  field_key text "Field key"
+  display_label text "Display label"
+  field_type select(Text|Number|Select) "Field type"
+  options text "Options"
+  is_required bool "Required"
+  sort_order int "Sort order"
+
+entity mcart_brands "Brand" "Brands" title=name group="Setup"
+  name text "Name"
+  slug text "Slug"
+  is_enabled bool "Enabled" default=1
+
+entity mcart_products "Product" "Products" title=title public path=multicart-products publicwhere="status = 'Approved'"
+  vendor_profile ref(mcart_vendor_profiles) "Vendor profile"
+  category ref(mcart_categories) "Category"
+  brand ref(mcart_brands) "Brand"
+  title text "Title"
+  slug text "Slug"
+  description long "Description"
+  sku text "SKU"
+  unit_price money "Unit price"
+  actual_price money "Actual price"
+  compare_at_price money "Compare at price"
+  shipping_charge money "Shipping charge"
+  package_weight_grams int "Package weight grams"
+  digital_portal_url url "Digital portal URL" private
+  supports_customer_photo bool "Supports customer photo"
+  supports_customer_text bool "Supports customer text"
+  photo_customization_price money "Photo customization price"
+  text_customization_price money "Text customization price"
+  minimum_order_quantity int "Minimum order quantity" default=1
+  vehicle_make text "Vehicle make"
+  vehicle_model text "Vehicle model"
+  vehicle_year_from int "Vehicle year from"
+  vehicle_year_to int "Vehicle year to"
+  gst_rate_percent percent "GST rate percent"
+  status status(Draft|Pending review|Approved|Rejected|Disabled|Out of stock|Archived) "Status"
+  is_featured bool "Featured"
+
+entity mcart_product_variants "Product variant" "Product variants" title=name
+  product ref(mcart_products) "Product"
+  name text "Name"
+  sku text "SKU"
+  price_adjustment decimal "Price adjustment"
+  quantity_on_hand int "Quantity on hand"
+  attribute_values_json long "Attribute values json"
+
+entity mcart_product_price_tiers "Product price tier" "Product price tiers" title=product
+  product ref(mcart_products) "Product"
+  minimum_quantity int "Minimum quantity"
+  unit_price money "Unit price"
+
+entity mcart_product_images "Product image" "Product images" title=variant parent=mcart_products
+  variant ref(mcart_product_variants) "Variant"
+  base64_content image "Base64 content"
+  purpose select(Gallery|Thumbnail|Banner|Model preview) "Purpose"
+  display_order int "Display order"
+  is_thumbnail bool "Thumbnail"
+  width int "Width"
+  height int "Height"
+  file_size_bytes int "File size bytes"
+
+entity mcart_product_reviews "Product review" "Product reviews" title=headline submit=authenticated cta="Review a product" thanks="Thank you. We have received it." owner=customer_user
+  product ref(mcart_products) "Product"
+  customer_user user "Customer user"
+  reviewer_display_name text "Reviewer display name"
+  star_rating int "Star rating"
+  headline text "Headline"
+  body html "Body"
+  is_verified_purchase bool "Verified purchase" private
+
+entity mcart_product_media_assets "Product media asset" "Product media assets" title=product
+  product ref(mcart_products) "Product"
+  asset_type select(Image|Glb model|Gltf model) "Asset type"
+  base64_content image "Base64 content"
+  file_size_bytes int "File size bytes"
+
+entity mcart_inventory_items "Inventory item" "Inventory items" title=product group="Stock"
+  product ref(mcart_products) "Product"
+  quantity_on_hand int "Quantity on hand"
+  reserved_quantity int "Reserved quantity"
+
+entity mcart_wishlist_items "Wishlist item" "Wishlist items" title=user+product owner=user
+  user user "User"
+  product ref(mcart_products) "Product"
+
+entity mcart_customer_orders "Customer order" "Customer orders" title=order_number date=entry_date owner=customer_user
+  customer_user user "Customer user"
+  order_number auto(CO-) "Order number"
+  status status(Pending payment|Payment failed|Confirmed|Processing|Packed|Shipped|Out for delivery|Delivered|Cancellation requested|Cancelled|Return requested|Returned|Refund pending|Partially refunded|Refunded) "Status"
+  currency text "Currency"
+  subtotal money "Subtotal"
+  discount_total money "Discount total"
+  tax_total money "Tax total"
+  shipping_total money "Shipping total"
+  grand_total money "Grand total"
+  pending_refund_amount money "Pending refund amount"
+  refunded_amount money "Refunded amount"
+  shipping_address ref(mcart_user_addresses) "Shipping address"
+  tax_remitted bool "Tax remitted"
+  tax_remittance_batch ref(mcart_tax_remittance_batches) "Tax remittance batch"
+  entry_date date "Date" default=today
+
+entity mcart_order_vendor_groups "Order vendor group" "Order vendor groups" title=customer_order+seller_payout_sent_at date=seller_payout_sent_at group="Purchasing"
+  customer_order ref(mcart_customer_orders) "Customer order"
+  vendor_profile ref(mcart_vendor_profiles) "Vendor profile"
+  status status(Pending payment|Payment failed|Confirmed|Processing|Packed|Shipped|Out for delivery|Delivered|Cancellation requested|Cancelled|Return requested|Returned|Refund pending|Partially refunded|Refunded) "Status"
+  subtotal money "Subtotal"
+  tax_total money "Tax total"
+  shipping_total money "Shipping total"
+  commission_total money "Commission total"
+  commission_gst_amount money "Commission GST amount"
+  gst_tcs_amount money "GST TCS amount"
+  vendor_earnings_total money "Vendor earnings total"
+  seller_payout_includes_product_gst bool "Seller payout includes product GST"
+  seller_payout_includes_shipping bool "Seller payout includes shipping"
+  seller_payout_status select(Not applicable|Pending|Sent|Processing|Failed) "Seller payout status"
+  gst_tcs_remitted bool "GST TCS remitted"
+  gst_tcs_remittance_batch ref(mcart_tax_remittance_batches) "GST TCS remittance batch"
+  seller_payout_attempt int "Seller payout attempt"
+  seller_payout_transfer_id text "Seller payout transfer"
+  seller_payout_proof_base64 text "Seller payout proof base64"
+  seller_payout_sent_at datetime "Seller payout sent at"
+
+entity mcart_order_items "Order item" "Order items" title=order_vendor_group+product
+  order_vendor_group ref(mcart_order_vendor_groups) "Order vendor group"
+  product ref(mcart_products) "Product"
+  product_title text "Product title"
+  sku text "SKU"
+  quantity int "Quantity"
+  cancelled_quantity int "Cancelled quantity"
+  unit_price money "Unit price"
+  discount_amount money "Discount amount"
+  taxable_value money "Taxable value"
+  gst_rate_percent percent "GST rate percent"
+  gst_amount money "GST amount"
+  shipping_charge money "Shipping charge"
+  line_total formula(round(quantity * unit_price - discount_amount + gst_amount, 2)) "Line total" money
+  digital_portal_url url "Digital portal URL"
+  digital_credentials_required bool "Digital credentials required"
+  digital_access_username_protected text "Digital access username protected"
+  digital_access_password_protected text "Digital access password protected"
+  personalization_photo_base64 image "Personalization photo base64"
+  personalization_photo_fit text "Personalization photo fit"
+  personalization_photo_frame_style text "Personalization photo frame style"
+  personalization_instructions long "Personalization instructions"
+  personalization_design_json long "Personalization design json"
+  personalization_text long "Personalization text"
+  photo_customization_price money "Photo customization price"
+  text_customization_price money "Text customization price"
+
+entity mcart_payment_transactions "Payment transaction" "Payment transactions" title=customer_order+entry_date date=entry_date group="Money"
+  customer_order ref(mcart_customer_orders) "Customer order"
+  status status(Pending|Authorized|Captured|Failed|Cancelled|Refunded|Partially refunded) "Status"
+  provider text "Provider"
+  provider_order_id text "Provider order"
+  provider_capture_id text "Provider capture"
+  amount money "Amount"
+  currency text "Currency"
+  idempotency_key text "Idempotency key"
+  raw_response_redacted text "Raw response redacted"
+  entry_date date "Date" default=today
+
+entity mcart_tax_rules "Tax rule" "Tax rules" title=category+effective_from date=effective_from group="Setup"
+  category ref(mcart_categories) "Category"
+  gst_rate_percent percent "GST rate percent"
+  effective_from date "Effective from"
+  effective_to date "Effective to"
+  is_enabled bool "Enabled" default=1
+  notes long "Notes"
+
+entity mcart_tax_remittance_batches "Tax remittance batch" "Tax remittance batches" title=paid_by_user+period_start date=period_start group="Setup"
+  period_start date "Period start"
+  period_end date "Period end"
+  total_tax_collected decimal "Total tax collected"
+  amount_payable money "Amount payable"
+  tax_component text "Tax component"
+  status status(Pending|Paid to government) "Status"
+  paid_at datetime "Paid at"
+  paid_by_user user "Paid by user"
+  government_reference_number text "Government reference number"
+  notes long "Notes"
+
+entity mcart_vendor_ledger_entries "Vendor ledger entry" "Vendor ledger entries" title=description group="Purchasing"
+  vendor_profile ref(mcart_vendor_profiles) "Vendor profile"
+  customer_order ref(mcart_customer_orders) "Customer order"
+  entry_type text "Entry type"
+  amount money "Amount"
+  currency text "Currency"
+  description long "Description"
+
+entity mcart_withdrawal_requests "Withdrawal request" "Withdrawal requests" title=vendor_profile+entry_date date=entry_date
+  vendor_profile ref(mcart_vendor_profiles) "Vendor profile"
+  amount money "Amount"
+  status status(Pending|Approved|Rejected|Processing|Completed|Cancelled) "Status"
+  admin_notes long "Admin notes"
+  settlement_reference text "Settlement reference"
+  entry_date date "Date" default=today
+
+entity mcart_campaigns "Campaign" "Campaigns" title=name date=start_at
+  name text "Name"
+  description long "Description"
+  start_at datetime "Start at"
+  end_at datetime "End at"
+  status status(Draft|Scheduled|Active|Paused|Completed|Cancelled) "Status"
+  min_discount_percent percent "Min discount percent"
+  max_discount_percent percent "Max discount percent"
+
+entity mcart_campaign_products "Campaign product" "Campaign products" title=campaign+product
+  campaign ref(mcart_campaigns) "Campaign"
+  product ref(mcart_products) "Product"
+  vendor_profile ref(mcart_vendor_profiles) "Vendor profile"
+  discount_percent percent "Discount percent"
+  is_approved bool "Approved"
+
+entity mcart_learning_categories "Learning category" "Learning categories" title=name group="Setup"
+  name text "Name"
+  sort_order int "Sort order"
+
+entity mcart_learning_videos "Learning video" "Learning videos" title=title public path=seller-lessons publicwhere="publication_status = 'Published'"
+  learning_category ref(mcart_learning_categories) "Learning category"
+  title text "Title"
+  description long "Description"
+  language text "Language"
+  duration_seconds int "Duration seconds"
+  thumbnail_base64 image "Thumbnail base64"
+  caption_text long "Caption text"
+  publication_status status(Draft|Published|Archived) "Publication status"
+  sort_order int "Sort order" private
+
+entity mcart_learning_progress "Learning progress" "Learning progress" title=user+learning_video owner=user
+  user user "User"
+  learning_video ref(mcart_learning_videos) "Learning video"
+  last_position_seconds int "Last position seconds"
+  is_completed bool "Completed"
+
+# ---- rules
+rule "Stock out" on mcart_order_items when created() and product > 0 do tally mcart_inventory_items.quantity_on_hand -quantity by product = product only
+
+# ---- figures and reports
+kpi "Customer orders this month" sum mcart_customer_orders.grand_total where entry_date >= monthstart
+chart "Customer orders by status" mcart_customer_orders by status
+chart "Grand total by date: Customer orders" mcart_customer_orders by entry_date sum grand_total
+kpi "Order vendor groups: pending payment" count mcart_order_vendor_groups where status = 'Pending payment'
+chart "Order vendor groups by status" mcart_order_vendor_groups by status
+kpi "Products: draft" count mcart_products where status = 'Draft'
+chart "Products by status" mcart_products by status
+kpi "Vendor profiles: draft" count mcart_vendor_profiles where status = 'Draft'
+chart "Vendor profiles by status" mcart_vendor_profiles by status
+kpi "Withdrawal requests this month" sum mcart_withdrawal_requests.amount where entry_date >= monthstart
+chart "Withdrawal requests by status" mcart_withdrawal_requests by status
+kpi "Payment transactions this month" sum mcart_payment_transactions.amount where entry_date >= monthstart
+report "User addresses" mcart_user_addresses columns full_name,user,phone,line1,line2,city
+report "Vendor profiles" mcart_vendor_profiles columns store_name,user,store_slug,business_type,gstin,pan,status
+report "Vendor profiles by status" mcart_vendor_profiles by status
+report "Vendor addresses" mcart_vendor_addresses columns vendor_profile,address_type,line1,line2,city,state
+report "Products" mcart_products columns title,vendor_profile,category,brand,slug,sku,unit_price,actual_price,compare_at_price
+report "Products by status" mcart_products by status
+report "Products by vendor profile" mcart_products by vendor_profile
+report "Product variants" mcart_product_variants columns name,product,sku,price_adjustment,quantity_on_hand
+report "Product price tiers" mcart_product_price_tiers columns product,minimum_quantity,unit_price
+report "Product reviews" mcart_product_reviews columns headline,product,customer_user,reviewer_display_name,star_rating
+report "Product media assets" mcart_product_media_assets columns product,asset_type,file_size_bytes
+report "Inventory items" mcart_inventory_items columns product,quantity_on_hand,reserved_quantity
+report "Wishlist items" mcart_wishlist_items columns user,product
+report "Customer orders" mcart_customer_orders columns order_number,customer_user,status,currency,shipping_total,grand_total,subtotal,discount_total,tax_total sum subtotal,discount_total,tax_total
+report "Customer orders by status" mcart_customer_orders by status sum grand_total
+report "Customer orders by shipping address" mcart_customer_orders by shipping_address sum grand_total
+report "Order vendor groups" mcart_order_vendor_groups columns customer_order,seller_payout_sent_at,vendor_profile,status,commission_total,commission_gst_amount,gst_tcs_amount,subtotal,tax_total sum subtotal,tax_total
+report "Order vendor groups by status" mcart_order_vendor_groups by status
+report "Order vendor groups by customer order" mcart_order_vendor_groups by customer_order
+report "Order items" mcart_order_items columns order_vendor_group,product,product_title,sku,quantity,cancelled_quantity,gst_amount,unit_price,discount_amount sum discount_amount
+report "Payment transactions" mcart_payment_transactions columns customer_order,entry_date,status,provider,provider_order_id,provider_capture_id,currency,amount sum amount
+report "Payment transactions by status" mcart_payment_transactions by status sum amount
+report "Payment transactions by customer order" mcart_payment_transactions by customer_order sum amount
+report "Vendor ledger entries" mcart_vendor_ledger_entries columns vendor_profile,customer_order,entry_type,currency,amount sum amount
+report "Withdrawal requests" mcart_withdrawal_requests columns vendor_profile,entry_date,status,settlement_reference,amount sum amount
+report "Withdrawal requests by status" mcart_withdrawal_requests by status sum amount
+report "Withdrawal requests by vendor profile" mcart_withdrawal_requests by vendor_profile sum amount
+report "Campaigns" mcart_campaigns columns name,start_at,end_at,status
+
+# ---- working screens
+screen "Today" todo items="Products: mcart_products where status = 'Draft'; Vendor profiles: mcart_vendor_profiles where status = 'Draft'; Withdrawal requests: mcart_withdrawal_requests where status = 'Pending'; Payment transactions: mcart_payment_transactions where status = 'Pending'; Tax remittance batches: mcart_tax_remittance_batches where status = 'Pending'; Campaigns: mcart_campaigns where status = 'Draft'; Learning videos: mcart_learning_videos where publication_status = 'Draft'" about="Everything waiting for you"
+screen "Customer order board" flow of=mcart_customer_orders states="Pending payment>Payment failed>Confirmed>Processing>Packed>Shipped" skip="Cancellation requested,Cancelled,Returned,Refund pending,Refunded" show=customer_user,subtotal,discount_total,tax_total about="Move each customer order to its next step"
+screen "Order vendor group board" flow of=mcart_order_vendor_groups states="Pending payment>Payment failed>Confirmed>Processing>Packed>Shipped" skip="Cancellation requested,Cancelled,Returned,Refund pending,Refunded" show=customer_order,vendor_profile,subtotal,tax_total about="Move each order vendor group to its next step"
+screen "Product board" flow of=mcart_products states="Draft>Pending review>Approved>Disabled>Out of stock" skip="Rejected,Archived" show=vendor_profile,category,brand,unit_price lines=mcart_product_images about="Move each product to its next step"
+screen "Vendor profile file" profile of=mcart_vendor_profiles show=store_name,store_slug,business_type,gstin,pan,status about="Everything about one vendor profile, in order of time"
+screen "Customer profile file" profile of=mcart_customer_profiles show=full_name,preferred_language,date_of_birth about="Everything about one customer profile, in order of time"
+screen "Customer orders month by month" pivot of=mcart_customer_orders rows=shipping_address cols=entry_date sum=grand_total about="Totals for each month"
+screen "Order vendor groups month by month" pivot of=mcart_order_vendor_groups rows=customer_order cols=seller_payout_sent_at about="Totals for each month"
+screen "Withdrawal requests month by month" pivot of=mcart_withdrawal_requests rows=vendor_profile cols=entry_date sum=amount about="Totals for each month"
+
+# ---- people
+role "Karsh Multi Cart manager" view,create,edit,delete: mcart_customer_profiles, mcart_user_addresses, mcart_vendor_profiles, mcart_vendor_addresses, mcart_categories, mcart_category_attribute_fields, mcart_brands, mcart_products, mcart_product_variants, mcart_product_price_tiers, mcart_product_images, mcart_product_reviews, mcart_product_media_assets, mcart_inventory_items, mcart_wishlist_items, mcart_customer_orders, mcart_order_vendor_groups, mcart_order_items, mcart_payment_transactions, mcart_tax_rules, mcart_tax_remittance_batches, mcart_vendor_ledger_entries, mcart_withdrawal_requests, mcart_campaigns, mcart_campaign_products, mcart_learning_categories, mcart_learning_videos, mcart_learning_progress
+role "Karsh Multi Cart staff" view,create,edit: mcart_user_addresses, mcart_vendor_addresses, mcart_products, mcart_product_variants, mcart_product_price_tiers, mcart_product_images, mcart_product_reviews, mcart_product_media_assets, mcart_inventory_items, mcart_wishlist_items, mcart_customer_orders, mcart_order_vendor_groups, mcart_order_items, mcart_payment_transactions, mcart_vendor_ledger_entries, mcart_withdrawal_requests, mcart_campaigns, mcart_campaign_products, mcart_learning_videos, mcart_learning_progress; view: mcart_customer_profiles, mcart_vendor_profiles, mcart_categories, mcart_category_attribute_fields, mcart_brands, mcart_tax_rules, mcart_tax_remittance_batches, mcart_learning_categories
+ai "Summarise this customer order" on mcart_customer_orders "Summarise this record in five short points for the person handling it, then suggest the next step. Use only what the record says."

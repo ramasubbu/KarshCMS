@@ -1,0 +1,11 @@
+/* Made from broadcast.scss. Change that file, not this one. */
+.mod-broadcast{--mod-accent: #c5271d;--mod-call: #ff4b3e;}
+.mod-broadcast .mod-tagline{margin: 0 0 1rem;color: #c5271d;font-weight: 600;}
+.mod-broadcast h2.section{text-decoration: underline;text-decoration-color: #c5271d;text-decoration-thickness: 2px;text-underline-offset: .35em;}
+.mod-broadcast.mod-dashboard .launch a:hover{border-color: #c5271d;}
+.mod-broadcast.mod-list tbody tr:hover{outline: 1px solid #c5271d;outline-offset: -1px;}
+.mod-broadcast.mod-form :is(input, select, textarea):focus-visible{outline-color: #c5271d;}
+@media (prefers-color-scheme: dark){.mod-broadcast .mod-tagline{color: inherit;}
+}
+@media print{.mod-broadcast .mod-tagline{display: none;}
+}

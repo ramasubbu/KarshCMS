@@ -1,0 +1,11 @@
+/* Made from jewelry.scss. Change that file, not this one. */
+.mod-jewelry{--mod-accent: #7a1330;--mod-call: #d4a64a;}
+.mod-jewelry .mod-tagline{margin: 0 0 1rem;color: #7a1330;font-weight: 600;}
+.mod-jewelry h2.section{text-decoration: underline;text-decoration-color: #7a1330;text-decoration-thickness: 2px;text-underline-offset: .35em;}
+.mod-jewelry.mod-dashboard .launch a:hover{border-color: #7a1330;}
+.mod-jewelry.mod-list tbody tr:hover{outline: 1px solid #7a1330;outline-offset: -1px;}
+.mod-jewelry.mod-form :is(input, select, textarea):focus-visible{outline-color: #7a1330;}
+@media (prefers-color-scheme: dark){.mod-jewelry .mod-tagline{color: inherit;}
+}
+@media print{.mod-jewelry .mod-tagline{display: none;}
+}

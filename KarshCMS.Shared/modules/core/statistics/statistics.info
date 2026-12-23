@@ -1,0 +1,7 @@
+; Statistics
+name = Statistics
+description = Logs which pages are visited.
+package = Core
+version = 7.1
+core = 7.x
+configure = admin/config/system/statistics

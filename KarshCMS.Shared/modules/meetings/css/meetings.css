@@ -1,0 +1,11 @@
+/* Made from meetings.scss. Change that file, not this one. */
+.mod-meetings{--mod-accent: #1a5cae;--mod-call: #4fe0a8;}
+.mod-meetings .mod-tagline{margin: 0 0 1rem;color: #1a5cae;font-weight: 600;}
+.mod-meetings h2.section{text-decoration: underline;text-decoration-color: #1a5cae;text-decoration-thickness: 2px;text-underline-offset: .35em;}
+.mod-meetings.mod-dashboard .launch a:hover{border-color: #1a5cae;}
+.mod-meetings.mod-list tbody tr:hover{outline: 1px solid #1a5cae;outline-offset: -1px;}
+.mod-meetings.mod-form :is(input, select, textarea):focus-visible{outline-color: #1a5cae;}
+@media (prefers-color-scheme: dark){.mod-meetings .mod-tagline{color: inherit;}
+}
+@media print{.mod-meetings .mod-tagline{display: none;}
+}

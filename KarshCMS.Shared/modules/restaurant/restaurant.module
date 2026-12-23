@@ -1,0 +1,218 @@
+# Restaurant: record types, rules, reports, screens and roles. Its name and files are in restaurant.info.
+
+entity rest_table "Table"
+  name text "Name" required
+  seats int "Seats" default=4
+  area select(Indoor|Outdoor|Private) "Area" default=Indoor
+  status status(Free|Occupied|Reserved|Cleaning)
+
+extend pos_sale
+  table_no ref(rest_table) "Table"
+
+entity rest_booking "Reservation" title=name date=time submit=anonymous owner cta="Book a table" thanks="Thank you. We'll confirm your table shortly."
+  name text "Name" required
+  phone phone "Phone" required
+  email email "Email"
+  guests int "Guests" required default=2
+  time datetime "Date and time" required
+  table_no ref(rest_table) "Table" private
+  request long "Special request"
+  status status(Requested|Confirmed|Seated|No show|Cancelled)
+
+entity rest_kot "Kitchen order" title=number
+  number auto(K-) "Number"
+  table_no ref(rest_table) "Table"
+  kind select(Dine in|Takeaway|Delivery) "Kind" default="Dine in"
+  waiter text "Waiter"
+  status status(New|Preparing|Ready|Served|Cancelled)
+
+entity rest_kot_item "Dish" "Dishes" parent=rest_kot
+  dish ref(catalog_product) "Dish" required
+  qty int "Qty" required default=1
+  note text "Note"
+
+entity rest_recipe "Recipe" title=dish
+  dish ref(catalog_product) "Dish" required
+  cost sum(rest_recipe_item.cost) "Cost per plate" money
+  method html "Method"
+
+entity rest_recipe_item "Ingredient" parent=rest_recipe
+  ingredient text "Ingredient" required
+  qty text "Quantity"
+  cost money "Cost"
+
+rule "Table taken" on rest_kot when created() and table_no > 0 do set table_no.status = 'Occupied'
+rule "Table free after the bill" on pos_sale when created() and table_no > 0 do set table_no.status = 'Cleaning'
+rule "Booking confirmed" on rest_booking when becomes('status','Confirmed') do mail email "Your table is booked" "See you on {time}, {name}. Table for {guests}."
+kpi "Free tables" count rest_table where status = 'Free'
+kpi "In the kitchen" count rest_kot where status = 'Preparing'
+kpi "Bookings today" count rest_booking where time >= today and time < tomorrow
+chart "Tables now" rest_table by status
+role "Waiter" view,create,edit: rest_kot, rest_booking; view,edit: rest_table; view,create: pos_sale; view: catalog_product, catalog_category, rest_kot_item
+role "Kitchen" view,edit: rest_kot; view: rest_kot_item, rest_recipe
+seed catalog_category _demo=1|name=Main course
+seed catalog_product _demo=1|name=Masala dosa|category=Main course|price=90|gst=5|stock=200 ; _demo=1|name=South Indian meals|category=Main course|price=180|gst=5|stock=150 ; _demo=1|name=Filter coffee|category=Main course|price=40|gst=5|stock=300
+seed rest_table _demo=1|name=T1|seats=2 ; _demo=1|name=T2|seats=4 ; _demo=1|name=T3|seats=6|area=Outdoor
+
+entity rest_menu "Menu item" title=name public path=menu
+  name text "Dish" required
+  section select(Starters|Main course|Breads|Rice|Desserts|Drinks) "Section" required
+  price money "Price" required
+  veg bool "Vegetarian" default=1
+  spicy select(Mild|Medium|Hot) "Spice" default=Medium
+  photo image "Photo"
+  about html "About"
+  available bool "Available today" default=1
+
+entity rest_delivery "Delivery order" title=number date=ordered_at
+  number auto(DL-) "Number"
+  name text "Customer" required
+  phone phone "Phone" required
+  address long "Address" required
+  channel select(Phone|Website|Swiggy|Zomato|Other) "Came from" default=Phone
+  items long "Items" required
+  total money "Total" required
+  rider text "Rider"
+  ordered_at datetime "Ordered" default=now
+  status status(New|Cooking|On the way|Delivered|Cancelled)
+
+entity rest_stock "Kitchen stock" "Kitchen stock" title=name
+  name text "Ingredient" required
+  unit select(Kg|Gram|Litre|Piece|Packet) "Unit" default=Kg
+  stock decimal "In stock" default=0
+  reorder_level decimal "Reorder at" default=2
+  cost money "Cost per unit" default=0
+
+entity rest_waste "Wastage" "Wastage" title=ingredient date=day
+  ingredient ref(rest_stock) "Ingredient" required
+  qty decimal "Quantity" required
+  reason select(Spoiled|Overcooked|Returned|Spilled) "Reason" required
+  day date "Date" default=today
+  value formula(round(qty * ingredient.cost, 2)) "Value" money
+
+entity rest_shift "Staff shift" title=person date=day
+  person text "Name" required
+  job select(Chef|Cook|Waiter|Cashier|Cleaner|Rider) "Job" required
+  day date "Day" default=today
+  starts time "Starts"
+  ends time "Ends"
+  tips money "Tips" default=0
+  status status(Scheduled|Present|Absent)
+
+entity rest_party "Party order" title=name date=held_on submit=anonymous cta="Plan a party or catering"
+  name text "Name" required
+  phone phone "Phone" required
+  held_on date "Date" required
+  guests int "Guests" required
+  per_plate money "Price per plate" default=0 private
+  total formula(guests * per_plate) "Total" money private
+  menu_wanted long "What would you like to serve?"
+  status status(Asked|Quoted|Confirmed|Served|Cancelled)
+
+rule "Wasted" on rest_waste when created() do add ingredient.stock -qty
+kpi "Deliveries on the way" count rest_delivery where status = 'On the way'
+kpi "Ingredients running low" count rest_stock where stock <= reorder_level
+report "Dishes sold" rest_kot_item by dish sum qty
+report "Kitchen orders by kind" rest_kot by kind
+report "Deliveries by channel" rest_delivery by channel sum total
+report "Bookings" rest_booking columns time,name,phone,guests,table_no,status sum guests
+report "Wastage by ingredient" rest_waste by ingredient sum qty,value
+report "Cost per plate" rest_recipe columns dish,cost
+report "Kitchen stock" rest_stock columns name,unit,stock,reorder_level,cost
+report "Party orders" rest_party columns held_on,name,guests,per_plate,total,status sum guests,total
+
+# ---- working screens
+screen "Today" todo items="Bookings to confirm: rest_booking where status = 'Requested'; Party orders to quote: rest_party where status = 'Asked'; Running low: rest_stock where stock <= reorder_level; Deliveries waiting: rest_delivery where status = 'New'" about="Bookings, parties and low stock"
+screen "Table map" map of=rest_table group=area show=seats who=rest_kot.table_no whowhen="status != 'Served' and status != 'Cancelled'" whoshow=waiter,status new=rest_kot.table_no newlabel="Take order" about="Free, busy and booked tables, live"
+screen "Kitchen display" flow of=rest_kot states="New>Preparing>Ready>Served" skip=Cancelled lines=rest_kot_item show=table_no,kind,waiter about="Orders for the kitchen, oldest marked red"
+screen "Deliveries" flow of=rest_delivery states="New>Cooking>On the way>Delivered" skip=Cancelled show=channel,phone,address,items,total,rider about="Phone, website, Swiggy and Zomato together"
+screen "Reservations" schedule of=rest_booking by=table_no time=time minutes=90 show=guests,phone,status where="status != 'Cancelled'" from=11 to=24 about="Tables through the day; click a gap to book"
+screen "Staff rota" pivot of=rest_shift rows=person cols=job where="day >= monthstart" about="Shifts this month"
+screen "Party calendar" gantt of=rest_party start=held_on by=status months=4 about="Catering and events"
+screen "Waste by reason" pivot of=rest_waste rows=ingredient cols=reason sum=qty about="What is thrown away"
+screen "Delivery sales" pivot of=rest_delivery rows=channel cols=ordered_at sum=total about="Which channel sells most"
+screen "Dish costs" rank of=rest_recipe value=cost name=dish about="Costliest recipes first"
+screen "Split a bill" tool name=split about="Share a bill, with a tip"
+action "Make the bill" on=rest_kot make=pos_sale set="table_no = table_no; method = 'Cash'" lines="rest_kot_item>pos_sale_item: product = dish; qty = qty; price = dish.price; gst_rate = dish.gst" then="status = 'Served'" when="status = 'Ready' or status = 'Served'"
+action "Seat guests" on=rest_booking make=rest_kot set="table_no = table_no; kind = 'Dine in'" then="status = 'Seated'" when="status = 'Confirmed' and table_no > 0"
+
+# ---- roles, reminders and samples
+role "Waiter" view,create,edit: rest_delivery; view: rest_menu
+role "Kitchen" view,edit: rest_menu, rest_stock; view,create: rest_waste; view: rest_recipe_item
+role "Restaurant manager" view,create,edit: rest_table, rest_booking, rest_kot, rest_recipe, rest_menu, rest_delivery, rest_stock, rest_waste, rest_shift, rest_party, pos_sale, catalog_product; view: rest_kot_item, rest_recipe_item, pos_sale_item, catalog_category
+remind "Table reminder" rest_booking where status = 'Confirmed' and time >= today and time < tomorrow mail email "Your table today" "Hello {name}, your table for {guests} is ready for you at {time}."
+seed rest_menu _demo=1|name=Masala dosa|section=Main course|price=90|veg=1|available=1|about=Crisp rice crepe with potato filling. ; _demo=1|name=Filter coffee|section=Drinks|price=40|veg=1|available=1
+seed rest_booking _demo=1|name=Vivek|phone=9840050010|guests=4|time=today|table_no=T2|status=Confirmed
+seed rest_kot _demo=1|table_no=T1|waiter=Mani|rest_kot_item[0].dish=Masala dosa|rest_kot_item[0].qty=2|rest_kot_item[1].dish=Filter coffee|rest_kot_item[1].qty=2
+seed rest_delivery _demo=1|name=Swathi|phone=9840050011|address=22 Hill Street|channel=Phone|items=2 meals|total=360
+seed rest_stock _demo=1|name=Rice|unit=Kg|stock=18|reorder_level=25|cost=52 ; _demo=1|name=Milk|unit=Litre|stock=30|reorder_level=10|cost=48
+seed rest_shift _demo=1|person=Mani|job=Waiter|day=today|starts=10:00|ends=18:00
+seed rest_party _demo=1|name=Ganesh family|phone=9840050012|held_on=today+14|guests=60|per_plate=350
+
+# ---- complete product
+extend rest_recipe_item
+  stock_item ref(rest_stock) "From kitchen stock"
+  use_qty decimal "Uses" default=0 help="In the unit of the stock item, for one plate."
+entity rest_buy "Kitchen purchase" title=number date=day group="Kitchen"
+  number auto(KP-) "Number"
+  supplier text "Supplier" required
+  day date "Date" default=today
+  total sum(rest_buy_item.amount) "Total" money
+  paid_by select(Cash|Bank|Credit) "Paid by" default=Cash
+  status status(Ordered|Received|Cancelled)
+entity rest_buy_item "Item" parent=rest_buy
+  ingredient ref(rest_stock) "Ingredient" required
+  qty decimal "Quantity" required
+  cost money "Cost per unit" from=ingredient.cost
+  amount formula(round(qty * cost, 2)) "Amount" money
+entity rest_delivery_item "Dish" "Dishes" parent=rest_delivery
+  dish ref(catalog_product) "Dish" required
+  qty int "Qty" default=1
+  price money "Price" from=dish.price
+  amount formula(qty * price) "Amount" money
+entity rest_combo "Combo or special" "Combos and specials" title=name public path=specials publicwhere="active = 1" group="Menu"
+  name text "Name" required
+  includes html "What's in it" required
+  price money "Price" required
+  photo image "Photo"
+  active bool "On offer now" default=1
+entity rest_review "Guest review" title=name submit=anonymous cta="Rate your meal" group="Guests"
+  name text "Name" required
+  food select(5|4|3|2|1) "Food" required
+  service select(5|4|3|2|1) "Service" required
+  comment long "Comment"
+  phone phone "Phone"
+  status status(New|Answered)
+entity rest_tip "Tip share" title=person date=day group="Staff"
+  person text "Name" required
+  day date "Day" default=today
+  amount money "Amount" required
+entity rest_clean "Hygiene check" title=day date=day group="Kitchen"
+  day date "Day" required default=today
+  fridge_ok bool "Fridge below 5 degrees"
+  surfaces_ok bool "Surfaces clean"
+  hands_ok bool "Gloves and caps worn"
+  pests_ok bool "No pests seen"
+  score formula((fridge_ok + surfaces_ok + hands_ok + pests_ok) * 25) "Score %"
+  checked_by text "Checked by" required
+rule "Kitchen uses the recipe" on rest_kot when becomes('status','Ready') each rest_kot_item do consume rest_recipe.dish = dish times qty take rest_recipe_item.stock_item use_qty
+rule "Kitchen goods arrive" on rest_buy when becomes('status','Received') each rest_buy_item do add ingredient.stock qty ; set ingredient.cost = cost
+rule "Kitchen goods in the books" on rest_buy when becomes('status','Received') do post "Purchase" dr "Purchases" total cr "Cash" if(paid_by = 'Cash', total, 0) cr "Bank" if(paid_by = 'Bank', total, 0) cr "Accounts Payable" if(paid_by = 'Credit', total, 0)
+rule "Dish on the menu" on rest_kot when created() and kind = 'Dine in' do require table_no > 0 "Choose the table."
+rule "Rider needed" on rest_delivery when becomes('status','On the way') do require rider != '' "Write who delivers it."
+rule "Table held" on rest_booking when becomes('status','Confirmed') and table_no > 0 do set table_no.status = 'Reserved'
+rule "Table let go" on rest_booking when changed('status') and table_no > 0 and contains('No show Cancelled', status) and not created() do set table_no.status = 'Free'
+action "Send to the kitchen" on=rest_delivery make=rest_kot set="kind = 'Delivery'; waiter = number" lines="rest_delivery_item>rest_kot_item: dish = dish; qty = qty" then="status = 'Cooking'" when="status = 'New'"
+action "Make the bill" on=rest_delivery make=pos_sale set="method = 'Cash'" lines="rest_delivery_item>pos_sale_item: product = dish; qty = qty; price = price; gst_rate = dish.gst" when="status = 'Delivered'" once=yes
+action "Buy more" on=rest_stock make=rest_buy set="supplier = 'Market'" when="stock <= reorder_level"
+screen "Guest reviews" flow of=rest_review states="New>Answered" show=food,service,comment about="Answer every guest"
+screen "Kitchen purchases" pipeline of=rest_buy sum=total won=Received lost=Cancelled show=supplier,day about="From order to shelf"
+screen "Hygiene record" pivot of=rest_clean rows=checked_by cols=day sum=score about="For the inspector"
+report "Kitchen purchases" rest_buy columns number,supplier,day,total,status sum total
+report "Tips" rest_tip by person sum amount
+report "Reviews" rest_review columns name,food,service,comment
+kpi "Reviews to answer" count rest_review where status = 'New'
+role "Kitchen" view,create,edit: rest_buy, rest_clean; view: rest_buy_item
+role "Waiter" view: rest_delivery_item, rest_combo; view,create: rest_tip
+role "Restaurant manager" view,create,edit: rest_buy, rest_buy_item, rest_combo, rest_review, rest_tip, rest_clean, rest_delivery_item
+seed rest_combo _demo=1|name=Weekday lunch|includes=Rice, two curries, curd and a sweet.|price=150

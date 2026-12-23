@@ -1,0 +1,29 @@
+; Marketplace
+name = Marketplace
+description = Multi-vendor ecommerce: sellers sign up, list products, and are paid after commission.
+package = Commerce
+version = 1.0
+core = 7.x
+tagline = Many sellers, one checkout.
+home = shop
+dependencies[] = ecommerce
+
+stylesheets[all][] = css/marketplace.css
+scripts[] = js/marketplace.js
+
+files[] = marketplace.module
+files[] = scss/marketplace.scss
+files[] = templates/dashboard.tpl.html
+files[] = templates/list.tpl.html
+files[] = templates/record.tpl.html
+files[] = templates/form.tpl.html
+files[] = templates/import.tpl.html
+files[] = templates/reports.tpl.html
+files[] = templates/report.tpl.html
+files[] = templates/screen.tpl.html
+files[] = templates/settings.tpl.html
+files[] = templates/setup.tpl.html
+files[] = templates/public-list.tpl.html
+files[] = templates/public-record.tpl.html
+
+configure = app/marketplace/settings

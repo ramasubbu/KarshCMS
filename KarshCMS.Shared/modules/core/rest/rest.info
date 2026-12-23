@@ -1,0 +1,7 @@
+; REST API
+name = REST API
+description = Lets other programs read and write records.
+package = Site building
+version = 7.1
+core = 7.x
+configure = admin/config/services/rest

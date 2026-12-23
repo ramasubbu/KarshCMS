@@ -1,0 +1,5 @@
+# Farm Tractor: record types, rules, reports, screens and roles. Its name and files are in farm_tractor.info.
+
+# The application keeps its own tables, pages and reports: see modules/apps and docs/APPS.md.
+role "Farm Tractor manager" view: *
+role "Farm Tractor staff" view: *

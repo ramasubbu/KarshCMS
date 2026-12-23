@@ -1,0 +1,7 @@
+; Link
+name = Link
+description = Web address, email and phone fields.
+package = Site building
+version = 7.1
+core = 7.x
+dependencies[] = field

@@ -1,0 +1,28 @@
+; Karsh ERP
+name = Karsh ERP
+description = Sales, purchasing, stock, production, people, projects and accounts from the KarshErp project.
+package = Karsh projects
+version = 1.0
+core = 7.x
+tagline = One company, one set of records.
+home = /apps/karsh_erp
+
+stylesheets[all][] = css/karsh_erp.css
+scripts[] = js/karsh_erp.js
+
+files[] = karsh_erp.module
+files[] = scss/karsh_erp.scss
+files[] = templates/dashboard.tpl.html
+files[] = templates/list.tpl.html
+files[] = templates/record.tpl.html
+files[] = templates/form.tpl.html
+files[] = templates/import.tpl.html
+files[] = templates/reports.tpl.html
+files[] = templates/report.tpl.html
+files[] = templates/screen.tpl.html
+files[] = templates/settings.tpl.html
+files[] = templates/setup.tpl.html
+files[] = templates/public-list.tpl.html
+files[] = templates/public-record.tpl.html
+
+configure = app/karsh_erp/settings

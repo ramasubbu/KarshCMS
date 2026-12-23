@@ -1,0 +1,29 @@
+; Finance and Accounting
+name = Finance and Accounting
+description = Double-entry books like Tally: ledgers, vouchers, trial balance, profit and loss, balance sheet.
+package = Finance
+version = 1.0
+core = 7.x
+tagline = Vouchers in, balance sheet out.
+home = books
+features[] = accounts
+
+stylesheets[all][] = css/accounts.css
+scripts[] = js/accounts.js
+
+files[] = accounts.module
+files[] = scss/accounts.scss
+files[] = templates/dashboard.tpl.html
+files[] = templates/list.tpl.html
+files[] = templates/record.tpl.html
+files[] = templates/form.tpl.html
+files[] = templates/import.tpl.html
+files[] = templates/reports.tpl.html
+files[] = templates/report.tpl.html
+files[] = templates/screen.tpl.html
+files[] = templates/settings.tpl.html
+files[] = templates/setup.tpl.html
+files[] = templates/public-list.tpl.html
+files[] = templates/public-record.tpl.html
+
+configure = app/accounts/settings

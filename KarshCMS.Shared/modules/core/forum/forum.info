@@ -1,0 +1,9 @@
+; Forum
+name = Forum
+description = Discussion forums.
+package = Core
+version = 7.1
+core = 7.x
+dependencies[] = taxonomy
+dependencies[] = comment
+configure = admin/structure/forum

@@ -1,0 +1,11 @@
+/* Made from pharmacy.scss. Change that file, not this one. */
+.mod-pharmacy{--mod-accent: #1a7337;--mod-call: #1a7337;}
+.mod-pharmacy .mod-tagline{margin: 0 0 1rem;color: #1a7337;font-weight: 600;}
+.mod-pharmacy h2.section{text-decoration: underline;text-decoration-color: #1a7337;text-decoration-thickness: 2px;text-underline-offset: .35em;}
+.mod-pharmacy.mod-dashboard .launch a:hover{border-color: #1a7337;}
+.mod-pharmacy.mod-list tbody tr:hover{outline: 1px solid #1a7337;outline-offset: -1px;}
+.mod-pharmacy.mod-form :is(input, select, textarea):focus-visible{outline-color: #1a7337;}
+@media (prefers-color-scheme: dark){.mod-pharmacy .mod-tagline{color: inherit;}
+}
+@media print{.mod-pharmacy .mod-tagline{display: none;}
+}

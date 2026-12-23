@@ -1,0 +1,11 @@
+/* Made from notebook_lm.scss. Change that file, not this one. */
+.mod-notebook_lm{--mod-accent: #2b5a6b;--mod-call: #26343b;}
+.mod-notebook_lm .mod-tagline{margin: 0 0 1rem;color: #2b5a6b;font-weight: 600;}
+.mod-notebook_lm h2.section{text-decoration: underline;text-decoration-color: #2b5a6b;text-decoration-thickness: 2px;text-underline-offset: .35em;}
+.mod-notebook_lm.mod-dashboard .launch a:hover{border-color: #2b5a6b;}
+.mod-notebook_lm.mod-list tbody tr:hover{outline: 1px solid #2b5a6b;outline-offset: -1px;}
+.mod-notebook_lm.mod-form :is(input, select, textarea):focus-visible{outline-color: #2b5a6b;}
+@media (prefers-color-scheme: dark){.mod-notebook_lm .mod-tagline{color: inherit;}
+}
+@media print{.mod-notebook_lm .mod-tagline{display: none;}
+}

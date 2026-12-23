@@ -1,0 +1,11 @@
+/* Made from accounts.scss. Change that file, not this one. */
+.mod-accounts{--mod-accent: #1e5245;--mod-call: #1e5245;}
+.mod-accounts .mod-tagline{margin: 0 0 1rem;color: #1e5245;font-weight: 600;}
+.mod-accounts h2.section{text-decoration: underline;text-decoration-color: #1e5245;text-decoration-thickness: 2px;text-underline-offset: .35em;}
+.mod-accounts.mod-dashboard .launch a:hover{border-color: #1e5245;}
+.mod-accounts.mod-list tbody tr:hover{outline: 1px solid #1e5245;outline-offset: -1px;}
+.mod-accounts.mod-form :is(input, select, textarea):focus-visible{outline-color: #1e5245;}
+@media (prefers-color-scheme: dark){.mod-accounts .mod-tagline{color: inherit;}
+}
+@media print{.mod-accounts .mod-tagline{display: none;}
+}

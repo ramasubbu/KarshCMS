@@ -1,0 +1,5 @@
+# Karsh Resto: record types, rules, reports, screens and roles. Its name and files are in karsh_resto.info.
+
+# The application keeps its own tables, pages and reports: see modules/apps and docs/APPS.md.
+role "Karsh Resto manager" view: *
+role "Karsh Resto staff" view: *

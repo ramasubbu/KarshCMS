@@ -1,0 +1,11 @@
+/* Made from multi_cart.scss. Change that file, not this one. */
+.mod-multi_cart{--mod-accent: #16457f;--mod-call: #c4391b;}
+.mod-multi_cart .mod-tagline{margin: 0 0 1rem;color: #16457f;font-weight: 600;}
+.mod-multi_cart h2.section{text-decoration: underline;text-decoration-color: #16457f;text-decoration-thickness: 2px;text-underline-offset: .35em;}
+.mod-multi_cart.mod-dashboard .launch a:hover{border-color: #16457f;}
+.mod-multi_cart.mod-list tbody tr:hover{outline: 1px solid #16457f;outline-offset: -1px;}
+.mod-multi_cart.mod-form :is(input, select, textarea):focus-visible{outline-color: #16457f;}
+@media (prefers-color-scheme: dark){.mod-multi_cart .mod-tagline{color: inherit;}
+}
+@media print{.mod-multi_cart .mod-tagline{display: none;}
+}

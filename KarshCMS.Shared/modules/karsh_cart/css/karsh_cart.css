@@ -1,0 +1,11 @@
+/* Made from karsh_cart.scss. Change that file, not this one. */
+.mod-karsh_cart{--mod-accent: #7a2e6b;--mod-call: #1f6f8b;}
+.mod-karsh_cart .mod-tagline{margin: 0 0 1rem;color: #7a2e6b;font-weight: 600;}
+.mod-karsh_cart h2.section{text-decoration: underline;text-decoration-color: #7a2e6b;text-decoration-thickness: 2px;text-underline-offset: .35em;}
+.mod-karsh_cart.mod-dashboard .launch a:hover{border-color: #7a2e6b;}
+.mod-karsh_cart.mod-list tbody tr:hover{outline: 1px solid #7a2e6b;outline-offset: -1px;}
+.mod-karsh_cart.mod-form :is(input, select, textarea):focus-visible{outline-color: #7a2e6b;}
+@media (prefers-color-scheme: dark){.mod-karsh_cart .mod-tagline{color: inherit;}
+}
+@media print{.mod-karsh_cart .mod-tagline{display: none;}
+}

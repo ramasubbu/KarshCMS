@@ -1,0 +1,29 @@
+; Inventory Management
+name = Inventory Management
+description = Warehouses, purchase orders, goods received, transfers, stock counts and batch tracking.
+package = Commerce
+version = 1.0
+core = 7.x
+tagline = Know what you have, where it is and when to reorder.
+dependencies[] = party
+dependencies[] = catalog
+
+stylesheets[all][] = css/inventory.css
+scripts[] = js/inventory.js
+
+files[] = inventory.module
+files[] = scss/inventory.scss
+files[] = templates/dashboard.tpl.html
+files[] = templates/list.tpl.html
+files[] = templates/record.tpl.html
+files[] = templates/form.tpl.html
+files[] = templates/import.tpl.html
+files[] = templates/reports.tpl.html
+files[] = templates/report.tpl.html
+files[] = templates/screen.tpl.html
+files[] = templates/settings.tpl.html
+files[] = templates/setup.tpl.html
+files[] = templates/public-list.tpl.html
+files[] = templates/public-record.tpl.html
+
+configure = app/inventory/settings

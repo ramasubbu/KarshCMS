@@ -1,0 +1,11 @@
+/* Made from brokers.scss. Change that file, not this one. */
+.mod-brokers{--mod-accent: #7b4b12;--mod-call: #7b4b12;}
+.mod-brokers .mod-tagline{margin: 0 0 1rem;color: #7b4b12;font-weight: 600;}
+.mod-brokers h2.section{text-decoration: underline;text-decoration-color: #7b4b12;text-decoration-thickness: 2px;text-underline-offset: .35em;}
+.mod-brokers.mod-dashboard .launch a:hover{border-color: #7b4b12;}
+.mod-brokers.mod-list tbody tr:hover{outline: 1px solid #7b4b12;outline-offset: -1px;}
+.mod-brokers.mod-form :is(input, select, textarea):focus-visible{outline-color: #7b4b12;}
+@media (prefers-color-scheme: dark){.mod-brokers .mod-tagline{color: inherit;}
+}
+@media print{.mod-brokers .mod-tagline{display: none;}
+}

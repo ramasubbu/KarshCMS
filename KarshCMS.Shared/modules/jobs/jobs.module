@@ -1,0 +1,168 @@
+# Job Portal: record types, rules, reports, screens and roles. Its name and files are in jobs.info.
+
+entity jb_employer "Employer" title=name public path=employers submit=authenticated owner cta="Register as an employer"
+  name text "Company" required
+  industry text "Industry"
+  city text "City"
+  website url "Website"
+  logo image "Logo"
+  about html "About"
+  verified bool "Verified" private
+
+entity jb_job "Job" title=name public path=jobs submit=authenticated owner cta="Post a job" publicwhere="status = 'Open'" apply=jb_application applyfield=job
+  name text "Job title" required
+  company text "Company" required
+  city text "City" required
+  kind select(Full time|Part time|Contract|Internship|Work from home) "Kind" default="Full time"
+  field select(IT|Sales|Finance|Healthcare|Teaching|Manufacturing|Hospitality|Other) "Field" required
+  years int "Years of experience" default=0
+  pay_from money "Yearly pay from"
+  pay_to money "Yearly pay up to"
+  skills tags "Skills"
+  details html "Details" required
+  last_date date "Apply by"
+  status status(Open|Paused|Closed)
+
+entity jb_resume "Resume" title=name submit=authenticated owner cta="Add your resume"
+  name text "Name" required
+  headline text "Headline" required
+  phone phone "Phone"
+  email email "Email" required
+  city text "City"
+  years int "Years of experience" default=0
+  skills tags "Skills" required
+  file file "Resume file"
+  about long "About you"
+
+entity jb_application "Application" title=name owner submit=authenticated cta="Apply now"
+  job ref(jb_job) "Job" required
+  name text "Name" required
+  email email "Email" required
+  phone phone "Phone" required
+  resume file "Resume"
+  cover long "Why you?"
+  match_score int "Match %" private
+  status status(Applied|Viewed|Shortlisted|Interview|Hired|Rejected)
+
+entity jb_alert "Job alert" title=words submit=authenticated owner cta="Create a job alert"
+  words text "Job title or skill" required
+  city text "City"
+  email email "Email" required
+
+rule "Tell the applicant" on jb_application when becomes('status','Shortlisted') do mail email "You're shortlisted" "Good news, {name}. You've been shortlisted for {job.title}."
+kpi "Open jobs" count jb_job where status = 'Open'
+kpi "Applications" count jb_application
+kpi "Resumes" count jb_resume
+chart "Jobs by field" jb_job by field
+chart "Applications by stage" jb_application by status
+role "Recruiter" view,create,edit: jb_job, jb_employer; view,edit: jb_application; view: jb_resume
+ai "Match with the job" on jb_application "Compare the application with the job. Give matching skills, gaps and a match percentage with reasons. Judge only skills and experience. Never consider age, gender, religion, caste or family."
+seed jb_job _demo=1|name=Junior .NET developer|company=Karsh Labs|city=Chennai|field=IT|years=1|pay_from=400000|pay_to=650000|skills=C#,SQL|details=Build and support web applications in a team of five. ; _demo=1|name=Store cashier|company=T Nagar store|city=Chennai|field=Sales|pay_from=180000|pay_to=240000|details=Bill customers and close the till each evening.
+
+entity jb_interview "Interview" title=candidate date=time
+  application ref(jb_application) "Application" required
+  candidate text "Candidate" required
+  time datetime "When" required
+  kind select(Phone|Video|In person|Test) "Kind" default=Video
+  panel text "Interviewers"
+  score int "Score out of 10"
+  notes long "Notes"
+  status status(Planned|Done|No show|Cancelled)
+
+entity jb_saved "Saved job" title=job submit=authenticated owner cta="Save this job"
+  job ref(jb_job) "Job" required
+  note text "Note"
+
+entity jb_course "Course" title=name public path=job-courses
+  name text "Course" required
+  skill text "Skill" required
+  provider text "Provider"
+  link url "Link"
+  fee money "Fee"
+
+entity jb_plan "Employer plan" title=employer pay=price payfield=payment_status onpaid="payment_status:Paid" owner submit=authenticated cta="Buy job posts"
+  employer ref(jb_employer) "Employer" required
+  plan select(Basic|Standard|Premium) "Plan" default=Standard
+  posts int "Job posts" default=10 private
+  price money "Price" default=2499 private
+  ends date "Ends"
+  payment_status select(Unpaid|Paid) "Payment" default=Unpaid
+
+entity jb_review "Company review" title=company public path=company-reviews publicwhere="status = 'Published'" submit=authenticated owner cta="Review a company"
+  company text "Company" required
+  stars select(5|4|3|2|1) "Overall" required
+  good long "What's good"
+  better long "What could be better"
+  status status(Waiting|Published|Rejected)
+
+entity jb_salary "Salary report" title=job_title submit=anonymous cta="Share a salary"
+  job_title text "Job title" required
+  city text "City" required
+  years int "Years of experience" required
+  pay money "Yearly pay" required
+
+rule "Plan price" on jb_plan when created() do set price = if(plan = 'Basic', 999, if(plan = 'Standard', 2499, 4999)) ; set posts = if(plan = 'Basic', 3, if(plan = 'Standard', 10, 40)) ; set ends = adddays(today(), 90)
+rule "Invite to interview" on jb_interview when created() do set application.status = 'Interview' ; mail application.email "Interview for {application.job.title}" "Hello {candidate}, your {kind} interview is on {time}."
+kpi "Interviews this week" count jb_interview where status = 'Planned'
+report "Applications by job" jb_application by job
+report "Applications by stage" jb_application by status
+report "Jobs by city" jb_job by city
+report "Salaries by city" jb_salary by city sum pay
+report "Interviews" jb_interview columns time,candidate,application,kind,score,status
+report "Plan income" jb_plan by plan sum price where payment_status = 'Paid'
+
+# ---- working screens
+screen "Today" todo items="New applications: jb_application where status = 'Applied'; Interviews to come: jb_interview where status = 'Planned' and time >= today; Jobs closing: jb_job where status = 'Open' and last_date <= week; Reviews to check: jb_review where status = 'Waiting'" about="Applications and interviews waiting"
+screen "Applicants" pipeline of=jb_application won=Hired lost=Rejected show=job,phone,match_score about="From applied to hired"
+screen "Match candidates" match of=jb_job with=jb_resume same="city=city" tags="skills=skills" where="status = 'Open'" needshow=company,city,skills,years show=headline,city,years,skills about="Best resumes for every open job"
+screen "Search resumes" find of=jb_resume facets=city range=years show=headline,city,years,skills about="By skill, city and experience"
+screen "Search jobs" find of=jb_job facets=city,kind,field range=pay_from,years show=company,city,kind,pay_from,pay_to where="status = 'Open'" about="What a job seeker sees"
+screen "Interviews" schedule of=jb_interview by=kind time=time minutes=60 show=application,status from=8 to=20 about="The day's interviews; click a gap to plan"
+screen "Applications by job" pivot of=jb_application rows=job cols=status about="How each job is doing"
+screen "Salary guide" pivot of=jb_salary rows=job_title cols=city sum=pay about="Pay reported by title and city"
+action "Plan an interview" on=jb_application make=jb_interview set="application = id; candidate = name; time = text(tomorrow()) + 'T11:00'; kind = 'Video'" when="status != 'Rejected' and status != 'Hired'"
+
+# ---- roles, reminders and samples
+role "Recruiter" view,create,edit: jb_interview, jb_course, jb_plan; view,edit: jb_review; view: jb_salary, jb_alert, jb_saved
+seed jb_employer _demo=1|name=Karsh Labs|industry=Software|city=Chennai|verified=1
+seed jb_resume _demo=1|name=Aravind S|headline=Junior C# developer|email=aravind@example.com|city=Chennai|years=2|skills=C#,SQL,HTML ; _demo=1|name=Bhavana T|headline=Cashier|email=bhavana@example.com|city=Chennai|years=1|skills=Billing,Tally
+seed jb_application _demo=1|job=Junior .NET developer|name=Aravind S|email=aravind@example.com|phone=9840033001|match_score=100
+seed jb_salary _demo=1|job_title=.NET developer|city=Chennai|years=3|pay=750000
+
+# ---- complete product
+entity jb_offer "Job offer" title=candidate date=starts group="Hiring"
+  application ref(jb_application) "Application" required
+  candidate text "Candidate" required
+  salary money "Yearly salary" required
+  starts date "Joins on" required
+  valid_till date "Answer by"
+  terms html "Terms"
+  status status(Draft|Sent|Accepted|Declined)
+entity jb_question "Screening question" title=question group="Hiring"
+  job ref(jb_job) "Job" required
+  question text "Question" required
+  must select(Yes|No|Any) "Needed answer" default=Any
+entity jb_fair "Job fair" title=name date=starts public path=job-fairs group="Events"
+  name text "Name" required
+  starts datetime "Starts" required
+  place text "Place" required
+  employers long "Employers"
+entity jb_note "Interview score" title=interview group="Hiring"
+  interview ref(jb_interview) "Interview" required
+  skills int "Skills, out of 10" required
+  talk int "Communication, out of 10" required
+  fit int "Team fit, out of 10" required
+  score formula(round((skills + talk + fit) / 30 * 100, 0)) "Score %"
+  advice select(Hire|Maybe|No) "Advice" required
+  comments long "Comments"
+rule "Offer sent" on jb_offer when becomes('status','Sent') do mail application.email "Your job offer" "Dear {candidate}, we are happy to offer you the job from {starts} at {salary} a year. Please answer by {valid_till}."
+rule "Offer accepted" on jb_offer when becomes('status','Accepted') do set application.status = 'Hired'
+rule "Turned down politely" on jb_application when becomes('status','Rejected') do mail email "Your application" "Dear {name}, thank you for applying for {job.title}. We've chosen someone else this time and wish you well."
+action "Make an offer" on=jb_application make=jb_offer set="application = id; candidate = name; starts = adddays(today(), 30); valid_till = adddays(today(), 7)" when="status = 'Interview' or status = 'Shortlisted'" once=yes
+action "Score the interview" on=jb_interview make=jb_note set="interview = id"
+screen "Offers" pipeline of=jb_offer sum=salary won=Accepted lost=Declined show=starts,valid_till about="Who is joining"
+screen "Best candidates" rank of=jb_note value=score name=interview show=advice about="Interview scores side by side"
+screen "Offer letter" letter of=jb_offer heading="Offer of employment" body="Dear {candidate}, we are pleased to offer you employment from {starts}. Your yearly salary will be {salary}. Please answer by {valid_till}."
+report "Offers" jb_offer columns candidate,salary,starts,status
+kpi "Offers waiting" count jb_offer where status = 'Sent'
+role "Recruiter" view,create,edit: jb_offer, jb_question, jb_note, jb_application, jb_job; view: jb_fair, jb_resume

@@ -1,0 +1,6 @@
+; Core
+name = Core
+description = Blocks, languages, currencies, API connectors, rules and dashboards.
+package = Core
+version = 1.0
+core = 7.x

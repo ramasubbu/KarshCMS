@@ -1,0 +1,94 @@
+# Karsh Cart: record types, rules, reports, screens and roles. Its name and files are in karsh_cart.info.
+
+entity kcart_categories "Category" "Categories" title=name public path=cart-categories publicwhere="is_active = 1" group="Setup"
+  parent_record ref(kcart_categories) "Parent record"
+  name text "Name"
+  slug text "Slug"
+  description long "Description"
+  is_active bool "Active" default=1 private
+  sort_order int "Sort order" private
+
+entity kcart_products "Product" "Products" title=name public path=cart-products publicwhere="is_active = 1"
+  category ref(kcart_categories) "Category"
+  name text "Name"
+  slug text "Slug"
+  summary long "Summary"
+  description long "Description"
+  sku text "SKU"
+  price money "Price"
+  compare_at_price money "Compare at price"
+  stock_quantity int "Stock quantity"
+  image_url image "Image URL"
+  is_featured bool "Featured"
+  is_active bool "Active" default=1 private
+
+entity kcart_orders "Order" "Orders" title=order_number date=paid_at owner=user printtitle="Order" 
+  order_number auto(ORD-) "Order number"
+  user user "User"
+  customer_name text "Customer name"
+  customer_email email "Customer email"
+  phone phone "Phone"
+  shipping_address long "Shipping address"
+  city text "City"
+  state text "State"
+  postal_code text "Postal code"
+  country text "Country"
+  subtotal sum(kcart_order_items.line_total) "Subtotal" money
+  shipping decimal "Shipping"
+  tax money "Tax"
+  total formula(subtotal + tax) "Total" money
+  currency_code text "Currency code"
+  status status(Pending payment|Paid|Cancelled|Fulfilled) "Status"
+  payment_provider text "Payment provider"
+  payment_status select(Pending|Captured|Failed|Cancelled) "Payment status"
+  payment_reference text "Payment reference"
+  paid_at datetime "Paid at"
+
+entity kcart_order_items "Order item" "Order items" title=product_name parent=kcart_orders
+  product ref(kcart_products) "Product"
+  product_name text "Product name"
+  product_sku text "Product SKU"
+  product_image_url image "Product image URL"
+  unit_price money "Unit price"
+  quantity int "Quantity"
+  line_total formula(round(quantity * unit_price, 2)) "Line total" money
+
+entity kcart_user_addresses "User address" "User addresses" title=full_name owner=user
+  user user "User"
+  label text "Label"
+  full_name text "Full name"
+  phone phone "Phone"
+  address_line1 text "Address line1"
+  address_line2 text "Address line2"
+  city text "City"
+  state text "State"
+  postal_code text "Postal code"
+  country text "Country"
+  is_default bool "Default"
+
+# ---- rules
+rule "Stock out: Order" on kcart_order_items when created() and product > 0 do require product.stock_quantity >= quantity "Not enough in stock." ; add product.stock_quantity -quantity
+rule "Post to accounts: Order" on kcart_orders when becomes('status','Paid') do post "Receipt" dr "Cash" total cr "Sales" total
+
+# ---- figures and reports
+kpi "Orders this month" sum kcart_orders.total where paid_at >= monthstart
+chart "Orders by status" kcart_orders by status
+chart "Total by date: Orders" kcart_orders by paid_at sum total
+kpi "Products" count kcart_products
+kpi "Categories" count kcart_categories
+report "Categories" kcart_categories columns name,parent_record,slug,sort_order
+report "Categories by parent record" kcart_categories by parent_record
+report "Products" kcart_products columns name,category,slug,sku,stock_quantity,price,compare_at_price
+report "Products by category" kcart_products by category
+report "Orders" kcart_orders columns order_number,user,customer_name,phone,city,state,subtotal,tax,total sum subtotal,tax,total
+report "Orders by status" kcart_orders by status sum total
+report "User addresses" kcart_user_addresses columns full_name,user,label,phone,address_line1,address_line2
+
+# ---- working screens
+screen "Order board" flow of=kcart_orders states="Pending payment>Paid>Fulfilled" skip="Cancelled" show=user,phone,subtotal,tax lines=kcart_order_items about="Move each order to its next step"
+screen "Orders month by month" pivot of=kcart_orders rows=status cols=paid_at sum=total about="Totals for each month"
+
+# ---- people
+role "Karsh Cart manager" view,create,edit,delete: kcart_categories, kcart_products, kcart_orders, kcart_order_items, kcart_user_addresses
+role "Karsh Cart staff" view,create,edit: kcart_products, kcart_orders, kcart_order_items, kcart_user_addresses; view: kcart_categories
+ai "Summarise this order" on kcart_orders "Summarise this record in five short points for the person handling it, then suggest the next step. Use only what the record says."

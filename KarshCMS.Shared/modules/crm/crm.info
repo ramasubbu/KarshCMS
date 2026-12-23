@@ -1,0 +1,29 @@
+; CRM
+name = CRM
+description = Leads, deals, follow-ups, quotations, campaigns and support tickets.
+package = Business
+version = 1.0
+core = 7.x
+tagline = No lead left without a next step.
+dependencies[] = party
+dependencies[] = catalog
+
+stylesheets[all][] = css/crm.css
+scripts[] = js/crm.js
+
+files[] = crm.module
+files[] = scss/crm.scss
+files[] = templates/dashboard.tpl.html
+files[] = templates/list.tpl.html
+files[] = templates/record.tpl.html
+files[] = templates/form.tpl.html
+files[] = templates/import.tpl.html
+files[] = templates/reports.tpl.html
+files[] = templates/report.tpl.html
+files[] = templates/screen.tpl.html
+files[] = templates/settings.tpl.html
+files[] = templates/setup.tpl.html
+files[] = templates/public-list.tpl.html
+files[] = templates/public-record.tpl.html
+
+configure = app/crm/settings

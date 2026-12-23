@@ -1,0 +1,11 @@
+/* Made from video_player.scss. Change that file, not this one. */
+.mod-video_player{--mod-accent: #5b3a8c;--mod-call: #b25a00;}
+.mod-video_player .mod-tagline{margin: 0 0 1rem;color: #5b3a8c;font-weight: 600;}
+.mod-video_player h2.section{text-decoration: underline;text-decoration-color: #5b3a8c;text-decoration-thickness: 2px;text-underline-offset: .35em;}
+.mod-video_player.mod-dashboard .launch a:hover{border-color: #5b3a8c;}
+.mod-video_player.mod-list tbody tr:hover{outline: 1px solid #5b3a8c;outline-offset: -1px;}
+.mod-video_player.mod-form :is(input, select, textarea):focus-visible{outline-color: #5b3a8c;}
+@media (prefers-color-scheme: dark){.mod-video_player .mod-tagline{color: inherit;}
+}
+@media print{.mod-video_player .mod-tagline{display: none;}
+}

@@ -1,0 +1,28 @@
+; Farm Tractor
+name = Farm Tractor
+description = Tractor hire, land parcels, crop advice, mandi prices, soil health, schemes, loans and farm expenses from the FarmTractor project.
+package = Karsh projects
+version = 1.0
+core = 7.x
+tagline = Hire a tractor, plan the season.
+home = /apps/farm_tractor
+
+stylesheets[all][] = css/farm_tractor.css
+scripts[] = js/farm_tractor.js
+
+files[] = farm_tractor.module
+files[] = scss/farm_tractor.scss
+files[] = templates/dashboard.tpl.html
+files[] = templates/list.tpl.html
+files[] = templates/record.tpl.html
+files[] = templates/form.tpl.html
+files[] = templates/import.tpl.html
+files[] = templates/reports.tpl.html
+files[] = templates/report.tpl.html
+files[] = templates/screen.tpl.html
+files[] = templates/settings.tpl.html
+files[] = templates/setup.tpl.html
+files[] = templates/public-list.tpl.html
+files[] = templates/public-record.tpl.html
+
+configure = app/farm_tractor/settings

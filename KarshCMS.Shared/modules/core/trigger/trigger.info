@@ -1,0 +1,7 @@
+; Trigger
+name = Trigger
+description = Runs actions when something happens, such as new content or a sign-in.
+package = Core
+version = 7.1
+core = 7.x
+configure = admin/structure/trigger

@@ -1,0 +1,11 @@
+/* Made from pos.scss. Change that file, not this one. */
+.mod-pos{--mod-accent: #146b4d;--mod-call: #26282b;}
+.mod-pos .mod-tagline{margin: 0 0 1rem;color: #146b4d;font-weight: 600;}
+.mod-pos h2.section{text-decoration: underline;text-decoration-color: #146b4d;text-decoration-thickness: 2px;text-underline-offset: .35em;}
+.mod-pos.mod-dashboard .launch a:hover{border-color: #146b4d;}
+.mod-pos.mod-list tbody tr:hover{outline: 1px solid #146b4d;outline-offset: -1px;}
+.mod-pos.mod-form :is(input, select, textarea):focus-visible{outline-color: #146b4d;}
+@media (prefers-color-scheme: dark){.mod-pos .mod-tagline{color: inherit;}
+}
+@media print{.mod-pos .mod-tagline{display: none;}
+}

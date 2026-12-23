@@ -1,0 +1,7 @@
+; List
+name = List
+description = List fields for making choices.
+package = Core
+version = 7.1
+core = 7.x
+dependencies[] = options

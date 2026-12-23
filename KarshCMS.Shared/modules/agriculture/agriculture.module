@@ -1,0 +1,175 @@
+# Agriculture: record types, rules, reports, screens and roles. Its name and files are in agriculture.info.
+
+entity ag_farm "Farm" title=name
+  name text "Name" required
+  farmer text "Farmer"
+  phone phone "Phone"
+  village text "Village"
+  acres decimal "Acres" required
+  water select(Well|Canal|Rain fed|Drip|Borewell) "Water"
+
+entity ag_plot "Plot" title=name
+  name text "Name" required
+  farm ref(ag_farm) "Farm" required
+  acres decimal "Acres" required
+  soil select(Red|Black|Alluvial|Sandy|Clay|Laterite) "Soil"
+  ph decimal "Soil pH"
+
+entity ag_season "Crop season" title=crop date=sown
+  crop text "Crop" required
+  variety text "Variety"
+  plot ref(ag_plot) "Plot" required
+  sown date "Sown" required
+  harvest_due date "Harvest due"
+  spent money "Spent" readonly default=0
+  earned money "Earned" readonly default=0
+  profit formula(earned - spent) "Profit" money
+  status status(Planned|Growing|Harvested|Failed)
+
+entity ag_work "Field work" "Field work" title=kind date=day
+  season ref(ag_season) "Season" required
+  kind select(Ploughing|Sowing|Irrigation|Fertiliser|Spraying|Weeding|Harvest) "Work" required
+  day date "Day" default=today
+  workers int "Workers" default=0
+  cost money "Cost" default=0
+  used text "What was used"
+  notes long "Notes"
+
+entity ag_harvest "Harvest sale" title=season date=sold_on
+  season ref(ag_season) "Season" required
+  buyer ref(party_customer) "Buyer"
+  quantity decimal "Quantity (kg)" required
+  rate money "Rate per kg" required
+  amount formula(round(quantity * rate, 2)) "Amount" money
+  sold_on date "Date" default=today
+
+entity ag_machine "Machine" title=name
+  name text "Name" required
+  kind select(Tractor|Harvester|Pump|Sprayer|Tiller) "Kind"
+  service_due date "Service due"
+  status status(Available|In use|Repair)
+
+entity ag_problem "Crop problem" title=what
+  season ref(ag_season) "Season" required
+  what text "What do you see?" required
+  photo image "Photo"
+  details long "Details"
+  advice html "Advice given"
+  status status(Reported|Advised|Solved)
+
+entity ag_produce "Produce for sale" "Produce for sale" title=name public path=produce submit=authenticated owner cta="Sell your produce"
+  name text "Produce" required
+  quantity decimal "Quantity (kg)" required
+  price money "Price per kg" required
+  village text "Village" required
+  photo image "Photo"
+  status status(Available|Sold)
+
+rule "Add cost" on ag_work when created() do add season.spent cost
+rule "Add income" on ag_harvest when created() do add season.earned amount ; post "Sales" dr "Cash" amount cr "Sales" amount
+kpi "Growing now" count ag_season where status = 'Growing'
+kpi "Spent" sum ag_season.spent
+kpi "Earned" sum ag_season.earned
+kpi "Problems open" count ag_problem where status = 'Reported'
+chart "Profit by crop" ag_season by crop sum profit
+chart "Cost by kind of work" ag_work by kind sum cost
+role "Field officer" view,create,edit: ag_farm, ag_plot, ag_season, ag_work, ag_harvest, ag_problem, ag_machine
+ai "What could this be" on ag_problem "List likely causes of this crop problem, how to tell them apart in the field, and safe first steps. Say to confirm with the local agriculture officer before using any chemical."
+seed ag_farm _demo=1|name=Kaveri farm|farmer=Murugan|village=Thiruvaiyaru|acres=6|water=Canal
+seed ag_plot _demo=1|name=North field|farm=Kaveri farm|acres=3|soil=Alluvial
+seed ag_season _demo=1|crop=Paddy|variety=CR 1009|plot=North field|sown=today-40|harvest_due=today+80|status=Growing
+seed ag_work _demo=1|season=Paddy|kind=Sowing|workers=8|cost=6400 ; _demo=1|season=Paddy|kind=Fertiliser|workers=2|cost=3800|used=Urea
+seed ag_produce _demo=1|name=Fresh turmeric|quantity=300|price=95|village=Erode
+
+entity ag_input "Seed, fertiliser or spray" "Seeds, fertilisers and sprays" title=name
+  name text "Name" required
+  kind select(Seed|Fertiliser|Pesticide|Fuel|Feed) "Kind" required
+  unit select(Kg|Litre|Bag|Packet) "Unit" default=Kg
+  stock decimal "In stock" default=0
+  cost money "Cost per unit" default=0
+  expiry date "Expiry"
+
+entity ag_use "Input used" "Inputs used" title=input date=day
+  season ref(ag_season) "Season" required
+  input ref(ag_input) "What" required
+  qty decimal "Quantity" required
+  day date "Day" default=today
+  cost formula(round(qty * input.cost, 2)) "Cost" money
+
+entity ag_worker "Farm worker" title=name
+  name text "Name" required
+  phone phone "Phone"
+  wage money "Wage per day" required
+  days_worked decimal "Days worked" default=0
+  paid money "Paid" default=0
+  owed formula(days_worked * wage - paid) "Owed" money
+
+entity ag_animal "Livestock" "Livestock" title=tag
+  tag text "Tag number" required unique
+  kind select(Cow|Buffalo|Goat|Sheep|Poultry) "Kind" required
+  breed text "Breed"
+  born date "Born"
+  vaccine_due date "Vaccine due"
+  status status(Healthy|Sick|Sold|Died)
+
+entity ag_milk "Milk record" title=animal date=day
+  animal ref(ag_animal) "Animal" required
+  day date "Day" default=today
+  morning decimal "Morning (litres)" default=0
+  evening decimal "Evening (litres)" default=0
+  total formula(morning + evening) "Total (litres)"
+
+entity ag_soil "Soil test" title=plot date=tested_on
+  plot ref(ag_plot) "Plot" required
+  tested_on date "Date" default=today
+  ph decimal "pH"
+  nitrogen decimal "Nitrogen (kg/ha)"
+  phosphorus decimal "Phosphorus (kg/ha)"
+  potassium decimal "Potassium (kg/ha)"
+  advice html "Advice"
+  report file "Report"
+
+entity ag_scheme "Subsidy or loan" "Subsidies and loans" title=name date=due
+  name text "Scheme or bank" required
+  farm ref(ag_farm) "Farm"
+  amount money "Amount" required
+  applied_on date "Applied" default=today
+  due date "Repay by"
+  status status(Applied|Approved|Received|Repaid|Rejected)
+
+rule "Use input" on ag_use when created() do require input.stock >= qty "Only {input.stock} left." ; add input.stock -qty ; add season.spent cost
+kpi "Milk today (litres)" sum ag_milk.total where day = today
+report "Profit by season" ag_season columns crop,plot,sown,spent,earned,profit,status sum spent,earned,profit
+report "Cost by kind of work" ag_work by kind sum workers,cost
+report "Inputs used" ag_use by input sum qty,cost
+report "Harvest sales" ag_harvest columns sold_on,season,buyer,quantity,rate,amount sum quantity,amount
+report "Sales by buyer" ag_harvest by buyer sum quantity,amount
+report "Milk by animal" ag_milk by animal sum morning,evening,total
+report "Wages owed" ag_worker columns name,days_worked,wage,paid,owed sum paid,owed
+report "Inputs in stock" ag_input columns name,kind,stock,unit,cost,expiry
+
+# ---- working screens
+screen "Today" todo items="Harvest coming up: ag_season where status = 'Growing' and harvest_due <= week; Problems reported: ag_problem where status = 'Reported'; Vaccines due: ag_animal where vaccine_due <= week; Sick animals: ag_animal where status = 'Sick'; Machines to service: ag_machine where service_due <= week; Inputs expiring: ag_input where expiry < soon; Schemes due: ag_scheme where due <= soon and status = 'Applied'" about="Fields, animals and machines that need you"
+screen "Crop calendar" gantt of=ag_season start=sown end=harvest_due by=plot months=8 about="Sowing to harvest on every plot"
+screen "Season file" profile of=ag_season show=crop,variety,plot,sown,harvest_due,spent,earned,profit about="Work, inputs, problems and income of one crop"
+screen "Milk register" register of=ag_animal into=ag_milk link=animal date=day cells=morning,evening where="status = 'Healthy'" show=breed about="Morning and evening for every animal"
+screen "Profit by crop" pivot of=ag_season rows=crop cols=status sum=profit about="What each crop brought in"
+screen "Costs by work" pivot of=ag_work rows=kind cols=day sum=cost about="Month by month"
+screen "Machines" map of=ag_machine group=kind show=service_due about="Free, in use or in repair"
+screen "Crop problems" flow of=ag_problem states="Reported>Advised>Solved" show=season,details,advice about="From report to cure"
+screen "Produce market" find of=ag_produce facets=village range=price,quantity show=quantity,price,village about="What farmers are selling"
+screen "Land and seed calculator" tool name=land about="Acres, cents, guntas, and seed needed"
+action "Record harvest" on=ag_season make=ag_harvest set="season = id; sold_on = today()" then="status = 'Harvested'" when="status = 'Growing'"
+action "Report a problem" on=ag_season make=ag_problem set="season = id; what = 'Describe the problem'" when="status = 'Growing'"
+
+# ---- roles, reminders and samples
+role "Field officer" view,create,edit: ag_produce, ag_input, ag_use, ag_worker, ag_animal, ag_milk, ag_soil, ag_scheme
+role "Farm accountant" view: ag_farm, ag_plot, ag_season, ag_work, ag_harvest, ag_input, ag_use; view,create,edit: ag_worker, ag_scheme
+seed ag_harvest _demo=1|season=Paddy|quantity=40|rate=2200|sold_on=today-2
+seed ag_machine _demo=1|name=Tractor 45 HP|kind=Tractor|service_due=today+6 ; _demo=1|name=Power sprayer|kind=Sprayer|status=In use
+seed ag_problem _demo=1|season=Paddy|what=Leaf folder|details=White streaks on leaves in the north corner.
+seed ag_input _demo=1|name=Urea|kind=Fertiliser|unit=Bag|stock=12|cost=270|expiry=today+200 ; _demo=1|name=Paddy seed CR 1009|kind=Seed|unit=Kg|stock=60|cost=42|expiry=today+90
+seed ag_worker _demo=1|name=Kannan|phone=9840080001|wage=650|days_worked=12|paid=5000
+seed ag_animal _demo=1|tag=C-01|kind=Cow|breed=Jersey|born=today-1400|vaccine_due=today+4 ; _demo=1|tag=C-02|kind=Cow|breed=Gir|born=today-1100|vaccine_due=today+60
+seed ag_milk _demo=1|animal=C-01|day=today-1|morning=7.5|evening=6 ; _demo=1|animal=C-02|day=today-1|morning=5|evening=4.5
+seed ag_scheme _demo=1|name=Crop insurance|farm=Kaveri farm|amount=18000|applied_on=today-20|due=today+15

@@ -1,0 +1,11 @@
+/* Made from karsh_conference.scss. Change that file, not this one. */
+.mod-karsh_conference{--mod-accent: #8a3b12;--mod-call: #0b5c74;}
+.mod-karsh_conference .mod-tagline{margin: 0 0 1rem;color: #8a3b12;font-weight: 600;}
+.mod-karsh_conference h2.section{text-decoration: underline;text-decoration-color: #8a3b12;text-decoration-thickness: 2px;text-underline-offset: .35em;}
+.mod-karsh_conference.mod-dashboard .launch a:hover{border-color: #8a3b12;}
+.mod-karsh_conference.mod-list tbody tr:hover{outline: 1px solid #8a3b12;outline-offset: -1px;}
+.mod-karsh_conference.mod-form :is(input, select, textarea):focus-visible{outline-color: #8a3b12;}
+@media (prefers-color-scheme: dark){.mod-karsh_conference .mod-tagline{color: inherit;}
+}
+@media print{.mod-karsh_conference .mod-tagline{display: none;}
+}

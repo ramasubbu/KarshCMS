@@ -135,6 +135,7 @@ public static class Themes
         c.Http.Response.StatusCode = status;
         c.Http.Response.ContentType = "text/html; charset=utf-8";
         if (p.Bare) { await c.Http.Response.WriteAsync(p.Body); return; }
+        p = await ModuleFiles.Dress(c, p);
         if (p.NodeType != "") c.PageType = p.NodeType; if (p.Tabs.Count > 0 || p.Actions != "") c.NoCache = true;
         var admin = p.Admin || c.Path.Split('/')[0] is "admin" or "app" or "record";
         var html = admin ? await AdminShell.Render(c, p) : await Public(c, p);

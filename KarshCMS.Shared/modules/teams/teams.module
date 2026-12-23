@@ -1,0 +1,179 @@
+# Team Workspace: record types, rules, reports, screens and roles. Its name and files are in teams.info.
+
+entity tw_team "Team" title=name
+  name text "Name" required
+  about html "What it's for"
+
+entity tw_task "Task" title=name date=due
+  name text "Task" required
+  team ref(tw_team) "Team"
+  person user "Who" default=me
+  due date "Due"
+  details html "Details"
+  status status(To do|In progress|Done)
+
+entity tw_file "Shared file" title=name
+  name text "Name" required
+  team ref(tw_team) "Team"
+  file file "File" required
+
+kpi "Tasks open" count tw_task where status != 'Done'
+kpi "Messages" count rt_message
+chart "Tasks by state" tw_task by status
+role "Team member" view,create,edit: tw_task, tw_file; view: tw_team
+ai "Break it into steps" on tw_task "Break this task into a short checklist of concrete steps."
+seed tw_team _demo=1|name=Everyone
+seed rt_channel _demo=1|name=general|kind=Open
+seed tw_task _demo=1|name=Set up your first channel|team=Everyone|due=today+2
+
+entity tw_meeting "Team meeting" title=name date=starts
+  name text "Name" required
+  team ref(tw_team) "Team"
+  starts datetime "Starts" required
+  minutes int "Minutes" default=30
+  agenda html "Agenda"
+  notes html "Notes"
+  status status(Planned|Held|Cancelled)
+
+entity tw_wiki "Wiki page" title=name
+  name text "Title" required
+  team ref(tw_team) "Team"
+  body html "Text" required
+
+entity tw_goal "Goal" title=name date=due
+  name text "Goal" required
+  team ref(tw_team) "Team"
+  owner_user user "Owner" default=me
+  progress percent "Progress" default=0
+  due date "Due"
+  status status(On track|At risk|Behind|Done)
+
+entity tw_approval "Approval request" title=name
+  name text "What needs approval" required
+  approver user "Who approves" required
+  details html "Details"
+  file file "File"
+  answer long "Answer"
+  status status(Waiting|Approved|Rejected)
+
+entity tw_leave "Time away" "Time away" title=person date=starts
+  person user "Who" default=me
+  starts date "From" required
+  ends date "To" required
+  reason text "Reason"
+
+entity tw_poll "Poll" title=question
+  question text "Question" required
+  choices long "Choices, one per line" required
+  results long "Results"
+  ends date "Closes"
+
+rule "Decision needs a note" on tw_approval when becomes('status','Rejected') do require answer != '' "Write why before you reject it."
+kpi "Approvals waiting" count tw_approval where status = 'Waiting'
+ai "Write the agenda" on tw_meeting "Write a short agenda with timings that fits the meeting length."
+report "Tasks by person" tw_task by person
+report "Tasks by team" tw_task by team
+report "Goals" tw_goal columns name,team,owner_user,progress,due,status
+report "Meetings" tw_meeting columns starts,name,team,minutes,status sum minutes
+
+# ---- working screens
+screen "My day" todo items="Tasks due: tw_task where status != 'Done' and due <= today; Approvals waiting: tw_approval where status = 'Waiting'; Meetings to come: tw_meeting where status = 'Planned' and starts >= today; Goals at risk: tw_goal where status = 'At risk'; Polls open: tw_poll where ends >= today" about="Tasks, approvals and meetings"
+screen "Task board" flow of=tw_task by=team states="To do>In progress>Done" show=person,due,team about="By team and stage"
+screen "Approvals" flow of=tw_approval states="Waiting>Approved" skip=Rejected show=approver,details,answer about="Decide with a note"
+screen "Goals" rank of=tw_goal value=progress name=name show=team,owner_user,due,status pass=100 about="Progress of every goal"
+screen "Team page" profile of=tw_team show=about about="Tasks, files, wiki and meetings of a team"
+screen "Time away" gantt of=tw_leave start=starts end=ends by=person months=2 about="Who is off, and when"
+screen "Meeting day" schedule of=tw_meeting by=team time=starts minutes=minutes show=status from=8 to=20 about="Teams side by side"
+screen "Work by person" pivot of=tw_task rows=person cols=status about="Who has how much"
+action "Follow-up task" on=tw_meeting make=tw_task set="name = 'Follow up: ' + name; team = team; due = adddays(today(), 3)"
+
+# ---- roles, reminders and samples
+role "Team member" view,create,edit: tw_meeting, tw_wiki, tw_goal, tw_approval, tw_leave, tw_poll
+seed tw_meeting _demo=1|name=Weekly review|team=Everyone|starts=today+1|minutes=30
+seed tw_wiki _demo=1|name=How we work|team=Everyone|body=Write decisions here so nobody has to ask twice.
+seed tw_goal _demo=1|name=Reply to every customer in an hour|team=Everyone|progress=60|due=today+40
+seed tw_poll _demo=1|question=Where shall we go for the team lunch?|choices=Seafood place\nVegetarian meals\nPizza|ends=today+4
+
+# ---- complete product
+entity tw_project "Project" title=name date=starts group="Work"
+  name text "Name" required
+  team ref(tw_team) "Team"
+  lead user "Lead" default=me
+  starts date "Starts" default=today
+  ends date "Ends"
+  about html "What we want"
+  tasks int "Tasks" readonly default=0
+  finished int "Finished" readonly default=0
+  progress formula(if(tasks > 0, round(finished / tasks * 100, 0), 0)) "Progress %"
+  status status(Planned|Active|On hold|Finished)
+extend tw_task
+  project ref(tw_project) "Project"
+  priority select(Low|Normal|High|Urgent) "Priority" default=Normal
+  estimate decimal "Hours planned" default=0
+  spent decimal "Hours spent" readonly default=0
+  blocked_by text "Waiting for"
+entity tw_check "Checklist item" "Checklist" parent=tw_task
+  what text "Step" required
+  done bool "Done"
+entity tw_time "Time entry" "Time entries" title=task+day date=day group="Work"
+  task ref(tw_task) "Task" required
+  person user "Who" default=me
+  day date "Day" default=today
+  hours decimal "Hours" required
+  note text "What was done"
+entity tw_member "Team member" title=person+team group="Teams"
+  person user "Person" required
+  team ref(tw_team) "Team" required
+  job text "Role in the team"
+  lead bool "Leads the team"
+extend tw_approval
+  asked_by user "Asked by" default=me
+  kind select(General|Leave|Purchase|Document|Expense) "Kind" default=General
+  amount money "Amount" default=0
+  decided_on date "Decided" readonly
+extend tw_leave
+  approver user "Who approves"
+  days_away formula(days(starts, ends) + 1) "Days"
+  status status(Asked|Approved|Rejected)
+entity tw_announce "Announcement" title=name date=day comments group="Teams"
+  name text "Title" required
+  team ref(tw_team) "Team"
+  day date "Date" default=today
+  body html "Text" required
+  important bool "Important"
+entity tw_risk "Risk or issue" "Risks and issues" title=name group="Work"
+  name text "What could go wrong" required
+  project ref(tw_project) "Project" required
+  chance select(Low|Medium|High) "Chance" default=Medium
+  harm select(Low|Medium|High) "Harm" default=Medium
+  plan long "What we'll do"
+  person user "Who watches it" default=me
+  status status(Open|Handled|Closed)
+rule "Count new tasks" on tw_task when created() and project > 0 do add project.tasks 1
+rule "Count finished tasks" on tw_task when becomes('status','Done') and project > 0 do add project.finished 1
+rule "Task opened again" on tw_task when changed('status') and not created() and status = 'To do' and project > 0 and project.finished > 0 do add project.finished -1
+rule "Hours on the task" on tw_time when created() do require hours > 0 and hours <= 24 "Enter between 0 and 24 hours." ; add task.spent hours
+rule "Hours taken back" on tw_time when deleted() do add task.spent -hours
+rule "Tell who asked" on tw_approval when becomes('status','Approved') do set decided_on = today() ; notify asked_by "Approved: {name}"
+rule "Tell who asked, no" on tw_approval when becomes('status','Rejected') do set decided_on = today() ; notify asked_by "Not approved: {name}"
+rule "Leave order" on tw_leave when not deleted() do require days(starts, ends) >= 0 "The last day can't be before the first day."
+rule "Leave answered" on tw_leave when changed('status') and status != 'Asked' do notify person "Your time away from {starts} is {status}."
+rule "Goal reached" on tw_goal when changed('progress') and progress >= 100 do set status = 'Done'
+rule "Finish a project" on tw_project when becomes('status','Finished') do require finished >= tasks "Some tasks aren't done yet."
+action "Add a task" on=tw_project make=tw_task set="project = id; team = team; due = ends"
+action "Log my hours" on=tw_task make=tw_time set="task = id; hours = 1"
+action "Ask for approval" on=tw_file make=tw_approval set="name = 'Please approve ' + name; file = file; kind = 'Document'"
+action "Book a review" on=tw_project make=tw_meeting set="name = 'Review: ' + name; team = team; starts = text(tomorrow()) + 'T10:00'"
+screen "Projects" gantt of=tw_project start=starts end=ends by=team about="All projects on one line"
+screen "Project file" profile of=tw_project show=lead,status,progress,ends about="Tasks, risks and dates of one project"
+screen "My hours" register of=tw_task into=tw_time link=task date=day cells=hours,note about="Fill in the day in one go"
+screen "Hours by person" pivot of=tw_time rows=person cols=day sum=hours about="Where the time goes"
+screen "Risks" flow of=tw_risk states="Open>Handled>Closed" show=project,chance,harm about="What needs watching"
+report "Time sheet" tw_time columns person,task,day,hours,note sum hours
+report "Projects" tw_project columns name,team,lead,ends,tasks,finished,progress,status
+report "Overdue tasks" tw_task columns name,person,due,priority,status where status != 'Done' and due < today
+kpi "Overdue tasks" count tw_task where status != 'Done' and due < today
+kpi "Active projects" count tw_project where status = 'Active'
+role "Team member" view,create,edit: tw_project, tw_task, tw_check, tw_time, tw_announce, tw_risk; view: tw_member
+seed tw_project _demo=1|name=New price list|team=Everyone|status=Active|ends=today+30
+seed tw_announce _demo=1|name=Welcome to the workspace|team=Everyone|body=Use chat for quick questions and tasks for anything that needs doing.

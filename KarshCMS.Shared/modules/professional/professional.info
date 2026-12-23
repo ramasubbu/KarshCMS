@@ -1,0 +1,32 @@
+; Professional Network
+name = Professional Network
+description = Work profiles, connections, posts, company pages, recommendations and jobs, in the style of LinkedIn.
+package = Social
+version = 1.0
+core = 7.x
+tagline = Your work, your network, your next step.
+home = feed
+dependencies[] = social
+dependencies[] = realtime
+features[] = feed
+features[] = chat
+
+stylesheets[all][] = css/professional.css
+scripts[] = js/professional.js
+
+files[] = professional.module
+files[] = scss/professional.scss
+files[] = templates/dashboard.tpl.html
+files[] = templates/list.tpl.html
+files[] = templates/record.tpl.html
+files[] = templates/form.tpl.html
+files[] = templates/import.tpl.html
+files[] = templates/reports.tpl.html
+files[] = templates/report.tpl.html
+files[] = templates/screen.tpl.html
+files[] = templates/settings.tpl.html
+files[] = templates/setup.tpl.html
+files[] = templates/public-list.tpl.html
+files[] = templates/public-record.tpl.html
+
+configure = app/professional/settings

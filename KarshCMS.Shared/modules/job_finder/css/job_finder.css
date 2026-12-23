@@ -1,0 +1,11 @@
+/* Made from job_finder.scss. Change that file, not this one. */
+.mod-job_finder{--mod-accent: #5b3a8c;--mod-call: #b25a00;}
+.mod-job_finder .mod-tagline{margin: 0 0 1rem;color: #5b3a8c;font-weight: 600;}
+.mod-job_finder h2.section{text-decoration: underline;text-decoration-color: #5b3a8c;text-decoration-thickness: 2px;text-underline-offset: .35em;}
+.mod-job_finder.mod-dashboard .launch a:hover{border-color: #5b3a8c;}
+.mod-job_finder.mod-list tbody tr:hover{outline: 1px solid #5b3a8c;outline-offset: -1px;}
+.mod-job_finder.mod-form :is(input, select, textarea):focus-visible{outline-color: #5b3a8c;}
+@media (prefers-color-scheme: dark){.mod-job_finder .mod-tagline{color: inherit;}
+}
+@media print{.mod-job_finder .mod-tagline{display: none;}
+}

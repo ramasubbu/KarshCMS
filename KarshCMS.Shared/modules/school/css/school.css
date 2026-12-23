@@ -1,0 +1,11 @@
+/* Made from school.scss. Change that file, not this one. */
+.mod-school{--mod-accent: #1b5f9c;--mod-call: #b5341a;}
+.mod-school .mod-tagline{margin: 0 0 1rem;color: #1b5f9c;font-weight: 600;}
+.mod-school h2.section{text-decoration: underline;text-decoration-color: #1b5f9c;text-decoration-thickness: 2px;text-underline-offset: .35em;}
+.mod-school.mod-dashboard .launch a:hover{border-color: #1b5f9c;}
+.mod-school.mod-list tbody tr:hover{outline: 1px solid #1b5f9c;outline-offset: -1px;}
+.mod-school.mod-form :is(input, select, textarea):focus-visible{outline-color: #1b5f9c;}
+@media (prefers-color-scheme: dark){.mod-school .mod-tagline{color: inherit;}
+}
+@media print{.mod-school .mod-tagline{display: none;}
+}

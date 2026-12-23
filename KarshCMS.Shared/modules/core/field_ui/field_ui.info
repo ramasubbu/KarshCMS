@@ -1,0 +1,8 @@
+; Field UI
+name = Field UI
+description = Screens for managing fields and their display.
+package = Core
+version = 7.1
+core = 7.x
+dependencies[] = field
+configure = admin/reports/fields

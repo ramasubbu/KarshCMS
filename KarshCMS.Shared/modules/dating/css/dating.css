@@ -1,0 +1,11 @@
+/* Made from dating.scss. Change that file, not this one. */
+.mod-dating{--mod-accent: #b8244f;--mod-call: #ffffff;}
+.mod-dating .mod-tagline{margin: 0 0 1rem;color: #b8244f;font-weight: 600;}
+.mod-dating h2.section{text-decoration: underline;text-decoration-color: #b8244f;text-decoration-thickness: 2px;text-underline-offset: .35em;}
+.mod-dating.mod-dashboard .launch a:hover{border-color: #b8244f;}
+.mod-dating.mod-list tbody tr:hover{outline: 1px solid #b8244f;outline-offset: -1px;}
+.mod-dating.mod-form :is(input, select, textarea):focus-visible{outline-color: #b8244f;}
+@media (prefers-color-scheme: dark){.mod-dating .mod-tagline{color: inherit;}
+}
+@media print{.mod-dating .mod-tagline{display: none;}
+}

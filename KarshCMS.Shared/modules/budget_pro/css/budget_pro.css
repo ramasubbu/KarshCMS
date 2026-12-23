@@ -1,0 +1,11 @@
+/* Made from budget_pro.scss. Change that file, not this one. */
+.mod-budget_pro{--mod-accent: #16457f;--mod-call: #c4391b;}
+.mod-budget_pro .mod-tagline{margin: 0 0 1rem;color: #16457f;font-weight: 600;}
+.mod-budget_pro h2.section{text-decoration: underline;text-decoration-color: #16457f;text-decoration-thickness: 2px;text-underline-offset: .35em;}
+.mod-budget_pro.mod-dashboard .launch a:hover{border-color: #16457f;}
+.mod-budget_pro.mod-list tbody tr:hover{outline: 1px solid #16457f;outline-offset: -1px;}
+.mod-budget_pro.mod-form :is(input, select, textarea):focus-visible{outline-color: #16457f;}
+@media (prefers-color-scheme: dark){.mod-budget_pro .mod-tagline{color: inherit;}
+}
+@media print{.mod-budget_pro .mod-tagline{display: none;}
+}

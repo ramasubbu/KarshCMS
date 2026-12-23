@@ -1,0 +1,7 @@
+; Content translation
+name = Content translation
+description = Lets content be translated into different languages.
+package = Core
+version = 7.1
+core = 7.x
+dependencies[] = locale

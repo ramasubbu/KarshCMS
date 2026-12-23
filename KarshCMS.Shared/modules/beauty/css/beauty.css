@@ -1,0 +1,11 @@
+/* Made from beauty.scss. Change that file, not this one. */
+.mod-beauty{--mod-accent: #7d1f49;--mod-call: #7d1f49;}
+.mod-beauty .mod-tagline{margin: 0 0 1rem;color: #7d1f49;font-weight: 600;}
+.mod-beauty h2.section{text-decoration: underline;text-decoration-color: #7d1f49;text-decoration-thickness: 2px;text-underline-offset: .35em;}
+.mod-beauty.mod-dashboard .launch a:hover{border-color: #7d1f49;}
+.mod-beauty.mod-list tbody tr:hover{outline: 1px solid #7d1f49;outline-offset: -1px;}
+.mod-beauty.mod-form :is(input, select, textarea):focus-visible{outline-color: #7d1f49;}
+@media (prefers-color-scheme: dark){.mod-beauty .mod-tagline{color: inherit;}
+}
+@media print{.mod-beauty .mod-tagline{display: none;}
+}

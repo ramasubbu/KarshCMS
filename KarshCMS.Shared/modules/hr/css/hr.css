@@ -1,0 +1,11 @@
+/* Made from hr.scss. Change that file, not this one. */
+.mod-hr{--mod-accent: #1f4a8a;--mod-call: #1b2a4a;}
+.mod-hr .mod-tagline{margin: 0 0 1rem;color: #1f4a8a;font-weight: 600;}
+.mod-hr h2.section{text-decoration: underline;text-decoration-color: #1f4a8a;text-decoration-thickness: 2px;text-underline-offset: .35em;}
+.mod-hr.mod-dashboard .launch a:hover{border-color: #1f4a8a;}
+.mod-hr.mod-list tbody tr:hover{outline: 1px solid #1f4a8a;outline-offset: -1px;}
+.mod-hr.mod-form :is(input, select, textarea):focus-visible{outline-color: #1f4a8a;}
+@media (prefers-color-scheme: dark){.mod-hr .mod-tagline{color: inherit;}
+}
+@media print{.mod-hr .mod-tagline{display: none;}
+}

@@ -1,0 +1,28 @@
+; Pharmacy
+name = Pharmacy
+description = Medicines with batches and expiry, purchases, prescription sales, GST bills and schedule H records.
+package = Health
+version = 1.0
+core = 7.x
+tagline = Right medicine, right batch, before it expires.
+dependencies[] = party
+
+stylesheets[all][] = css/pharmacy.css
+scripts[] = js/pharmacy.js
+
+files[] = pharmacy.module
+files[] = scss/pharmacy.scss
+files[] = templates/dashboard.tpl.html
+files[] = templates/list.tpl.html
+files[] = templates/record.tpl.html
+files[] = templates/form.tpl.html
+files[] = templates/import.tpl.html
+files[] = templates/reports.tpl.html
+files[] = templates/report.tpl.html
+files[] = templates/screen.tpl.html
+files[] = templates/settings.tpl.html
+files[] = templates/setup.tpl.html
+files[] = templates/public-list.tpl.html
+files[] = templates/public-record.tpl.html
+
+configure = app/pharmacy/settings

@@ -1,6 +1,25 @@
 # Writing a KarshCMS app
 
-An app is one text file, `modules/<name>.module`. Installing it creates the tables, forms, lists, boards, calendars, dashboards, roles, REST API and AI actions. Lines that start with a space belong to the entity above them.
+Each module has its own folder, as in Drupal 7:
+
+```
+modules/crm/
+  crm.info                    name, description, package, dependencies, style sheets, scripts
+  crm.module                  record types, rules, reports, screens and roles
+  templates/*.tpl.html        one template for each kind of page
+  scss/crm.scss               the source of css/crm.css, which is made again when this file changes
+  css/crm.css
+  js/crm.js
+  app/                        only for products with a complete application, see APPS.md
+```
+
+Turning it on creates the tables, forms, lists, boards, calendars, dashboards, roles, REST API and AI actions. In `.module`, lines that start with a space belong to the entity above them.
+
+**Templates.** `dashboard`, `list`, `record`, `form`, `import`, `reports`, `report`, `screen`, `settings`, `setup`, `public-list` and `public-record`. For one record type, add a file that starts with its name, such as `crm_lead--list.tpl.html`; for one screen `screen--today.tpl.html`. Available: `{{{ content }}}`, `{{ title }}`, `{{ module.title }}`, `{{ module.tagline }}`, `{{ entity.label }}`, `{{ user.name }}`, `{{ part }}`, with `{% if %}` and `{% for %}`.
+
+**SCSS.** Variables, nesting, `&`, `@media`, `@mixin`, `@include` and `@import` work. Clear the cache after a change so browsers load it again.
+
+A module made in the browser is one file that starts with `name:`, `package:`, `description:` and `depends:` lines; that still works.
 
 ```
 name: Library
@@ -125,4 +144,4 @@ Call `Map()` from `Core/Host.cs`. It then works on the web and in the phone and 
 
 ## Modules made from your own projects
 
-`modules/projects` holds one module for each project of the Karsh folder. Table names are the site's prefix, then a short name of at most five letters, then the table: `cms_kcrm_leads`. Turning a module on makes the tables that are missing and keeps those that exist. Turning it off hides its pages and keeps its tables. People are KarshCMS accounts: a project's own user, role and sign-in tables are not made, and columns that pointed to them are fields of type `user`.
+There is one module for each project of the Karsh folder, in the package "Karsh projects". Table names are the site's prefix, then a short name of at most five letters, then the table: `cms_kcrm_leads`. Turning a module on makes the tables that are missing and keeps those that exist. Turning it off hides its pages and keeps its tables. People are KarshCMS accounts: a project's own user, role and sign-in tables are not made, and columns that pointed to them are fields of type `user`.

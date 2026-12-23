@@ -1,0 +1,5 @@
+# Lakshmi Beauty Parlour: record types, rules, reports, screens and roles. Its name and files are in lakshmi_parlour.info.
+
+# The application keeps its own tables, pages and reports: see modules/apps and docs/APPS.md.
+role "Lakshmi Beauty Parlour manager" view: *
+role "Lakshmi Beauty Parlour staff" view: *
