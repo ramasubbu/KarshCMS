@@ -295,9 +295,9 @@ public static class Dialect
         // Texts are set aside first, so that nothing inside them is changed.
         var texts = new List<string>(); var s = Strings.Replace(sql, m => { if (m.Value[0] is '-' or '/') return " "; texts.Add(m.Value); return $"\u0001{texts.Count - 1}\u0002"; });
         var with = Regex.Matches(s, @"(?:\bWITH\s+(?:RECURSIVE\s+)?|,\s*)`?(\w+)`?\s*(?:\([^)]*\))?\s+AS\s*\(", I).Select(m => m.Groups[1].Value).ToHashSet(StringComparer.OrdinalIgnoreCase); var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        string Put(string n) { if (with.Contains(n) || n.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) || n.Equals("dual", StringComparison.OrdinalIgnoreCase) || n.Equals("select", StringComparison.OrdinalIgnoreCase)) return n; used.Add(n); return "`" + prefix + n + "`"; }
+        string Put(string n) { if (with.Contains(n) || n.Equals("dual", StringComparison.OrdinalIgnoreCase) || n.Equals("select", StringComparison.OrdinalIgnoreCase)) return n; used.Add(n); return "`\u0004" + prefix + n + "`"; } // the mark says: already done
         s = On.Replace(s, m => m.Groups[1].Value + Put(m.Groups[3].Value)); s = Into.Replace(s, m => m.Groups[1].Value + m.Groups[2].Value + Put(m.Groups[4].Value)); s = Names.Replace(s, m => m.Groups[1].Value + m.Groups[2].Value + Put(m.Groups[4].Value));
-        if (used.Count > 0) s = Regex.Replace(s, $@"(?<![\w.`])`?({string.Join("|", used.Select(Regex.Escape))})`?\.(?=[\w`*])", m => "`" + prefix + m.Groups[1].Value + "`.", I);
+        if (used.Count > 0) { s = Regex.Replace(s, $@"(?<![\w.`])`?({string.Join("|", used.Select(Regex.Escape))})`?\.(?=[\w`*])", m => "`" + prefix + m.Groups[1].Value + "`.", I); s = s.Replace("\u0004", ""); }
         s = Regex.Replace(s, @"\bCONSTRAINT\s+`?(\w+)`?", m => $"CONSTRAINT `{Short(prefix + m.Groups[1].Value)}`", I);
         s = Regex.Replace(s, @"`?\binformation_schema`?\s*\.\s*`?(tables|columns|statistics)`?", m => Schema(m.Groups[1].Value.ToLowerInvariant(), prefix, lite), I);
         if (lite) s = Lite(s, prefix, texts);
