@@ -1,0 +1,17 @@
+; Event list
+name = Event list
+description = Dates with a title and a place.
+group = Content
+icon = calendar
+live = items
+
+; What people fill in: field[key] = Label | type | options | help
+field[title] = Heading | text
+field[intro] = Introduction | area
+field[items] = Events | list
+field[items.date] = Date | date
+field[items.title] = Heading | text
+field[items.text] = Time and place | text
+field[items.link] = Opens | link
+
+sample = {"title": "Coming up", "intro": "", "items": [{"date": "2027-01-16", "title": "Open day", "text": "10 am, Main campus", "link": ""}, {"date": "2027-01-23", "title": "Parents' meeting", "text": "4 pm, Hall B", "link": ""}]}

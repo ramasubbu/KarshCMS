@@ -1,0 +1,17 @@
+; Gallery
+name = Gallery
+description = Pictures that open large.
+group = Content
+icon = gallery
+live = items
+
+; What people fill in: field[key] = Label | type | options | help
+field[title] = Heading | text
+field[intro] = Introduction | area
+field[items] = Pictures | list
+field[items.image] = Picture | image
+field[items.text] = Caption | text
+field[columns] = Columns | select | 2:2,3:3,4:4,5:5,6:6
+field[ratio] = Shape | select | 1/1:Square,4/3:Photo,16/9:Wide,3/4:Tall
+
+sample = {"title": "", "intro": "", "columns": "4", "ratio": "1/1", "items": [{"image": "/theme/_core/ph-1.svg", "text": ""}, {"image": "/theme/_core/ph-2.svg", "text": ""}, {"image": "/theme/_core/ph-3.svg", "text": ""}, {"image": "/theme/_core/ph-4.svg", "text": ""}]}

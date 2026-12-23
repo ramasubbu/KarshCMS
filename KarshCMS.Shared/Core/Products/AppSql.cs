@@ -40,7 +40,7 @@ public static class AppDatabase
                 {
                     var cols = await Columns(c, site.Db.Prefix + shortName + "_" + t); if (!cols.Contains("published") || !cols.Contains("alias")) continue;
                     var to = $"{site.Db.Prefix}{shortName}_{t}_old"; if ((await Columns(c, to)).Count > 0) to += Passwords.Random(2);
-                    await using var x = c.Raw.CreateCommand(); x.CommandText = $"ALTER TABLE `{site.Db.Prefix}{shortName}_{t}` RENAME TO `{to}`"; await x.ExecuteNonQueryAsync();
+                    await using var x = c.Raw.CreateCommand(); x.CommandText = $"ALTER TABLE `{site.Db.Prefix}{shortName}_{t}` RENAME TO `{to}`"; await x.ExecuteNonQueryAsync(); site.Db.Changed?.Invoke(x.CommandText);
                 }
             }
             await create(); Done[id] = true;
@@ -62,6 +62,8 @@ public sealed class MySqlConnection(string connectionString) : DbConnection
     private DbConnection? _in;
     internal DbConnection Raw => _in ?? throw new InvalidOperationException("The connection is closed.");
     internal bool Lite => _at.Site.Db.Kind == DbKind.Sqlite;
+    /// <summary>Changes to tables go into the site's schema script.</summary>
+    internal void Record(string sql) { if (SchemaScripts.Is(sql)) _at.Site.Db.Changed?.Invoke(sql); }
     internal string Text(string sql) => Dialect.Translate(sql, _at.Prefix, Lite);
 
     [AllowNull] public override string ConnectionString { get => connectionString; set { } }
@@ -188,7 +190,7 @@ public sealed class MySqlCommand : DbCommand
     public override async Task<int> ExecuteNonQueryAsync(CancellationToken stop)
     {
         await using var c = Make(); if (string.IsNullOrWhiteSpace(c.CommandText)) return 0;
-        try { var n = await c.ExecuteNonQueryAsync(stop); await After(c); return n; } catch (DbException e) when (e is not MySqlException) { throw new MySqlException(e); }
+        try { var n = await c.ExecuteNonQueryAsync(stop); Connection?.Record(c.CommandText); await After(c); return n; } catch (DbException e) when (e is not MySqlException) { throw new MySqlException(e); }
     }
     public override async Task<object?> ExecuteScalarAsync(CancellationToken stop)
     {

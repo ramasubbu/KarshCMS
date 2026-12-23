@@ -1,0 +1,18 @@
+; Picture banner
+name = Picture banner
+description = Text over a full picture or video.
+group = Banners
+icon = image
+
+; What people fill in: field[key] = Label | type | options | help
+field[title] = Heading | text
+field[text] = Text | area
+field[button] = Button | text
+field[link] = Button opens | link
+field[image] = Picture | image
+field[video] = Video behind the text (file) | file
+field[shade] = Darken the picture | range | 0-90
+field[height] = Height | select | 40:Low,60:Medium,80:Tall,100:Full screen
+field[align] = Align | select | start:Left,center:Centre,end:Right
+
+sample = {"title": "Fresh from the farm to your door", "text": "Order before 6 pm and get it tomorrow morning.", "button": "Order now", "link": "/shop", "image": "/theme/_core/ph-2.svg", "video": "", "shade": "45", "height": "60", "align": "center"}

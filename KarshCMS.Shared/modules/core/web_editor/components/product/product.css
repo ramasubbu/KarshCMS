@@ -1,0 +1,5 @@
+.ps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:2rem;align-items:center}
+.ps img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:var(--radius)}
+.ps h2{margin:.5rem 0;font-size:clamp(1.5rem,3vw,2.2rem)}
+.ps-p b{font-size:1.7rem}
+.ps s{color:var(--soft)}

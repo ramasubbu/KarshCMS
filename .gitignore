@@ -16,3 +16,6 @@ KarshCMS.Web/sites/
 # Set aside, safe to delete
 _to_delete/
 Claude outputs/
+
+run-web.log
+dist/

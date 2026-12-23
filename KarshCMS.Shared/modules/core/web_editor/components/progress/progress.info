@@ -1,0 +1,15 @@
+; Progress bars
+name = Progress bars
+description = How far along something is.
+group = Trust
+icon = bars
+live = items
+
+; What people fill in: field[key] = Label | type | options | help
+field[title] = Heading | text
+field[intro] = Introduction | area
+field[items] = Bars | list
+field[items.label] = Label | text
+field[items.value] = Percent | range | 0-100
+
+sample = {"title": "Funds raised", "intro": "", "items": [{"label": "New classrooms", "value": "72"}, {"label": "Library", "value": "45"}]}

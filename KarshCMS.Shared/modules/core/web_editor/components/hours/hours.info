@@ -1,0 +1,13 @@
+; Opening hours
+name = Opening hours
+description = Hours for each day, with "Open now".
+group = Contact
+icon = clock
+
+; What people fill in: field[key] = Label | type | options | help
+field[title] = Heading | text
+field[days] = Hours | lines |  | One per line, Monday first: 09:00-20:00. Write closed for a free day.
+field[open] = Text when open | text
+field[shut] = Text when closed | text
+
+sample = {"title": "Opening hours", "days": "09:00-20:00\n09:00-20:00\n09:00-20:00\n09:00-20:00\n09:00-20:00\n09:00-21:00\nclosed", "open": "Open now", "shut": "Closed now"}

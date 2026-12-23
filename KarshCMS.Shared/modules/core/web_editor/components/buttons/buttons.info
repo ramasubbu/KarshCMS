@@ -1,0 +1,15 @@
+; Buttons
+name = Buttons
+description = One or more buttons in a row.
+group = Basic
+icon = cursor
+
+; What people fill in: field[key] = Label | type | options | help
+field[items] = Buttons | list
+field[items.label] = Label | text
+field[items.link] = Opens | link
+field[items.look] = Look | select | primary:Filled,plain:Outline
+field[items.icon] = Icon | icon
+field[align] = Align | select | start:Left,center:Centre,end:Right
+
+sample = {"align": "start", "items": [{"label": "Get started", "link": "/user/register", "look": "primary", "icon": ""}, {"label": "Contact us", "link": "/contact", "look": "plain", "icon": ""}]}

@@ -1,0 +1,16 @@
+; Questions and answers
+name = Questions and answers
+description = Answers that open when clicked.
+group = Content
+icon = help
+live = items
+
+; What people fill in: field[key] = Label | type | options | help
+field[title] = Heading | text
+field[intro] = Introduction | area
+field[items] = Questions | list
+field[items.title] = Question | text
+field[items.text] = Answer | rich
+field[first] = Show the first answer | check
+
+sample = {"title": "Questions people ask", "intro": "", "first": "1", "items": [{"title": "How long does delivery take?", "text": "<p>One to three working days in Tamil Nadu, up to six elsewhere in India.</p>"}, {"title": "Can I return an item?", "text": "<p>Yes, within 7 days, unused and in its packing.</p>"}, {"title": "Do you give a GST invoice?", "text": "<p>Yes. Enter your GSTIN at checkout.</p>"}]}

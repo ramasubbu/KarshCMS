@@ -1,0 +1,10 @@
+; Embed code
+name = Embed code
+description = HTML from another service, such as a booking or chat widget.
+group = Basic
+icon = code
+
+; What people fill in: field[key] = Label | type | options | help
+field[code] = HTML code | code
+
+sample = {"code": "<p>Paste your code here.</p>"}

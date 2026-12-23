@@ -1,15 +1,6 @@
 <Solution>
+  <Folder Name="/Product applications/" />
   <Project Path="KarshCMS.Shared/KarshCMS.Shared.csproj" />
   <Project Path="KarshCMS.Web/KarshCMS.Web.csproj" />
   <Project Path="KarshCMS/KarshCMS.csproj" />
-  <Folder Name="/Product applications/">
-    <Project Path="KarshCMS.Shared/modules/karsh_crm/app/KarshCrm.Shared.csproj" />
-    <Project Path="KarshCMS.Shared/modules/karsh_erp/app/KarshErp.Shared.csproj" />
-    <Project Path="KarshCMS.Shared/modules/karsh_retailer/app/KarshRetailer.Shared.csproj" />
-    <Project Path="KarshCMS.Shared/modules/farm_tractor/app/FarmTractor.Shared.csproj" />
-    <Project Path="KarshCMS.Shared/modules/lakshmi_parlour/app/LakshmiBeautyParlour.Shared.csproj" />
-    <Project Path="KarshCMS.Shared/modules/karsh_resto/app/KarshResto.Shared.csproj" />
-    <Project Path="KarshCMS.Shared/modules/portfolio/app/RamPortfolio.csproj" />
-    <Project Path="KarshCMS.Shared/modules/video_player/app/BlazorAppVideoPlayer.csproj" />
-  </Folder>
 </Solution>

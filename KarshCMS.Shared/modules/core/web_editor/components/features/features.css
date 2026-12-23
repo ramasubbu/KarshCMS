@@ -1,0 +1,5 @@
+.ft{gap:1.75rem}
+.ft .ico{width:2rem;height:2rem;color:var(--accent)}
+.ft h3{margin:.6rem 0 .3rem;font-size:1.15rem}
+.ft p{margin:0 0 .5rem}
+.ft-card>div{padding:1.4rem;background:var(--paper);border:1px solid var(--line);border-radius:var(--radius)}

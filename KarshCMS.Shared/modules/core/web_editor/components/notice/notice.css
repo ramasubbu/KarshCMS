@@ -1,0 +1,4 @@
+.nt{display:grid;gap:.15rem;padding:.9rem 1.1rem;border-radius:var(--radius);background:var(--tint);color:var(--ink)}
+.nt-good{background:var(--good-bg);color:var(--good)}
+.nt-warn{background:var(--warn-bg);color:var(--warn)}
+.nt-bad{background:var(--bad-bg);color:var(--bad)}

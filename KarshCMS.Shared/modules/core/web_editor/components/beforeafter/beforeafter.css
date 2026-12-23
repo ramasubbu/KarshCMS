@@ -1,0 +1,7 @@
+.ba{position:relative;overflow:hidden;border-radius:var(--radius);aspect-ratio:16/9;--p:50%}
+.ba img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ba-b{clip-path:inset(0 calc(100% - var(--p)) 0 0)}
+.ba:after{content:"";position:absolute;inset-block:0;left:var(--p);width:3px;background:#fff;pointer-events:none}
+.ba span{position:absolute;bottom:.7rem;left:.7rem;background:#000a;color:#fff;padding:.15rem .6rem;border-radius:4px;font-size:.85rem}
+.ba span+span{left:auto;right:.7rem}
+.ba input{position:absolute;inset:0;width:100%!important;height:100%;opacity:0;cursor:ew-resize}

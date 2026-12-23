@@ -1,0 +1,6 @@
+.tl{list-style:none;margin:0;padding:0 0 0 1.5rem;border-inline-start:2px solid var(--line)}
+.tl li{position:relative;padding-bottom:1.6rem}
+.tl li:before{content:"";position:absolute;inset-inline-start:calc(-1.5rem - 7px);top:.4rem;width:12px;height:12px;border-radius:50%;background:var(--accent)}
+.tl b{color:var(--accent)}
+.tl h3{margin:.1rem 0}
+.tl p{margin:0}

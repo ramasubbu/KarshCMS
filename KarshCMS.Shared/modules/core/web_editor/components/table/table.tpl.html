@@ -1,0 +1,1 @@
+{% if title %}<h2 class="c-h" data-edit="title">{{ title }}</h2>{% endif %}<div class="table-wrap"><table class="table">{% for r in rows_grid %}<tr>{% for d in r.cells %}{% if r.head %}<th>{{ d }}</th>{% else %}<td>{{ d }}</td>{% endif %}{% endfor %}</tr>{% endfor %}</table></div>

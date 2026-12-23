@@ -1,0 +1,18 @@
+; Hero
+name = Hero
+description = A large opening banner with text beside a picture.
+group = Banners
+icon = layout
+
+; What people fill in: field[key] = Label | type | options | help
+field[over] = Small line above | text
+field[title] = Heading | text
+field[text] = Text | area
+field[button] = Button | text
+field[link] = Button opens | link
+field[button2] = Second button | text
+field[link2] = Second button opens | link
+field[image] = Picture | image
+field[side] = Picture side | select | right:Right,left:Left
+
+sample = {"over": "", "title": "Everything your business needs, in one place", "text": "Sell, bill, book and stay in touch with your customers from any device.", "button": "Get started", "link": "/user/register", "button2": "See how it works", "link2": "/about", "image": "/theme/_core/ph-1.svg", "side": "right"}

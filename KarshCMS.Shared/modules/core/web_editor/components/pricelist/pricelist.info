@@ -1,0 +1,17 @@
+; Price list
+name = Price list
+description = A menu or list of services with prices.
+group = Sell
+icon = list
+live = items
+
+; What people fill in: field[key] = Label | type | options | help
+field[title] = Heading | text
+field[intro] = Introduction | area
+field[items] = Lines | list
+field[items.title] = Name | text
+field[items.text] = About | text
+field[items.price] = Price | text
+field[columns] = Columns | select | 2:2,3:3,4:4,5:5,6:6
+
+sample = {"title": "Menu", "intro": "", "columns": "2", "items": [{"title": "Masala dosa", "text": "With sambar and two chutneys", "price": "₹90"}, {"title": "Idli, 2 pieces", "text": "Steamed fresh all morning", "price": "₹50"}, {"title": "Filter coffee", "text": "", "price": "₹35"}, {"title": "Mini meals", "text": "From 12 to 3 pm", "price": "₹140"}]}

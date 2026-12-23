@@ -1,0 +1,6 @@
+.cd{text-align:center}
+.cd h2{margin:0 0 .8rem}
+.cd-n{display:flex;justify-content:center;gap:.7rem;flex-wrap:wrap;min-height:5rem;font-size:1.1rem}
+.cd-n span{display:grid;min-width:84px;padding:.8rem;border-radius:var(--radius);background:var(--tint)}
+.cd-n b{font-size:2rem;line-height:1;font-variant-numeric:tabular-nums}
+.cd-n small{color:var(--soft)}

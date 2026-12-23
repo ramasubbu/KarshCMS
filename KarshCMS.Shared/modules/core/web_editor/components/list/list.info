@@ -1,0 +1,15 @@
+; Icon list
+name = Icon list
+description = Points with an icon in front.
+group = Basic
+icon = check
+
+; What people fill in: field[key] = Label | type | options | help
+field[title] = Heading | text
+field[intro] = Introduction | area
+field[items] = Points | list
+field[items.icon] = Icon | icon
+field[items.text] = Text | area
+field[columns] = Columns | select | 2:2,3:3,4:4,5:5,6:6
+
+sample = {"title": "", "intro": "", "columns": "2", "items": [{"icon": "check", "text": "Free delivery on every order"}, {"icon": "check", "text": "Easy returns within 7 days"}, {"icon": "check", "text": "Support on call and WhatsApp"}, {"icon": "check", "text": "Secure payment"}]}

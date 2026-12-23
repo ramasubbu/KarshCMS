@@ -1,0 +1,12 @@
+; Notice
+name = Notice
+description = A coloured message: information, success or a warning.
+group = Basic
+icon = bell
+
+; What people fill in: field[key] = Label | type | options | help
+field[kind] = Kind | select | info:Information,good:Good news,warn:Warning,bad:Problem
+field[title] = Heading | text
+field[text] = Text | area
+
+sample = {"kind": "info", "title": "Please note", "text": "Our office is closed on Sunday."}

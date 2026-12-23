@@ -1,0 +1,7 @@
+.ab{display:flex;gap:.6rem;flex-wrap:wrap}
+.ab a{flex:1 1 110px;display:grid;justify-items:center;gap:.25rem;padding:.8rem .5rem;border:1px solid var(--line);border-radius:var(--radius);background:var(--paper);color:var(--ink);text-decoration:none;font-weight:600}
+.ab a:hover{border-color:var(--accent)}
+.ab .ico{width:1.5rem;height:1.5rem;color:var(--accent)}
+@media(max-width:600px){.ab-s{position:fixed;inset:auto 0 0;z-index:28;gap:0;flex-wrap:nowrap;background:var(--paper);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.ab-s a{border:0;border-radius:0;flex:1;font-size:.85rem}
+}

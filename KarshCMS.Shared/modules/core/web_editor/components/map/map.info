@@ -1,0 +1,11 @@
+; Map
+name = Map
+description = A Google map of an address.
+group = Basic
+icon = pin
+
+; What people fill in: field[key] = Label | type | options | help
+field[address] = Address or place | text
+field[height] = Height in pixels | range | 200-700
+
+sample = {"address": "Chennai Central, Tamil Nadu", "height": "360"}

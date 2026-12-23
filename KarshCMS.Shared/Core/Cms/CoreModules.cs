@@ -88,6 +88,9 @@ link|Link|s|field||Web address, email and phone fields.
 entityreference|Entity reference|s|field||Fields that point to other content or to users.
 views|Views|s||admin/structure/views|Lists of content as pages, blocks and tables.
 +administer views|Administer views
+web_editor|Web editor|s|block|admin/structure/components|Edit any region of a page on the page itself, with ready-made and your own components.
++use web editor|Edit pages with the web editor
++administer components|Create, change and import components
 aggregator|Aggregator|||admin/config/services/aggregator|Collects news from other sites (RSS and Atom feeds).
 +administer news feeds|Administer news feeds
 +access news feeds|View news feeds
@@ -131,7 +134,7 @@ rest|REST API|||admin/config/services/rest|Lets other programs read and write re
         {
             if (line[0] == '+') { var p = line[1..].Split('|'); l[^1].Perms.Add((p[0], p[1])); continue; }
             var f = line.Split('|');
-            l.Add(new CoreModule { Name = f[0], Title = f[1], Required = f[2].Contains('r'), Standard = f[2] is "r" or "s", Depends = f[3].Split(',', StringSplitOptions.RemoveEmptyEntries), Configure = f[4], Description = f[5], Package = f[0] is "webform" or "views" or "date" or "link" or "entityreference" or "rules" or "connectors" or "currency" or "dashboards" or "rest" ? "Site building" : "Core" });
+            l.Add(new CoreModule { Name = f[0], Title = f[1], Required = f[2].Contains('r'), Standard = f[2] is "r" or "s", Depends = f[3].Split(',', StringSplitOptions.RemoveEmptyEntries), Configure = f[4], Description = f[5], Package = f[0] is "webform" or "views" or "date" or "link" or "entityreference" or "rules" or "connectors" or "currency" or "dashboards" or "rest" or "web_editor" ? "Site building" : "Core" });
         }
         return l;
     }
@@ -204,6 +207,9 @@ webform|webform_component|id:pk,form_id:int,parent:int,key_name,label,type,weigh
 webform|webform_emails|id:pk,form_id:int,recipient,subject,sender,body:text|form_id|Emails sent when a form is submitted.
 webform|webform_submissions|id:pk,form_id:int,uid:int,created:int,hostname,starred:int,notes:text|form_id,created|One row per submission.
 webform|webform_submitted_data|id:pk,submission:int,component:int,delta:int,data:text|submission|The answers.
+web_editor|component|id:pk,name,title,grp,icon,about:text,kind,html:text,css:text,js:text,fields:text,sample:text,uid:int,created:int,changed:int|name|Components made on this site.
+web_editor|layout_draft|id:pk,theme,uid:int,seq:int,cur:int,tag,changed:int,data:text|uid+theme|Unpublished changes of the web editor, one row for each step of undo.
+web_editor|layout_revision|id:pk,theme,uid:int,created:int,note,data:text|theme|The blocks as they were before each publishing.
 contact|contact|id:pk,category,recipients:text,reply:text,weight:int,selected:int||Contact form categories.
 aggregator|aggregator_feed|id:pk,title,url,refresh:int,checked:int,link,description:text||News feeds.
 aggregator|aggregator_item|id:pk,feed_id:int,title,link,author,description:text,created:int,guid|feed_id,guid|News items.

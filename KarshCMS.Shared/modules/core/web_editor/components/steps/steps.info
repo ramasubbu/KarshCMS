@@ -1,0 +1,14 @@
+; Steps
+name = Steps
+description = A process, step by step.
+group = Content
+icon = steps
+
+; What people fill in: field[key] = Label | type | options | help
+field[title] = Heading | text
+field[intro] = Introduction | area
+field[items] = Steps | list
+field[items.title] = Heading | text
+field[items.text] = Text | area
+
+sample = {"title": "How it works", "intro": "", "items": [{"title": "Tell us what you need", "text": "Send the form or call us."}, {"title": "Get a price", "text": "We reply the same day."}, {"title": "We do the work", "text": "You follow it from your account."}]}

@@ -1,0 +1,12 @@
+; Audio player
+name = Audio player
+description = A recording with a title.
+group = Basic
+icon = music
+
+; What people fill in: field[key] = Label | type | options | help
+field[title] = Title | text
+field[text] = About | text
+field[audio] = Sound file | file
+
+sample = {"title": "Welcome message", "text": "From the principal, 2 minutes", "audio": ""}

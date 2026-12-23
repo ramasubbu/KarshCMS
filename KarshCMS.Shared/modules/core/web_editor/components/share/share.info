@@ -1,0 +1,10 @@
+; Share buttons
+name = Share buttons
+description = Lets visitors send the page to others.
+group = Contact
+icon = share
+
+; What people fill in: field[key] = Label | type | options | help
+field[title] = Label | text
+
+sample = {"title": "Share this page"}

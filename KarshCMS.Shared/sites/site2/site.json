@@ -1,0 +1,16 @@
+{
+  "site": "site2",
+  "name": "Site 2",
+  "domains": [],
+  "prefix": "site2_",
+  "database": "main",
+  "theme": "site2_theme",
+  "profile": "standard",
+  "language": "en",
+  "currency": "INR",
+  "modules": [],
+  "color": "#9a3412",
+  "start": "/",
+  "server": "http://site2.localhost:5263",
+  "live": ""
+}

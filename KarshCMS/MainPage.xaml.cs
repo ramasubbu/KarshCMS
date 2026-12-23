@@ -5,7 +5,7 @@ namespace KarshCMS
 {
     /// <summary>
     /// The window of the app on Windows, Android, iOS and Mac. The CMS runs inside the app, so it opens straight away and never
-    /// asks for an address. To show a site on a server instead, put its address in "server" in Resources/Raw/karsh.json.
+    /// asks for an address. An app that is built for one site (KarshCMS.Shared/sites/{name}) shows that site on the server instead.
     /// </summary>
     public partial class MainPage : ContentPage
     {
@@ -31,8 +31,8 @@ namespace KarshCMS
             {
                 if (_started) return;
                 _started = true;
-                _intro = PlaySplashAsync();
                 await ReadSettingsAsync();
+                _intro = PlaySplashAsync();
                 if (Window != null) Window.Resumed += async (_, _) => { try { await _cms.EnsureAsync(); } catch (IOException) { ShowProblem("The app couldn't restart. Close it and open it again."); } };
                 await OpenAsync();
             };
@@ -46,10 +46,17 @@ namespace KarshCMS
                 using var doc = await JsonDocument.ParseAsync(file);
                 string Get(string k) => doc.RootElement.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
                 _server = Get("server").Trim().TrimEnd('/');
+                // "live" is the address for the stores; "server" is the one for trying it out.
+#if !DEBUG
+                if (Get("live") != "") _server = Get("live").Trim().TrimEnd('/');
+#endif
+                if (Color.TryParse(Get("color"), out var color)) { splash.BackgroundColor = busy.Color = retry.BackgroundColor = color; }
                 if (Get("start") != "") _start = Get("start");
+                // Without a server the CMS runs in the app: a site's own app opens that site, the general app lets people choose once.
+                if (_server == "") _start = Get("site") != "" ? "/sites/open/" + Get("site") : _start == "/" ? "/sites?first=1" : _start;
                 if (Get("name") != "") { title.Text = Get("name"); if (Window != null) Window.Title = Get("name"); }
             }
-            catch (Exception e) when (e is FileNotFoundException or JsonException) { /* no settings: run the built-in site */ }
+            catch (Exception e) when (e is IOException or JsonException) { /* no settings: run the built-in site */ }
         }
 
         private async Task CloseProductAsync() { if (Navigation.ModalStack.Count > 0) await Navigation.PopModalAsync(); }

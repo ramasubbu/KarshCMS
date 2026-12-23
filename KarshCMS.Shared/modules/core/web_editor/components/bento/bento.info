@@ -1,0 +1,17 @@
+; Bento grid
+name = Bento grid
+description = Boxes of different sizes, the first one large.
+group = Content
+icon = layout
+live = items
+
+; What people fill in: field[key] = Label | type | options | help
+field[title] = Heading | text
+field[intro] = Introduction | area
+field[items] = Boxes | list
+field[items.icon] = Icon | icon
+field[items.title] = Heading | text
+field[items.text] = Text | area
+field[items.image] = Picture | image
+
+sample = {"title": "Everything in one place", "intro": "", "items": [{"icon": "chart", "title": "See today at a glance", "text": "Sales, stock and orders on one screen.", "image": "/theme/_core/ph-1.svg"}, {"icon": "rupee", "title": "Take any payment", "text": "UPI, cards and cash.", "image": ""}, {"icon": "users", "title": "Know your customers", "text": "Every visit and every bill.", "image": ""}, {"icon": "truck", "title": "Send it anywhere", "text": "Labels and tracking included.", "image": ""}, {"icon": "lock", "title": "Your data stays yours", "text": "On your own server.", "image": ""}]}

@@ -9,7 +9,7 @@
         <ActivityIndicator x:Name="busy" IsRunning="True" Color="#0b6e4f" HorizontalOptions="Center" VerticalOptions="Center" />
         <VerticalStackLayout x:Name="failed" IsVisible="False" Padding="28" Spacing="14" MaximumWidthRequest="440" VerticalOptions="Center">
             <Label x:Name="problem" FontSize="17" />
-            <Button Text="Try again" Clicked="OnRetry" BackgroundColor="#0b6e4f" TextColor="White" />
+            <Button x:Name="retry" Text="Try again" Clicked="OnRetry" BackgroundColor="#0b6e4f" TextColor="White" />
         </VerticalStackLayout>
 
         <!-- The animated opening screen. It carries on from the system splash screen and leaves when the first page is ready. -->

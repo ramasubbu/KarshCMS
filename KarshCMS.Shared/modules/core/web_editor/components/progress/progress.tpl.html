@@ -1,0 +1,2 @@
+{% if title %}<h2 class="c-h" data-edit="title">{{ title }}</h2>{% endif %}{% if intro %}<p class="c-i" data-edit="intro">{{ intro }}</p>{% endif %}
+<div class="pb">{% for x in items %}<div><span><b data-edit="items.{{ x.n }}.label">{{ x.label }}</b><em>{{ x.value }}%</em></span><i role="progressbar" aria-label="{{ x.label }}" aria-valuenow="{{ x.value }}" aria-valuemin="0" aria-valuemax="100"><u style="width:{{ x.value }}%"></u></i></div>{% endfor %}</div>

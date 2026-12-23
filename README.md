@@ -11,7 +11,11 @@ A Drupal 7 style content management system and business app platform. Everything
 2. Fill in the installer at `http://localhost:5263/install`. SQLite needs no setup. SQL Server, MySQL and PostgreSQL also work.
 3. Sign in. Add Razorpay, SMTP and AI keys under **Configuration**, or per app under that app's **Settings**.
 
-The app: set **KarshCMS** as the startup project and press F5. By default it has its own data. To make it show the data of a website instead, put that site's https address in `server` in `KarshCMS/Resources/Raw/karsh.json` before building.
+The app: set **KarshCMS** as the startup project and press F5. By default it has its own data. To make it show the data of a website instead, give the site its own app: see **Several sites** below.
+
+## Several sites
+
+One server holds every site, and each site can have its own app. `add-site shop "My Shop"` makes a site and its app, and `build-app shop run` opens the app. `site1` and `site2` are set up this way. Everything about it is in `KarshCMS.Shared/docs/MULTISITE.md`.
 
 ## Where things are
 
@@ -23,7 +27,8 @@ The app: set **KarshCMS** as the startup project and press F5. By default it has
 | `KarshCMS.Shared/Core/Http` | Requests and responses, and the server inside the app |
 | `KarshCMS.Shared/modules` | One text file per app. See `docs/MODULES.md` to write your own. |
 | `KarshCMS.Shared/themes` | Built-in themes. Uploaded ones go in `sites/<site>/themes`. |
-| `KarshCMS.Web/sites` | Settings, database, uploads and keys for each website. Not in Git. Back this up. |
+| `KarshCMS.Shared/sites` | Every site described once, for the web server and the apps. See `docs/MULTISITE.md`. |
+| `KarshCMS.Web/sites` | Settings, database, uploads and keys each website made while running. Not in Git. Back this up. |
 
 `sites/_keys` unlocks the saved secrets. Without it, saved passwords and API keys must be typed again.
 
@@ -33,3 +38,7 @@ The app: set **KarshCMS** as the startup project and press F5. By default it has
 - Behind a proxy on another machine, add its address to `KnownProxies` in `Program.cs`.
 - Video meetings outside one network need a TURN server. Set the `ice_servers` variable.
 - Point Razorpay's webhook at `/pay/webhook` and save its secret.
+
+## Licence
+
+Karsh CMS is open source under the [MIT License](LICENSE.md), free for personal and commercial use. Outside software is listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

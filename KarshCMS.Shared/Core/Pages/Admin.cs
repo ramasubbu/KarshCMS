@@ -13,7 +13,7 @@ public static class Admin
         Router.Get("admin/config/translations", P, ExportTr);
         Router.Post("admin/config/translations", P, ImportTr);
         Router.Get("admin/sites", P, Sites);
-        Router.Both("admin/sites/new", P, NewSite);
+        Router.Both("admin/sites/new", P, NewSite); Router.Get("sites", null, Choose); Router.Get("sites/open/{name}", null, OpenSite);
         Router.Both("admin/config/user-interface/device", P, Device);
         Router.Post("admin/keys", P, NewKey);
         Router.Post("admin/keys/{id}/delete", P, async c => { await c.Db.Exec("DELETE FROM {api_key} WHERE [id]=@id", new { id = c.Id }); c.Msg("Key removed."); return c.Redirect("admin/config/services/rest"); });
@@ -102,8 +102,24 @@ public static class Admin
     private static async Task<Page?> Sites(Ctx c)
     {
         if (c.Site.Config.Host != "default") return new Page("Sites", $"<div class=\"empty\">{H(c.T("Other sites are managed from the main site."))}</div>");
-        var rows = new List<string[]>(); foreach (var s in c.Site.Manager.All) { var host = s.Config.Host; string name; try { name = await s.Var("site_name"); } catch (Exception) { name = "Can't connect"; } rows.Add([$"<b>{H(name)}</b>", host == "default" ? H(c.T("Main site: answers every other address")) : $"<a href=\"{c.Http.Request.Scheme}://{H(host)}/\" target=\"_blank\">{H(host)}</a>", H(s.Config.Kind.ToString()), H(s.Config.Prefix)]); }
+        var rows = new List<string[]>(); foreach (var s in c.Site.Manager.All) { var host = s.Config.Host; string name; try { name = await s.Var("site_name"); } catch (Exception) { name = "Can't connect"; } rows.Add([$"<b>{H(name)}</b>", host == "default" ? H(c.T("Main site: answers every other address")) : $"<a href=\"{H(At(c, host))}\"{When(!c.Site.Manager.OnDevice, " target=\"_blank\"")}>{H(host)}</a>" + Join(c.Site.Manager.Domains(host), d => $"<br><a href=\"https://{H(d)}/\" target=\"_blank\">{H(d)}</a>"), H(s.Config.Kind.ToString()), H(s.Config.Prefix)]); }
+        foreach (var d in c.Site.Manager.Defined.Where(x => c.Site.Manager.Get(x.Host) == null)) rows.Add([$"<b>{H(d.Name)}</b>", $"<a href=\"{H(At(c, d.Host))}\">{H(d.Host)}</a>", H(c.T("Created when it is first opened")), H(d.Prefix)]);
         return new Page("Sites", $"<p class=\"hint\">{H(c.T("Each site has its own database, theme, apps, people, files and settings, and all run on this one installation."))}</p>" + Ui.Table(new[] { "Name", "Address", "Database", "Prefix" }.Select(c.T), rows, "")) { Actions = $"<a class=\"btn btn-primary\" href=\"{c.U("admin/sites/new")}\">{Icon("plus")} {H(c.T("Add site"))}</a>" };
+    }
+    /// <summary>The address of a site from where the person is now. In an app the site is chosen, on the web it has its own address.</summary>
+    private static string At(Ctx c, string host) => c.Site.Manager.OnDevice ? "/sites/open/" + Url(host) : $"{c.Http.Request.Scheme}://{host}{(host.EndsWith(".localhost") && !host.Contains(':') && Regex.Match(c.Http.Request.Host.Value, @":\d+$") is { Success: true } p ? p.Value : "")}/";
+    /// <summary>The list of sites. In an app everybody may choose; on the web only administrators of the main site see who else is here.</summary>
+    private static async Task<Page?> Choose(Ctx c)
+    {
+        var m = c.Site.Manager; if (!m.OnDevice && (c.Site.Config.Host != "default" || !c.Can("administer site configuration"))) throw new NotFound(); c.NoCache = true;
+        var l = new List<(string Host, string Name, string Color)>(); foreach (var s in m.All.Where(x => x.Config.Installed)) l.Add((s.Config.Host, await s.Var("site_name", s.Config.Host), await s.Var("app_color", "#0b6e4f"))); foreach (var d in m.Defined.Where(x => m.Get(x.Host) == null)) l.Add((d.Host, d.Name, d.Color == "" ? "#0b6e4f" : d.Color));
+        if (m.OnDevice && c.Query("first") == "1" && (l.Count < 2 || c.Http.Request.Cookies["kc_site"] is { Length: > 0 })) return c.Redirect("");
+        return new Page("Choose a site", $"<div class=\"doors site-doors\">{Join(l, s => $"<a class=\"tile\" href=\"{H(s.Host == "default" && !m.OnDevice ? "/" : At(c, s.Host))}\"{When(s.Host == c.Site.Config.Host, " aria-current=\"true\"")}><i style=\"display:grid;place-items:center;width:52px;height:52px;border-radius:14px;font:700 1.4rem/1 var(--font);color:#fff;background:{(Regex.IsMatch(s.Color, "^#[0-9a-fA-F]{6}$") ? s.Color : "#0b6e4f")}\">{H(s.Name[..Math.Min(1, s.Name.Length)].ToUpperInvariant())}</i><b>{H(s.Name)}</b><small>{H(s.Host == "default" ? c.T("Main site") : s.Host)}</small></a>")}</div>");
+    }
+    private static Task<Page?> OpenSite(Ctx c)
+    {
+        var m = c.Site.Manager; var name = c.R["name"].ToLowerInvariant(); if (!m.OnDevice) throw new NotFound(); var found = m.Defined.FirstOrDefault(x => x.Key == name); if (found != null) name = found.Host; if (m.Get(name) == null && !m.Defined.Any(x => x.Host == name)) throw new NotFound();
+        c.Http.Response.Cookies.Append("kc_site", name, new CookieOptions { HttpOnly = true, SameSite = SameSiteMode.Lax, MaxAge = TimeSpan.FromDays(400), IsEssential = true }); return Task.FromResult(c.Redirect(""));
     }
     private static async Task<Page?> NewSite(Ctx c)
     {

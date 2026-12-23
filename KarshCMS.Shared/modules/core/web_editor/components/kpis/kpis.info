@@ -1,0 +1,16 @@
+; Figure tiles
+name = Figure tiles
+description = Figures with a small up or down note.
+group = Data
+icon = chart
+live = items
+
+; What people fill in: field[key] = Label | type | options | help
+field[items] = Tiles | list
+field[items.label] = Label | text
+field[items.value] = Figure | text
+field[items.change] = Change | text
+field[items.good] = Is the change good? | check
+field[columns] = Columns | select | 2:2,3:3,4:4,5:5,6:6
+
+sample = {"columns": "4", "items": [{"label": "Sales today", "value": "₹48,250", "change": "12% up", "good": "1"}, {"label": "Orders", "value": "63", "change": "8 more", "good": "1"}, {"label": "Returns", "value": "4", "change": "2 more", "good": ""}, {"label": "New customers", "value": "17", "change": "5 more", "good": "1"}]}

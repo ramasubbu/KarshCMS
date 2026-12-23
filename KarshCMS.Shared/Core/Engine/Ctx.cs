@@ -46,6 +46,11 @@ public sealed class Ctx(HttpContext http, Site site)
     /// <summary>The address as typed, before a friendly address was turned into its system path.</summary>
     public string Alias = "";
     public string PageType = "";
+    /// <summary>The web editor is open on this page, or its draft is being previewed.</summary>
+    public bool Editing, Drafting;
+    /// <summary>Set when something on the page needs the components' style sheet and script.</summary>
+    public bool UsesComponents;
+    public string BlockTheme = ""; public List<Row> BlockRows = []; public readonly HashSet<long> Shown = [];
     /// <summary>What the database had to do for this page. Shown in the browser's network panel.</summary>
     public (int Asked, double Ms) Cost;
     public bool Can(string perm) => User.Can(perm);

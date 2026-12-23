@@ -1,0 +1,20 @@
+; Cards
+name = Cards
+description = Picture cards. Fill them yourself, or from your content or records.
+group = Content
+icon = cards
+live = items
+
+; What people fill in: field[key] = Label | type | options | help
+field[title] = Heading | text
+field[intro] = Introduction | area
+field[items] = Cards | list
+field[items.image] = Picture | image
+field[items.label] = Label | text
+field[items.title] = Heading | text
+field[items.text] = Text | area
+field[items.link] = Opens | link
+field[columns] = Columns | select | 2:2,3:3,4:4,5:5,6:6
+field[ratio] = Picture shape | select | 16/9:Wide,4/3:Photo,1/1:Square,3/4:Tall
+
+sample = {"title": "Latest news", "intro": "", "columns": "3", "ratio": "16/9", "items": [{"image": "/theme/_core/ph-1.svg", "label": "News", "title": "We opened a new branch", "text": "Visit us in Coimbatore from Monday.", "link": "/node"}, {"image": "/theme/_core/ph-2.svg", "label": "Guide", "title": "How to choose the right size", "text": "A short guide with a printable chart.", "link": "/node"}, {"image": "/theme/_core/ph-3.svg", "label": "Event", "title": "Weekend workshop", "text": "Learn the basics in three hours.", "link": "/node"}]}

@@ -1,0 +1,14 @@
+; Simple bar chart
+name = Simple bar chart
+description = A few numbers as bars. For live figures use Chart.
+group = Data
+icon = bars
+live = items
+
+; What people fill in: field[key] = Label | type | options | help
+field[title] = Heading | text
+field[items] = Bars | list
+field[items.label] = Label | text
+field[items.value] = Number | number
+
+sample = {"title": "Visitors this week", "items": [{"label": "Mon", "value": "120"}, {"label": "Tue", "value": "180"}, {"label": "Wed", "value": "150"}, {"label": "Thu", "value": "240"}, {"label": "Fri", "value": "310"}, {"label": "Sat", "value": "420"}, {"label": "Sun", "value": "380"}]}

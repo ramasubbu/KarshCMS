@@ -1,0 +1,6 @@
+.cc{gap:1.4rem;--w:130px;text-align:center}
+.cc svg{width:min(150px,100%);display:block;margin:0 auto .5rem}
+.cc circle{fill:none;stroke:var(--tint);stroke-width:9}
+.cc .v{stroke:var(--accent);stroke-linecap:round;stroke-dasharray:var(--v) 100;transform:rotate(-90deg);transform-origin:center;transition:stroke-dasharray 1.2s ease}
+.cc div:not(.seen) .v{stroke-dasharray:0 100}
+.cc text{text-anchor:middle;font:700 20px var(--font);fill:var(--ink)}

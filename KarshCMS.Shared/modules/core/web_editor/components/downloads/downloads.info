@@ -1,0 +1,15 @@
+; Downloads
+name = Downloads
+description = Files people can download.
+group = Content
+icon = download
+
+; What people fill in: field[key] = Label | type | options | help
+field[title] = Heading | text
+field[intro] = Introduction | area
+field[items] = Files | list
+field[items.title] = Name | text
+field[items.text] = About | text
+field[items.file] = File | file
+
+sample = {"title": "Downloads", "intro": "", "items": [{"title": "Price list", "text": "PDF, updated every month", "file": ""}]}

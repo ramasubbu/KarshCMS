@@ -1,0 +1,9 @@
+.tk{display:flex;align-items:center;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;background:var(--paper)}
+.tk>b{padding:.55rem 1rem;background:var(--accent);color:var(--on-accent)}
+.tk>div{overflow:hidden;flex:1}
+.tk p{display:flex;gap:3rem;margin:0;padding-inline-start:100%;width:max-content;animation:tk 28s linear infinite}
+.tk p:hover{animation-play-state:paused}
+@keyframes tk{to{transform:translateX(-100%)}
+}
+@media(prefers-reduced-motion:reduce){.tk p{animation:none;padding:.4rem 1rem}
+}

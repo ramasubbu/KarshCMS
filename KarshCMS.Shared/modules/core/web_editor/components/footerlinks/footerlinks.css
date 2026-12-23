@@ -1,0 +1,9 @@
+.fc{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1.75rem}
+.fc h3,.fc h4{margin:0 0 .6rem}
+.fc p{margin:0;color:var(--soft)}
+.fc ul{list-style:none;margin:0;padding:0}
+.fc a{display:inline-block;padding:.3rem 0;color:var(--soft);text-decoration:none}
+.fc a:hover{color:var(--accent)}
+.fc-s{margin:1.5rem 0 0;padding-top:1rem;border-top:1px solid var(--line);color:var(--soft);font-size:.9rem}
+@media(min-width:760px){.fc>div{grid-column:span 2}
+}

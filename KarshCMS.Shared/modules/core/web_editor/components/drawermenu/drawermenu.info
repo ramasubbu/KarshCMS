@@ -1,0 +1,13 @@
+; Slide-in menu
+name = Slide-in menu
+description = A menu button that slides one of your menus in from the side.
+group = Menus
+icon = menu
+
+; What people fill in: field[key] = Label | type | options | help
+field[label] = Button | text
+field[menu] = Menu | menu
+field[title] = Heading in the panel | text
+field[side] = Side | select | left:Left,right:Right
+
+sample = {"label": "Menu", "menu": "main-menu", "title": "Menu", "side": "left"}

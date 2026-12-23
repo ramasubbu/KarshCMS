@@ -1,0 +1,6 @@
+.kp{gap:1rem;--w:140px}
+.kp>div{display:grid;gap:.15rem;padding:1.1rem 1.2rem;background:var(--paper);border:1px solid var(--line);border-radius:var(--radius)}
+.kp small{color:var(--soft);font-size:.95rem}
+.kp b{font-size:clamp(1.4rem,3vw,1.9rem);line-height:1.2;font-variant-numeric:tabular-nums}
+.kp .up{color:var(--good)}
+.kp .dn{color:var(--bad)}

@@ -1,0 +1,8 @@
+; Visitor book
+name = Visitor book
+description = Who came to the office of Site 2. Only this site has it.
+package = Site 2
+version = 1.0
+core = 7.x
+
+files[] = site2_visitors.module

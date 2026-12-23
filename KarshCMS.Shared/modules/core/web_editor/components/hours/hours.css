@@ -1,0 +1,6 @@
+.oh-n{display:inline-block;margin:0 0 .7rem;padding:.2rem .8rem;border-radius:99px;background:var(--bad-bg);color:var(--bad);font-weight:650}
+.oh-n.yes{background:var(--good-bg);color:var(--good)}
+.oh ul{list-style:none;margin:0;padding:0;max-width:420px}
+.oh li{display:flex;justify-content:space-between;padding:.45rem 0;border-bottom:1px solid var(--line)}
+.oh li b{font-weight:500}
+.oh .now{color:var(--accent);font-weight:700}

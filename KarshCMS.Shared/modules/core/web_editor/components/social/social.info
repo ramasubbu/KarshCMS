@@ -1,0 +1,13 @@
+; Social links
+name = Social links
+description = Links to your pages on other sites.
+group = Contact
+icon = share
+
+; What people fill in: field[key] = Label | type | options | help
+field[items] = Links | list
+field[items.name] = Name | text
+field[items.link] = Address | link
+field[align] = Align | select | start:Left,center:Centre,end:Right
+
+sample = {"align": "start", "items": [{"name": "Facebook", "link": "https://facebook.com/"}, {"name": "Instagram", "link": "https://instagram.com/"}, {"name": "YouTube", "link": "https://youtube.com/"}, {"name": "WhatsApp", "link": "https://wa.me/919876543210"}]}

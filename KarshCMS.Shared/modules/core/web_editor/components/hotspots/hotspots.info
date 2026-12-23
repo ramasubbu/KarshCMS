@@ -1,0 +1,15 @@
+; Picture with points
+name = Picture with points
+description = Points on a picture that explain themselves when tapped.
+group = Content
+icon = pin
+
+; What people fill in: field[key] = Label | type | options | help
+field[image] = Picture | image
+field[items] = Points | list
+field[items.title] = Heading | text
+field[items.text] = Text | area
+field[items.x] = Across, in percent | range | 2-98
+field[items.y] = Down, in percent | range | 2-98
+
+sample = {"image": "/theme/_core/ph-2.svg", "items": [{"title": "New tower", "text": "Opens in March.", "x": "52", "y": "32"}, {"title": "Our office", "text": "Third floor, lift on the left.", "x": "26", "y": "56"}]}

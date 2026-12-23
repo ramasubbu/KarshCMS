@@ -1,0 +1,8 @@
+.mw{columns:var(--k);column-gap:.7rem}
+.mw img{width:100%;display:block;margin-bottom:.7rem;border-radius:var(--radius)}
+.mw img:nth-child(3n+1){aspect-ratio:3/4;object-fit:cover}
+.mw img:nth-child(3n+2){aspect-ratio:1;object-fit:cover}
+@media(max-width:760px){.mw{columns:2}
+}
+@media(max-width:380px){.mw{columns:1}
+}

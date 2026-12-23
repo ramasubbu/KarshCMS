@@ -1,0 +1,4 @@
+.cu{display:flex;flex-wrap:wrap;gap:1rem 2rem;justify-content:space-between;align-items:center;padding:1.3rem 1.5rem;border:2px dashed var(--accent);border-radius:calc(var(--radius)*1.5);background:var(--tint)}
+.cu h3,.cu p{margin:0}
+.cu button{display:grid;padding:.6rem 1.3rem;border:0;border-radius:var(--radius);background:var(--accent);color:var(--on-accent);cursor:pointer;font:inherit;min-width:150px}
+.cu b{font-size:1.25rem;letter-spacing:.04em}

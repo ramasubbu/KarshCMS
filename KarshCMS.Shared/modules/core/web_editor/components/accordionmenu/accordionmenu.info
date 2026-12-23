@@ -1,0 +1,13 @@
+; Accordion menu
+name = Accordion menu
+description = One of your menus with parts that open and close.
+group = Menus
+icon = menu
+
+; What people fill in: field[key] = Label | type | options | help
+field[title] = Heading | text
+field[menu] = Menu | menu
+field[one] = Only one part open at a time | check
+field[look] = Look | select | plain:Plain,card:Card
+
+sample = {"title": "Browse", "menu": "main-menu", "one": "1", "look": "card"}

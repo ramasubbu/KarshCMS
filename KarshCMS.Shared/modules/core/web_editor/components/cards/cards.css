@@ -1,0 +1,10 @@
+.cs{gap:1.4rem}
+.cs article{position:relative;background:var(--paper);border:1px solid var(--line);border-radius:calc(var(--radius) + 2px);overflow:hidden}
+.cs article:hover{border-color:var(--accent)}
+.cs img{width:100%;object-fit:cover;display:block}
+.cs article>div{padding:1rem 1.1rem 1.2rem}
+.cs h3{margin:.15rem 0 .35rem;font-size:1.12rem}
+.cs h3 a{color:inherit;text-decoration:none}
+.cs h3 a:after{content:"";position:absolute;inset:0}
+.cs p{margin:0;color:var(--soft)}
+.cs small{color:var(--accent);font-weight:700}

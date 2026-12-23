@@ -1,0 +1,12 @@
+# Feedback: record types, figures and roles.
+
+entity s1_feedback "Feedback" "Feedback" submit=anonymous cta="Send feedback" thanks="Thank you. We read every message."
+  name text "Your name" required
+  stars select(5|4|3|2|1) "Stars" required
+  message long "What should we know?"
+  status status(New|Read|Answered)
+
+kpi "New feedback" count s1_feedback where status = 'New'
+chart "Stars" s1_feedback by stars
+report "Feedback by stars" s1_feedback by stars
+role "Feedback reader" view,edit: s1_feedback

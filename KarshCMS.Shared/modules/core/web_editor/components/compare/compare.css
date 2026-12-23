@@ -1,0 +1,4 @@
+.cm td:not(:first-child),.cm th:not(:first-child){text-align:center}
+.cm td:first-child{font-weight:600}
+.cm .y{color:var(--good)}
+.cm .x{color:var(--soft)}

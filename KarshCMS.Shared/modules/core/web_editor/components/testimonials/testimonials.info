@@ -1,0 +1,19 @@
+; Testimonials
+name = Testimonials
+description = What customers say.
+group = Trust
+icon = quote
+live = items
+
+; What people fill in: field[key] = Label | type | options | help
+field[title] = Heading | text
+field[intro] = Introduction | area
+field[items] = Testimonials | list
+field[items.text] = Words | area
+field[items.name] = Name | text
+field[items.role] = Role or place | text
+field[items.image] = Photo | image
+field[items.stars] = Stars | select | :None,3:3,4:4,5:5
+field[columns] = Columns | select | 2:2,3:3,4:4,5:5,6:6
+
+sample = {"title": "What our customers say", "intro": "", "columns": "3", "items": [{"text": "The billing screen saves us an hour every evening.", "name": "Suresh Kumar", "role": "Madurai", "image": "", "stars": "5"}, {"text": "Our orders arrive on time, every time.", "name": "Fathima Begum", "role": "Trichy", "image": "", "stars": "5"}, {"text": "I called on a Sunday and someone picked up.", "name": "Joseph Raj", "role": "Kochi", "image": "", "stars": "4"}]}

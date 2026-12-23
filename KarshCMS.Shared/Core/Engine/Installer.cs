@@ -256,7 +256,13 @@ public static class Installer
             foreach (var e in (await s.Entities()).Values.Where(e => e.Sql == "")) { await s.Store.Sync(e); n++; }
         });
         foreach (var m in (await s.Enabled()).Values) { await Roles(s, m); await s.Db.Exec("UPDATE {module} SET [version]=@v WHERE [name]=@n", new { v = m.Version, n = m.Name }); }
-        if (s.Config.Installed) await PersonFields(s); s.Invalidate(); return n;
+        if (s.Config.Installed)
+        {
+            await PersonFields(s);
+            // Sites that were made before the web editor get it once. Turned off again, it stays off.
+            if (await s.Var("web_editor_offered") == "" && await s.On("block")) { await EnableCore(s, ["web_editor"]); await s.SetVar("web_editor_offered", "1"); }
+        }
+        s.Invalidate(); return n;
     }
 
     /// <summary>The blocks of the standard profile, in Drupal's places.</summary>

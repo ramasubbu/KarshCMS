@@ -54,12 +54,36 @@
     <TargetPlatformMinVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</TargetPlatformMinVersion>
   </PropertyGroup>
 
+  <!-- The app of one site: build with KarshSite=site1 (see build-app.ps1). Its name, app ID, colour and address come from KarshCMS.Shared\sites\site1. -->
+  <PropertyGroup>
+    <KarshColor>#0b6e4f</KarshColor>
+    <KarshIcon>Resources\AppIcon\appiconfg.svg</KarshIcon>
+    <KarshSplash>Resources\Splash\splash.svg</KarshSplash>
+    <KarshSettings>..\KarshCMS.Shared\sites\default\site.json</KarshSettings>
+    <DefaultItemExcludes>$(DefaultItemExcludes);obj\**;bin\**</DefaultItemExcludes>
+  </PropertyGroup>
+  <Import Project="..\KarshCMS.Shared\sites\$(KarshSite)\app.props" Condition="'$(KarshSite)' != '' and Exists('..\KarshCMS.Shared\sites\$(KarshSite)\app.props')" />
+  <PropertyGroup Condition="'$(KarshSite)' != ''">
+    <KarshSettings>..\KarshCMS.Shared\sites\$(KarshSite)\site.json</KarshSettings>
+    <KarshIcon Condition="Exists('..\KarshCMS.Shared\sites\$(KarshSite)\icon.svg')">..\KarshCMS.Shared\sites\$(KarshSite)\icon.svg</KarshIcon>
+    <KarshSplash Condition="Exists('..\KarshCMS.Shared\sites\$(KarshSite)\splash.svg')">..\KarshCMS.Shared\sites\$(KarshSite)\splash.svg</KarshSplash>
+  </PropertyGroup>
+  <!-- A Windows app that carries everything it needs, for other computers. -->
+  <PropertyGroup Condition="$(TargetFramework.Contains('-windows')) and '$(RuntimeIdentifierOverride)' != ''">
+    <RuntimeIdentifier>$(RuntimeIdentifierOverride)</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+  </PropertyGroup>
+  <Target Name="KarshSiteExists" BeforeTargets="BeforeBuild" Condition="'$(KarshSite)' != '' and !Exists('..\KarshCMS.Shared\sites\$(KarshSite)\app.props')">
+    <Error Text="There is no folder KarshCMS.Shared\sites\$(KarshSite) with an app.props. Make the site with add-site." />
+  </Target>
+
   <ItemGroup>
     <!-- App Icon -->
-    <MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#0b6e4f" />
+    <MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="$(KarshIcon)" Color="$(KarshColor)" />
 
     <!-- Splash Screen -->
-    <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#0b6e4f" BaseSize="128,128" />
+    <MauiSplashScreen Include="$(KarshSplash)" Color="$(KarshColor)" BaseSize="128,128" />
 
     <!-- Images -->
     <MauiImage Include="Resources\Images\*" />
@@ -69,7 +93,8 @@
     <MauiFont Include="Resources\Fonts\*" />
 
     <!-- Raw Assets (also remove the "Resources\Raw" prefix) -->
-    <MauiAsset Include="Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
+    <MauiAsset Include="Resources\Raw\**" Exclude="Resources\Raw\karsh.json" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
+    <MauiAsset Include="$(KarshSettings)" LogicalName="karsh.json" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,0 +1,7 @@
+name = Site 1
+description = The design of Site 1. No other site sees it.
+base = meridian
+styles[] = style.css
+settings[accent] = #1d5fa8
+settings[hero-bg] = #123a66
+settings[radius] = 14px

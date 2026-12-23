@@ -21,7 +21,7 @@ public sealed class CmsHost
         {
             _mapped = true;
             NodePages.Map(); UserPages.Map(); StructurePages.Map(); AdminPages.Map(); ConfigPages.Map(); Views.Map(); SearchPages.Map(); Forms.Map(); Extras.Map(); NodeApi.Map();
-            Content.Map(); Accounts.Map(); Apps.Map(); Admin.Map(); Look.Map(); Dash.Map(); Shop.Map(); Pos.Map(); Books.Map(); Talk.Map(); Social.Map(); RestApi.Map(); Connect.Map();
+            Content.Map(); Accounts.Map(); Apps.Map(); Admin.Map(); Look.Map(); Dash.Map(); Shop.Map(); Pos.Map(); Books.Map(); Talk.Map(); Social.Map(); RestApi.Map(); Connect.Map(); WebEditor.Map();
         }
         var sites = Path.Combine(dataDir, "sites"); Directory.CreateDirectory(sites);
         Sites = new SiteManager(sites, sourceDir != null && Directory.Exists(Path.Combine(sourceDir, "modules")) ? sourceDir : Unpack(Path.Combine(sites, "_core")));
@@ -32,7 +32,7 @@ public sealed class CmsHost
     /// <summary>The site a request is for and who is signed in there, or null for a visitor. The applications in modules/apps use this.</summary>
     public async Task<(Site Site, User User)?> Who(HttpContext h)
     {
-        if (Sites.Resolve(h.Request.Host) is not { Config.Installed: true } site) return null;
+        if (Sites.Resolve(h.Request) is not { Config.Installed: true } site) return null;
         var user = await Ctx.Visitor(site, h);
         return user.Id > 0 ? (site, user) : null;
     }
@@ -45,7 +45,7 @@ public sealed class CmsHost
     {
         var asm = typeof(CmsHost).Assembly; var id = asm.ManifestModule.ModuleVersionId.ToString("N"); var stamp = Path.Combine(dir, ".version");
         if (File.Exists(stamp) && File.ReadAllText(stamp) == id) return dir;
-        foreach (var part in new[] { "modules", "themes", "docs" }) if (Directory.Exists(Path.Combine(dir, part))) Directory.Delete(Path.Combine(dir, part), true);
+        foreach (var part in new[] { "modules", "themes", "docs", "sites" }) if (Directory.Exists(Path.Combine(dir, part))) Directory.Delete(Path.Combine(dir, part), true);
         foreach (var name in asm.GetManifestResourceNames().Where(n => n.StartsWith("cms/")))
         {
             var to = Path.Combine(dir, name[4..].Replace('\\', '/').Replace('/', Path.DirectorySeparatorChar)); Directory.CreateDirectory(Path.GetDirectoryName(to)!);

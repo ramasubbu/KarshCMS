@@ -1,0 +1,15 @@
+; Testimonial carousel
+name = Testimonial carousel
+description = One testimonial at a time.
+group = Trust
+icon = quote
+live = items
+
+; What people fill in: field[key] = Label | type | options | help
+field[items] = Testimonials | list
+field[items.text] = Words | area
+field[items.name] = Name | text
+field[items.role] = Role or place | text
+field[auto] = Move by itself after (seconds, 0 for never) | range | 0-15
+
+sample = {"auto": "7", "items": [{"text": "The billing screen saves us an hour every evening.", "name": "Suresh Kumar", "role": "Madurai"}, {"text": "We opened a second branch without buying new software.", "name": "Fathima Begum", "role": "Trichy"}, {"text": "I called on a Sunday and someone picked up.", "name": "Joseph Raj", "role": "Kochi"}]}

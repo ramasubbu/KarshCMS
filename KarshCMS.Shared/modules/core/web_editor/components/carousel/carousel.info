@@ -1,0 +1,17 @@
+; Slider
+name = Slider
+description = Pictures with text that visitors can swipe.
+group = Banners
+icon = slides
+
+; What people fill in: field[key] = Label | type | options | help
+field[items] = Slides | list
+field[items.image] = Picture | image
+field[items.title] = Heading | text
+field[items.text] = Text | area
+field[items.button] = Button | text
+field[items.link] = Button opens | link
+field[auto] = Move by itself after (seconds, 0 for never) | range | 0-15
+field[height] = Height | select | 30:Low,45:Medium,65:Tall
+
+sample = {"auto": "6", "height": "45", "items": [{"image": "/theme/_core/ph-2.svg", "title": "New season, new colours", "text": "Up to 30% off this week.", "button": "Shop now", "link": "/shop"}, {"image": "/theme/_core/ph-3.svg", "title": "Open on Sundays", "text": "From 9 am to 2 pm, in every branch.", "button": "Find a branch", "link": "/contact"}]}

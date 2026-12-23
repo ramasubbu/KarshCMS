@@ -1,0 +1,10 @@
+; On this page
+name = On this page
+description = Links to every heading on the page. Follows the reader.
+group = Menus
+icon = list
+
+; What people fill in: field[key] = Label | type | options | help
+field[title] = Heading | text
+
+sample = {"title": "On this page"}

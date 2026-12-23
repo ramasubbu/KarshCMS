@@ -276,13 +276,13 @@ public static class Menus
     }
     public static bool Allowed(Ctx c, string path) { path = path.Trim('/').Split('?', '#')[0]; if (path is "" or "<front>") return true; if (path == "user/login" || path == "user/register") return c.Uid == 0; if (path is "user/logout" or "user") return c.Uid > 0; return Router.Match("GET", path, out _) is not { Perm: { } p } || c.Can(p); }
 
-    public static async Task<string> Render(Ctx c, string menu, bool full = true)
+    public static async Task<string> Render(Ctx c, string menu, bool full = true, bool whole = false)
     {
         var all = (await Links(c.Site)).Where(m => m.S("menu_name") == menu && m.B("enabled") && Allowed(c, m.S("path"))).ToList(); if (all.Count == 0) return ""; var trail = new HashSet<long>();
         for (var x = all.FirstOrDefault(m => m.S("path").Trim('/') == c.Path || m.S("path") == "<front>" && c.Path == ""); x != null && trail.Add(x.L("id")); x = all.FirstOrDefault(m => m.L("id") == x.L("parent"))) { }
         async Task<string> Item(Row m) { var kids = all.Where(k => k.L("parent") == m.L("id")).ToList(); var open = full || m.B("expanded") || trail.Contains(m.L("id")); return $"<li class=\"{(kids.Count == 0 ? "leaf" : open ? "expanded" : "collapsed")}{When(trail.Contains(m.L("id")), " active-trail")}\"><a href=\"{H(await Paths.Url(c, m.S("path")))}\"{When(m.Has("description"), $" title=\"{H(m.S("description"))}\"")}{When(m.S("path").Trim('/') == c.Path || m.S("path") == "<front>" && c.Path == "", " aria-current=\"page\"")}>{H(c.T(m.S("title")))}</a>{(kids.Count > 0 && open ? await Level(m.L("id")) : "")}</li>"; }
         async Task<string> Level(long p) { var sb = new StringBuilder(); foreach (var m in all.Where(m => m.L("parent") == p)) sb.Append(await Item(m)); return sb.Length == 0 ? "" : $"<ul class=\"menu-list\">{sb}</ul>"; }
-        var top = all.Where(m => m.L("parent") == 0).ToList(); if (menu != "main-menu" || top.Count <= 9) return await Level(0);
+        var top = all.Where(m => m.L("parent") == 0).ToList(); if (whole || menu != "main-menu" || top.Count <= 9) return await Level(0);
         // A long main menu folds its tail under "More" so the header stays one row.
         var o = new StringBuilder("<ul class=\"menu-list\">"); foreach (var m in top.Take(7)) o.Append(await Item(m)); o.Append($"<li class=\"more-menu\"><a href=\"#\" aria-haspopup=\"true\">{H(c.T("More"))}</a><ul>"); foreach (var m in top.Skip(7)) o.Append(await Item(m)); return o + "</ul></li></ul>";
     }

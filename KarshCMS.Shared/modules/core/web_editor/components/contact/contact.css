@@ -1,0 +1,5 @@
+.co{margin:0;display:grid;gap:.9rem}
+.co>div{display:flex;gap:.8rem}
+.co .ico{color:var(--accent);margin-top:.25em}
+.co dd{margin:0}
+.co .pre{white-space:pre-line}

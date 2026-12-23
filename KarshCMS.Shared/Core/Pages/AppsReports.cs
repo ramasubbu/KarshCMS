@@ -9,6 +9,16 @@ public static partial class Apps
         foreach (var d in ModuleLibrary.WithDependencies(c.Site.Library, [m.Name]).Where(d => !d.Core).Reverse()) for (var i = 0; i < d.Reports.Count; i++) if (ents.GetValueOrDefault(d.Reports[i].Entity) is { } e && c.Can(e, "view")) l.Add((d.Reports[i], i, d));
         return l;
     }
+    /// <summary>Every report this person may see, for the web editor: address, title and product.</summary>
+    public static async Task<List<(string Path, string Title, string App)>> ReportNames(Ctx c)
+    {
+        var l = new List<(string, string, string)>(); foreach (var m in (await c.Site.Enabled()).Values.Where(m => !m.Core && !m.Hidden && c.Can("use " + m.Name)).OrderBy(m => m.Title)) foreach (var (r, n, src) in await ReportsOf(c, m)) l.Add(($"{m.Name}/{src.Name}/{n}", c.T(r.Title), c.T(m.Title))); return l;
+    }
+    /// <summary>A product's report inside a block. People without access to the product don't see it.</summary>
+    public static async Task<string> ReportHtml(Ctx c, string path)
+    {
+        var p = path.Split('/'); if (p.Length != 3) throw new UserError("Choose a report."); var old = c.R; c.R = new() { ["module"] = p[0], ["source"] = p[1], ["id"] = p[2] }; try { return (await Report(c))?.Body ?? ""; } finally { c.R = old; }
+    }
     private static async Task<Page?> ReportList(Ctx c)
     {
         var m = await Mod(c); var l = await ReportsOf(c, m); return new Page("Reports", l.Count == 0 ? $"<div class=\"empty\">{H(c.T("No reports here for your role."))}</div>" : Join(l.GroupBy(x => x.M.Title), g => $"<h2 class=\"section\">{H(c.T(g.Key))}</h2><div class=\"links\">{Join(g, x => $"<a href=\"{c.U($"app/{m.Name}/reports/{x.M.Name}/{x.N}")}\"><b>{H(c.T(x.R.Title))}</b><span>{H(c.T(x.R.By != "" ? "Summary" : "List with totals"))}</span></a>")}</div>")) { Crumbs = Crumbs(m) };

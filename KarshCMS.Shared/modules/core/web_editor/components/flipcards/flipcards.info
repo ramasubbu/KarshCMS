@@ -1,0 +1,17 @@
+; Flip cards
+name = Flip cards
+description = Cards that turn over to show more.
+group = Content
+icon = cards
+live = items
+
+; What people fill in: field[key] = Label | type | options | help
+field[title] = Heading | text
+field[intro] = Introduction | area
+field[items] = Cards | list
+field[items.icon] = Icon | icon
+field[items.title] = Front | text
+field[items.text] = Back | area
+field[columns] = Columns | select | 2:2,3:3,4:4,5:5,6:6
+
+sample = {"title": "What we do", "intro": "", "columns": "3", "items": [{"icon": "truck", "title": "Delivery", "text": "Next day in the city, three days elsewhere."}, {"icon": "tool", "title": "Repairs", "text": "We fix what we sell, for as long as you own it."}, {"icon": "gift", "title": "Gifts", "text": "Wrapped by hand, with your message."}]}

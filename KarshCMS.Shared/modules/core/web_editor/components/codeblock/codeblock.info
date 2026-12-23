@@ -1,0 +1,11 @@
+; Code
+name = Code
+description = Program code with a copy button.
+group = Basic
+icon = code
+
+; What people fill in: field[key] = Label | type | options | help
+field[code] = Code | code
+field[lang] = Language | text
+
+sample = {"code": "function hello(name) {\n  return \"Hello \" + name;\n}", "lang": "JavaScript"}

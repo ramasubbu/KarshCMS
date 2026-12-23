@@ -1,0 +1,2 @@
+{% if title %}<h2 class="c-h" data-edit="title">{{ title }}</h2>{% endif %}{% if intro %}<p class="c-i" data-edit="intro">{{ intro }}</p>{% endif %}
+<div class="bn">{% for x in items %}<div>{% if x.image %}<img src="{{ x.image }}" alt="" loading="lazy">{% endif %}{{{ x.icon_svg }}}<h3 data-edit="items.{{ x.n }}.title">{{ x.title }}</h3><p data-edit="items.{{ x.n }}.text">{{ x.text }}</p></div>{% endfor %}</div>

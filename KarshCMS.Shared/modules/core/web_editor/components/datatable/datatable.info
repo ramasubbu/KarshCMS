@@ -1,0 +1,21 @@
+; Live table
+name = Live table
+description = Your content or records in a table that visitors can search and sort.
+group = Data
+icon = table
+live = items
+
+; What people fill in: field[key] = Label | type | options | help
+field[title] = Heading | text
+field[items] = Rows | list
+field[items.a] = Column 1 | text
+field[items.b] = Column 2 | text
+field[items.c] = Column 3 | text
+field[items.d] = Column 4 | text
+field[h1] = Column 1 heading | text
+field[h2] = Column 2 heading | text
+field[h3] = Column 3 heading | text
+field[h4] = Column 4 heading | text
+field[find] = Search box | check
+
+sample = {"title": "", "h1": "Name", "h2": "Date", "h3": "", "h4": "", "find": "1", "items": [{"a": "First row", "b": "1 Jan", "c": "", "d": ""}, {"a": "Second row", "b": "2 Jan", "c": "", "d": ""}]}

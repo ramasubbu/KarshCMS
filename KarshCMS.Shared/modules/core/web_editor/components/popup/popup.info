@@ -1,0 +1,13 @@
+; Pop-up
+name = Pop-up
+description = A message that opens over the page, or from a button.
+group = Contact
+icon = window
+
+; What people fill in: field[key] = Label | type | options | help
+field[button] = Button that opens it | text
+field[title] = Heading | text
+field[body] = Text | rich
+field[after] = Open by itself after (seconds, 0 for never) | range | 0-60
+
+sample = {"button": "Read more", "title": "Welcome", "body": "<p>Join our list and get 10% off your first order.</p>", "after": "0"}

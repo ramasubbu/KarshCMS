@@ -1,0 +1,19 @@
+; Team
+name = Team
+description = People with a photo and a role.
+group = Trust
+icon = users
+live = items
+
+; What people fill in: field[key] = Label | type | options | help
+field[title] = Heading | text
+field[intro] = Introduction | area
+field[items] = People | list
+field[items.image] = Photo | image
+field[items.name] = Name | text
+field[items.role] = Role | text
+field[items.text] = About | area
+field[items.link] = Opens | link
+field[columns] = Columns | select | 2:2,3:3,4:4,5:5,6:6
+
+sample = {"title": "Meet the team", "intro": "", "columns": "4", "items": [{"image": "/theme/_core/ph-face.svg", "name": "Anitha Selvam", "role": "Founder", "text": "", "link": ""}, {"image": "/theme/_core/ph-face.svg", "name": "Rahul Menon", "role": "Operations", "text": "", "link": ""}, {"image": "/theme/_core/ph-face.svg", "name": "Deepa Iyer", "role": "Design", "text": "", "link": ""}, {"image": "/theme/_core/ph-face.svg", "name": "Imran Khan", "role": "Support", "text": "", "link": ""}]}

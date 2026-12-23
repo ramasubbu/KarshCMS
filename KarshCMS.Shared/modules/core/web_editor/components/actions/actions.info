@@ -1,0 +1,14 @@
+; Call and message bar
+name = Call and message bar
+description = Call, WhatsApp, email and directions, large enough for thumbs.
+group = Contact
+icon = phone
+
+; What people fill in: field[key] = Label | type | options | help
+field[phone] = Phone | text
+field[whatsapp] = WhatsApp number with country code | text
+field[email] = Email | text
+field[place] = Address for directions | text
+field[stick] = Keep it at the bottom on phones | check
+
+sample = {"phone": "+91 98765 43210", "whatsapp": "919876543210", "email": "hello@example.com", "place": "Bazaar Street, Madurai", "stick": ""}

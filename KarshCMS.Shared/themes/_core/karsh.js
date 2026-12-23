@@ -2,6 +2,8 @@
   "use strict";
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  // On phones the menu in the header folds under one button, in every theme.
+  window.karshNav = () => $$(".region-header nav.menu").forEach(n => { if (n.querySelector(":scope>.nav-open") || !n.querySelector(":scope>ul")) return; const b = document.createElement("button"); b.type = "button"; b.className = "nav-open"; b.textContent = "Menu"; b.setAttribute("aria-expanded", "false"); b.addEventListener("click", () => b.setAttribute("aria-expanded", n.classList.toggle("show"))); n.prepend(b); n.classList.add("nav-ready"); }); karshNav();
   const wait = (f, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => f(...a), ms); }; };
   const get = u => fetch(u, { headers: { Accept: "application/json" } }).then(r => r.ok ? r.json() : Promise.reject(r));
   async function send(url, token, body) {

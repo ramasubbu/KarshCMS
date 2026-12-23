@@ -1,0 +1,4 @@
+.pu dialog{max-width:min(520px,92vw);border:0;border-radius:calc(var(--radius)*2);padding:1.8rem;background:var(--paper);color:var(--ink)}
+.pu dialog::backdrop{background:#0008}
+.pu h2{margin:0 0 .6rem}
+.pu-x{position:absolute;top:.6rem;right:.8rem;border:0;background:none;font-size:1.6rem;line-height:1;cursor:pointer;color:inherit}

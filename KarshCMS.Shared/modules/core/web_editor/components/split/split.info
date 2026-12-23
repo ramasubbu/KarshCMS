@@ -1,0 +1,15 @@
+; Picture and text
+name = Picture and text
+description = Text beside a picture.
+group = Content
+icon = split
+
+; What people fill in: field[key] = Label | type | options | help
+field[title] = Heading | text
+field[body] = Text | rich
+field[button] = Button | text
+field[link] = Button opens | link
+field[image] = Picture | image
+field[side] = Picture side | select | left:Left,right:Right
+
+sample = {"title": "Made by hand since 1987", "body": "<p>Three generations of our family have worked in the same workshop. Every piece is checked twice before it leaves.</p>", "button": "Our story", "link": "/about", "image": "/theme/_core/ph-3.svg", "side": "left"}

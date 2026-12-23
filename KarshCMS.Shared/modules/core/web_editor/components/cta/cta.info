@@ -1,0 +1,13 @@
+; Call to action
+name = Call to action
+description = A strong closing banner with a button.
+group = Banners
+icon = cursor
+
+; What people fill in: field[key] = Label | type | options | help
+field[title] = Heading | text
+field[text] = Text | area
+field[button] = Button | text
+field[link] = Button opens | link
+
+sample = {"title": "Ready to start?", "text": "Create your account in two minutes. No card needed.", "button": "Create account", "link": "/user/register"}

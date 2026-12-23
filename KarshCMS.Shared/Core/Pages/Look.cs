@@ -64,10 +64,11 @@ public static class Look
         if (!(await c.Site.SysRows("sys_block", "[weight],[id]")).Any(b => b.S("theme") == t.Name))
         {
             var regions = await Themes.Regions(c.Site, t);
-            foreach (var b in (await c.Site.SysRows("sys_block", "[weight],[id]")).Where(b => b.S("theme") == old).ToList())
+            var ids = new Dictionary<long, long>();
+            foreach (var b in (await c.Site.SysRows("sys_block", "[weight],[id]")).Where(b => b.S("theme") == old).OrderBy(b => b.L("parent") != 0).ThenBy(b => b.L("id")).ToList())
             {
                 var n = new Row(b); n.Remove("id"); n["theme"] = t.Name; if (!regions.ContainsKey(n.S("region"))) n["region"] = regions.Keys.FirstOrDefault(k => k.StartsWith(n.S("region").Split('_')[0])) ?? "content";
-                await c.Store.Save("sys_block", n, 0, null, c.Uid);
+                if (b.L("parent") != 0) n["parent"] = ids.GetValueOrDefault(b.L("parent")); ids[b.L("id")] = await c.Store.Save("sys_block", n, 0, null, c.Uid);
             }
         }
         await c.Site.SetVar("theme", t.Name); c.Msg($"{t.Title} is now your theme."); return c.Redirect("admin/appearance");
@@ -108,7 +109,7 @@ public static class Look
     // ---- blocks -----------------------------------------------------------------------------------------
     private static async Task<Page?> BlockLayout(Ctx c)
     {
-        var t = await Get(c); var regions = await Themes.Regions(c.Site, t); var layout = await Themes.Layout(c.Site, t); var blocks = (await c.Site.SysRows("sys_block", "[weight],[id]")).Where(b => b.S("theme") == t.Name).ToList();
+        var t = await Get(c); var regions = await Themes.Regions(c.Site, t); var layout = await Themes.Layout(c.Site, t); var blocks = (await c.Site.SysRows("sys_block", "[weight],[id]")).Where(b => b.S("theme") == t.Name && b.L("parent") == 0).ToList();
         string Block(Row b) => $"<li draggable=\"true\" data-id=\"{b.L("id")}\" class=\"{When(!b.B("enabled"), "off")}\" tabindex=\"0\"><span><b>{H(b.S("title"))}</b><small>{H(c.T(b.S("kind")))}{When(b.Has("pages"), " · " + H(b.S("pages").Split('\n')[0]))}</small></span><a href=\"{c.U($"admin/structure/block/manage/{b.L("id")}/configure")}\">{H(c.T("configure"))}</a></li>";
         string Region(string key, int span) => $"<section class=\"drop-region\" data-region=\"{H(key)}\" style=\"--span:{span}\"><h3>{H(c.T(regions.GetValueOrDefault(key, key)))} <a href=\"{c.U("admin/structure/block/add")}?theme={t.Name}&amp;region={Url(key)}\" aria-label=\"{H(c.T("Add block"))}\">{Icon("plus")}</a></h3><ul>{Join(blocks.Where(b => b.S("region") == key && b.B("enabled")), Block)}</ul></section>";
         var used = new HashSet<string>(); var rows = new StringBuilder();

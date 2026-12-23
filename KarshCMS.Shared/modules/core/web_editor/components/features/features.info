@@ -1,0 +1,19 @@
+; Features
+name = Features
+description = What you offer, each with an icon.
+group = Content
+icon = spark
+live = items
+
+; What people fill in: field[key] = Label | type | options | help
+field[title] = Heading | text
+field[intro] = Introduction | area
+field[items] = Features | list
+field[items.icon] = Icon | icon
+field[items.title] = Heading | text
+field[items.text] = Text | area
+field[items.link] = Opens | link
+field[columns] = Columns | select | 2:2,3:3,4:4,5:5,6:6
+field[look] = Look | select | plain:Plain,card:Cards
+
+sample = {"title": "Why people choose us", "intro": "", "columns": "3", "look": "plain", "items": [{"icon": "truck", "title": "Next-day delivery", "text": "Orders before 6 pm arrive the next morning.", "link": ""}, {"icon": "shield", "title": "Safe payments", "text": "Cards, UPI and net banking through Razorpay.", "link": ""}, {"icon": "chat", "title": "Real people", "text": "Call or message us from 9 to 9, every day.", "link": ""}]}

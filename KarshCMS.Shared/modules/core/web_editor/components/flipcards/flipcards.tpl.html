@@ -1,0 +1,2 @@
+{% if title %}<h2 class="c-h" data-edit="title">{{ title }}</h2>{% endif %}{% if intro %}<p class="c-i" data-edit="intro">{{ intro }}</p>{% endif %}
+<div class="fp g{{ columns }}">{% for x in items %}<button type="button" data-ui="flip"><span class="fp-i"><span class="fp-f">{{{ x.icon_svg }}}<b data-edit="items.{{ x.n }}.title">{{ x.title }}</b></span><span class="fp-b" data-edit="items.{{ x.n }}.text">{{ x.text }}</span></span></button>{% endfor %}</div>

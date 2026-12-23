@@ -20,7 +20,7 @@ namespace KarshCMS.Services
         private async Task Handle(CmsHost cms, HttpContext h)
         {
             var product = ProductList.All.FirstOrDefault(a => h.Request.Path == a.Address || h.Request.Path.StartsWith(a.Address + "/"));
-            if (product == null || cms.Sites.Resolve(h.Request.Host) is not { Config.Installed: true } site || !await site.On(product.Module)) { await cms.Handle(h); return; }
+            if (product == null || cms.Sites.Resolve(h.Request) is not { Config.Installed: true } site || !await site.On(product.Module)) { await cms.Handle(h); return; }
             if (await cms.Who(h) is not var (_, user)) { h.Response.Redirect("/user/login?back=" + Uri.EscapeDataString(h.Request.Path)); return; }
             if (!user.Can("use " + product.Module)) { h.Response.StatusCode = 403; await h.Response.WriteAsync("Your account can't use this product. Ask an administrator for a role in it."); return; }
             signIn.Set(site, user);
@@ -38,6 +38,7 @@ namespace KarshCMS.Services
                 KarshCMS.Web.Services.SqlServerDriver.Register();
 #endif
                 var cms = _cms ??= new CmsHost(FileSystem.AppDataDirectory, null, log);
+                cms.Sites.OnDevice = true;
                 var server = new LocalServer(h => Handle(cms, h), e => log.LogError(e, "A request failed"), Path.Combine(FileSystem.CacheDirectory, "karsh")) { Downloaded = f => Downloaded?.Invoke(f) };
                 server.Start();
                 _server = server;

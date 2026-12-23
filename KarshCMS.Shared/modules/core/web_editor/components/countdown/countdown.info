@@ -1,0 +1,12 @@
+; Countdown
+name = Countdown
+description = Counts down to a date.
+group = Banners
+icon = clock
+
+; What people fill in: field[key] = Label | type | options | help
+field[title] = Heading | text
+field[to] = Until | datetime
+field[done] = Text when it is over | text
+
+sample = {"title": "The sale ends in", "to": "2027-01-31T23:59", "done": "The sale is over. See you next time."}

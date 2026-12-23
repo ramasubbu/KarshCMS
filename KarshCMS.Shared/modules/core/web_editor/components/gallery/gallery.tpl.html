@@ -1,0 +1,2 @@
+{% if title %}<h2 class="c-h" data-edit="title">{{ title }}</h2>{% endif %}{% if intro %}<p class="c-i" data-edit="intro">{{ intro }}</p>{% endif %}
+<div class="gl g{{ columns }}" data-ui="zoom">{% for x in items %}<figure><img src="{{ x.image }}" alt="{{ x.text }}" loading="lazy" style="aspect-ratio:{{ ratio }}">{% if x.text %}<figcaption data-edit="items.{{ x.n }}.text">{{ x.text }}</figcaption>{% endif %}</figure>{% endfor %}</div>

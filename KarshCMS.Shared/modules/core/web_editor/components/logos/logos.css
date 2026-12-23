@@ -1,0 +1,11 @@
+.lg-t{text-align:center;color:var(--soft);margin:0 0 1rem}
+.lg{display:flex;overflow:hidden;justify-content:center}
+.lg>div{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:1rem 3rem;padding-inline:1.5rem}
+.lg img{height:42px;width:auto;max-width:150px;object-fit:contain}
+.lg b{font-size:1.2rem;color:var(--soft)}
+.lg-m{justify-content:flex-start}
+.lg-m>div{flex-wrap:nowrap;flex:none;min-width:100%;animation:lg 24s linear infinite}
+@keyframes lg{to{transform:translateX(-100%)}
+}
+@media(prefers-reduced-motion:reduce){.lg-m>div{animation:none}
+}

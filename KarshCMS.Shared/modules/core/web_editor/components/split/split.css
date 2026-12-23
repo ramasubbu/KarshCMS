@@ -1,0 +1,3 @@
+.sp{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:clamp(1.25rem,4vw,3rem);align-items:center}
+.sp img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:var(--radius)}
+.sp-right img{order:2}

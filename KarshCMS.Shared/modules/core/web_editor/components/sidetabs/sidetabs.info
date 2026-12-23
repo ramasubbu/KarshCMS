@@ -1,0 +1,13 @@
+; Side tabs
+name = Side tabs
+description = Tabs down the side. On phones they become an accordion.
+group = Content
+icon = tabs
+live = items
+
+; What people fill in: field[key] = Label | type | options | help
+field[items] = Tabs | list
+field[items.title] = Tab | text
+field[items.text] = Text | rich
+
+sample = {"items": [{"title": "Admissions", "text": "<p>Forms are open until 30 April.</p>"}, {"title": "Fees", "text": "<p>Pay in one or three parts.</p>"}, {"title": "Transport", "text": "<p>Fourteen routes across the city.</p>"}]}

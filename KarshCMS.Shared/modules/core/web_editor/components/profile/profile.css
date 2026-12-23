@@ -1,0 +1,5 @@
+.pf{display:flex;gap:1.2rem;align-items:center;flex-wrap:wrap;padding:1.2rem;background:var(--paper);border:1px solid var(--line);border-radius:var(--radius)}
+.pf img{width:96px;height:96px;border-radius:50%;object-fit:cover}
+.pf>div{flex:1;min-width:200px}
+.pf small{display:block;color:var(--soft);font-size:.95rem}
+.pf p{margin:.4rem 0}

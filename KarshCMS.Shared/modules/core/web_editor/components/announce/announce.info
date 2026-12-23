@@ -1,0 +1,12 @@
+; Announcement bar
+name = Announcement bar
+description = A thin strip for offers and news. Visitors can close it.
+group = Banners
+icon = bell
+
+; What people fill in: field[key] = Label | type | options | help
+field[text] = Text | text
+field[link] = Opens | link
+field[close] = Visitors can close it | check
+
+sample = {"text": "Free delivery on orders above ₹999 this week", "link": "/shop", "close": "1"}

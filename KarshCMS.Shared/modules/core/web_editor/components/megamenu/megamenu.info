@@ -1,0 +1,10 @@
+; Mega menu
+name = Mega menu
+description = A bar whose parts open a wide panel. On phones it becomes an accordion.
+group = Menus
+icon = columns
+
+; What people fill in: field[key] = Label | type | options | help
+field[menu] = Menu | menu
+
+sample = {"menu": "main-menu"}

@@ -1,0 +1,7 @@
+.hs{position:relative}
+.hs img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:var(--radius);display:block}
+.hs>div{position:absolute;transform:translate(-50%,-50%)}
+.hs button{width:44px;height:44px;border:0;background:none;cursor:pointer;display:grid;place-items:center}
+.hs button:before{content:"";width:18px;height:18px;border-radius:50%;background:var(--accent);border:3px solid #fff;box-shadow:0 0 0 6px #fff6}
+.hs p{position:absolute;top:40px;left:50%;transform:translateX(calc(-50% + var(--dx,0px)));width:min(210px,60vw);margin:0;padding:.7rem .9rem;background:var(--paper);color:var(--ink);border-radius:var(--radius);box-shadow:0 6px 22px #0004;z-index:3;font-size:.95rem}
+.hs b{display:block}

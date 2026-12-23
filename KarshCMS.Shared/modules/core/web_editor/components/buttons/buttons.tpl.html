@@ -1,0 +1,1 @@
+<div class="bt c-{{ align }}">{% for x in items %}<a class="btn{% if x.look == 'primary' %} btn-primary{% endif %}" href="{{ x.link }}">{{{ x.icon_svg }}}<span data-edit="items.{{ x.n }}.label">{{ x.label }}</span></a>{% endfor %}</div>

@@ -104,6 +104,8 @@ public sealed class HttpRequest
 {
     public string Method = "GET", Scheme = "http", Path = "/", QueryString = "";
     public HostName Host = new("");
+    /// <summary>Inside an app every site has the same address, so the chosen one is named here.</summary>
+    public string Tenant = "";
     public Headers Headers = new();
     public Stream Body = Stream.Null;
     /// <summary>Reads the posted form, once, when a page first asks for it.</summary>

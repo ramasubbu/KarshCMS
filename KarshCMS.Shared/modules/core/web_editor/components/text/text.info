@@ -1,0 +1,10 @@
+; Text
+name = Text
+description = Formatted text with pictures, tables and links.
+group = Basic
+icon = lines
+
+; What people fill in: field[key] = Label | type | options | help
+field[body] = Text | rich
+
+sample = {"body": "<p>Double-click to write here. You can add headings, lists, links, pictures and tables.</p>"}

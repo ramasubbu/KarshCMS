@@ -1,0 +1,6 @@
+.dl{list-style:none;margin:0;padding:0;display:grid;gap:.6rem}
+.dl a{display:flex;gap:.9rem;align-items:center;padding:.8rem 1rem;border:1px solid var(--line);border-radius:var(--radius);color:inherit;text-decoration:none;background:var(--paper)}
+.dl a:hover{border-color:var(--accent)}
+.dl span{display:grid}
+.dl small{color:var(--soft)}
+.dl .ico{color:var(--accent);width:1.6rem;height:1.6rem}

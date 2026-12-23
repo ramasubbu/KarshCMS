@@ -9,7 +9,7 @@ public static class FrontController
     [System.Diagnostics.DebuggerDisableUserUnhandledExceptions]
     public static async Task Handle(HttpContext h, SiteManager sites, ILogger log)
     {
-        var site = sites.Resolve(h.Request.Host); var path = (h.Request.Path ?? "/").Trim('/');
+        var site = sites.Resolve(h.Request); if (site != null && await site.Gone()) { log.LogWarning("The tables of {Site} aren't in its database any more", site.Config.Host); sites.Lost(site); site = sites.Resolve(h.Request); } if (sites.Waiting(h.Request) is { } next) { site = await SiteSetup.Now(sites, next, log); if (site == null) { h.Response.StatusCode = 503; h.Response.ContentType = "text/plain; charset=utf-8"; await h.Response.WriteAsync($"The site {next.Name} couldn't be created. The reason is in setup.log in the folder sites/{next.Host}."); return; } } var path = (h.Request.Path ?? "/").Trim('/');
         h.Response.Headers.XContentTypeOptions = "nosniff"; h.Response.Headers.XFrameOptions = "SAMEORIGIN"; h.Response.Headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
         if (site is not { Config.Installed: true }) { await InstallPage.Handle(h, sites); return; }
 
@@ -17,12 +17,12 @@ public static class FrontController
         {
             var p = path.Split('/', 3);
             if (p.Length < 3 || !Regex.IsMatch(p[1], @"^\w+$") || p[2].EndsWith(".info") || p[2].StartsWith("templates/")) { h.Response.StatusCode = 404; return; }
-            var mine = Path.Combine(Themes.UserDir(site), p[1]);
-            await Themes.Serve(h, Directory.Exists(mine) ? mine : Path.Combine(sites.ThemesDir, p[1]), p[2]); return;
+            await Themes.Serve(h, (await Themes.Map(site)).GetValueOrDefault(p[1])?.Dir ?? Path.Combine(sites.ThemesDir, p[1]), p[2]); return;
         }
         if (path.StartsWith("modules/")) { await ModuleFiles.Serve(h, site, path[8..]); return; }
         if (path.StartsWith("styles/")) { await ConfigPages.ServeStyle(h, site, path[7..]); return; }
         if (path.StartsWith("files/")) { await Themes.Serve(h, site.FilesDir, path[6..], true); return; }
+        if (path is "components.css" or "components.js") { h.Response.ContentType = path.EndsWith("css") ? "text/css; charset=utf-8" : "text/javascript; charset=utf-8"; h.Response.Headers.CacheControl = "public,max-age=" + (h.Request.Query.ContainsKey("v") ? "31536000,immutable" : "0"); await h.Response.WriteAsync(path.EndsWith("css") ? await Components.Css(site) : await Components.Script(site)); return; }
         if (path == "manifest.webmanifest") { await Manifest(h, site); return; }
         if (path == "sw.js") { await Themes.Serve(h, Path.Combine(sites.ThemesDir, "_core"), "sw.js"); return; }
         if (path == "favicon.ico") { if (await site.Var("app_icon") is { Length: > 0 } own) h.Response.Redirect(own); else await Themes.Serve(h, Path.Combine(sites.ThemesDir, "_core"), "favicon.ico"); return; }
@@ -31,6 +31,8 @@ public static class FrontController
         if (path == "robots.txt") { await h.Response.WriteAsync($"User-agent: *\nDisallow: /admin\nDisallow: /app\nDisallow: /user\nSitemap: {h.Request.Scheme}://{h.Request.Host}/sitemap.xml\n"); return; }
 
         await using var work = path == "ws" ? null : site.Db.Share(); await site.Upgrade(log); var watch = System.Diagnostics.Stopwatch.StartNew(); var c = new Ctx(h, site);
+        try { await site.Cached("blocked_ips", async () => (await site.Db.Query("SELECT [ip] FROM {blocked_ips}")).Select(r => r.S("ip")).ToHashSet()); }
+        catch (System.Data.Common.DbException) when (site.Config.Installed) { if (!await site.Gone(true)) throw; sites.Lost(site); h.Response.Redirect(h.Request.Path == "/" ? "/install" : "/"); return; }
         if ((await site.Cached("blocked_ips", async () => (await site.Db.Query("SELECT [ip] FROM {blocked_ips}")).Select(r => r.S("ip")).ToHashSet())).Contains(c.Ip)) { h.Response.StatusCode = 403; await h.Response.WriteAsync("Sorry, this address has been blocked."); return; }
         if (h.Request.Method == "GET" && !h.Request.Cookies.ContainsKey("kc_auth") && !h.Request.Cookies.ContainsKey("kc_msg") && site.PageCache.TryGetValue(Themes.CacheKey(c), out var hit) && hit.Until > DateTime.UtcNow)
         {

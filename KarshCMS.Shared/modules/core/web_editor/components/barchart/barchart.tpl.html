@@ -1,0 +1,1 @@
+{% if title %}<h2 class="c-h" data-edit="title">{{ title }}</h2>{% endif %}<div class="bc" data-ui="bars">{% for x in items %}<div><span>{{ x.value }}</span><i data-v="{{ x.value }}"></i><b data-edit="items.{{ x.n }}.label">{{ x.label }}</b></div>{% endfor %}</div>

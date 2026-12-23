@@ -206,10 +206,15 @@ public static class CronService
         try
         {
             await Task.Delay(OperatingSystem.IsAndroid() || OperatingSystem.IsIOS() ? 4000 : 1200, stop);
+            foreach (var s in sites.All.Where(s => s.Config.Installed).ToList()) if (await s.Gone()) sites.Lost(s);
+            await SiteSetup.Run(sites, log, stop);
             foreach (var s in sites.All.Where(s => s.Config.Installed).Take(3)) try { await FrontController.Warm(s, log, stop); } catch (Exception e) when (e is not OperationCanceledException) { log.LogWarning(e, "The pages couldn't be prepared"); }
             while (await t.WaitForNextTickAsync(stop))
+            {
+                await SiteSetup.Run(sites, log, stop);
                 foreach (var s in sites.All.Where(s => s.Config.Installed))
                     try { await using var work = s.Db.Share(); await Run(s, false); } catch (Exception e) { log.LogError(e, "Cron failed for {Site}", s.Config.Host); }
+            }
         }
         catch (OperationCanceledException) { /* shutting down */ }
     }

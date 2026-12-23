@@ -16,7 +16,7 @@ public sealed class SiteConfig
     /// <summary>Only trial sites older than this are set aside. Every later site is brought up to date in place.</summary>
     public const int Oldest = 72;
     /// <summary>Raise this when a table or column is added. Each site then adds what it misses on its next start.</summary>
-    public const int Tables = 78;
+    public const int Tables = 79;
 }
 
 /// <summary>One website: its own settings file, database, files, modules and theme (Drupal's sites/ folder).</summary>
@@ -40,7 +40,7 @@ public sealed class Site
         Protector = m.Protection.For("karsh|" + c.Host);
         var con = c.Connection.StartsWith("enc:") ? Protector.Unprotect(c.Connection[4..]) : c.Connection;
         if (c.Kind == DbKind.Sqlite) con = con.Replace("{site}", dir);
-        Db = new Db(c.Kind, con, c.Prefix) { Wrote = Forget };
+        Db = new Db(c.Kind, con, c.Prefix) { Wrote = Forget, Changed = new SchemaScripts(dir, c.Kind).Add };
         Store = new EntityStore(this);
     }
 
@@ -60,7 +60,21 @@ public sealed class Site
     private void Forget(string table) { if (Watched.Contains(table) && !_quick.IsEmpty) foreach (var k in _quick.Where(x => x.Value.Table == table || table != "notice" && table != "cart" && x.Value.Table == "users").Select(x => x.Key).ToList()) _quick.TryRemove(k, out _); }
 
     private readonly SemaphoreSlim _upgrading = new(1, 1);
-    private bool _upgraded;
+    private bool _upgraded, _found;
+    /// <summary>
+    /// The settings say this site is installed, but its database was emptied or deleted. Asked once after a start, and again after a
+    /// database error. A server that doesn't answer is not the same thing: then nothing is concluded.
+    /// </summary>
+    public async Task<bool> Gone(bool again = false)
+    {
+        if (!Config.Installed || _found && !again) return false;
+        try
+        {
+            // A connection of its own, so nothing remembered about the tables is used.
+            var db = new Db(Config.Kind, Db.Text, Config.Prefix); _found = await db.Columns("variable") != null || await db.Columns("users") != null || await db.Columns("module") != null; return !_found;
+        }
+        catch (System.Data.Common.DbException e) { return Config.Kind == DbKind.MySql && e.GetType().GetProperty("Number")?.GetValue(e) is { } n && Convert.ToInt32(n) == 1049 || Config.Kind == DbKind.Postgres && e.SqlState == "3D000"; }
+    }
     /// <summary>After an update of the program, adds the new tables and columns once. Nothing is ever removed.</summary>
     public async Task Upgrade(ILogger log)
     {
@@ -122,7 +136,7 @@ public sealed class Site
     }
 
     // ---- modules --------------------------------------------------------------------------------
-    public Dictionary<string, ModuleDef> Library => _library ??= ModuleLibrary.Load(Manager.ModulesDir, Path.Combine(Dir, "modules"));
+    public Dictionary<string, ModuleDef> Library => _library ??= ModuleLibrary.Load(Manager.Folders(this, "modules").Select(f => f.Dir).ToArray());
     private Dictionary<string, ModuleDef>? _library;
     public void ReloadLibrary() { _library = null; Invalidate(); }
 
@@ -253,19 +267,31 @@ public static class Passwords
 public sealed class SiteManager
 {
     private readonly ConcurrentDictionary<string, Site> _sites = new(StringComparer.OrdinalIgnoreCase);
+    // Further addresses of a site, from "domains" in KarshCMS.Shared/sites/{name}/site.json.
+    private readonly ConcurrentDictionary<string, string> _domains = new(StringComparer.OrdinalIgnoreCase);
     public Protector Protection { get; }
     /// <summary>Where the built-in modules, themes and guides are.</summary>
     public string Root { get; }
     public string SitesDir { get; }
     public string ModulesDir => Path.Combine(Root, "modules");
     public string ThemesDir => Path.Combine(Root, "themes");
+    /// <summary>
+    /// Where a site's modules or themes come from. First what every site has: the program's own folder and the folder of the default site.
+    /// Then what only this site has. A later folder wins, so a site can carry its own version of something shared.
+    /// </summary>
+    public List<(string Dir, bool Own)> Folders(Site s, string what)
+    {
+        var l = new List<(string, bool)> { (Path.Combine(Root, what), false), (Path.Combine(Root, "sites", "default", what), false) }; var here = Path.Combine(s.Dir, what);
+        if (s.Config.Host != "default") { l.Add((Path.Combine(SitesDir, "default", what), false)); if (Defined.FirstOrDefault(d => d.Host.Equals(s.Config.Host, StringComparison.OrdinalIgnoreCase)) is { } described) l.Add((Path.Combine(described.Folder, what), false)); }
+        l.RemoveAll(x => x.Item1 == here); l.Add((here, true)); return l;
+    }
     public Clients Clients { get; } = new();
 
     public SiteManager(string sitesDir, string coreDir)
     {
         Root = coreDir; SitesDir = sitesDir; Protection = Protector.ForFolder(Path.Combine(sitesDir, "_keys"));
         Directory.CreateDirectory(SitesDir);
-        Reload();
+        Reload(); Names();
     }
 
     public void Reload()
@@ -284,8 +310,29 @@ public sealed class SiteManager
     }
 
     public IEnumerable<Site> All => _sites.Values.OrderBy(s => s.Config.Host == "default" ? "" : s.Config.Host);
-    public Site? Resolve(HostName host) =>
-        _sites.GetValueOrDefault(host.Value ?? "") ?? _sites.GetValueOrDefault(host.Host) ?? _sites.GetValueOrDefault("default");
+    /// <summary>The CMS runs inside an app, so there is one address and the person chooses the site.</summary>
+    public bool OnDevice;
+    /// <summary>The sites described in KarshCMS.Shared/sites, for the web server and the apps alike.</summary>
+    public List<SiteFile> Defined { get; private set; } = [];
+    public Site? Resolve(HttpRequest r) => (r.Tenant != "" ? _sites.GetValueOrDefault(r.Tenant) : null) ?? Resolve(r.Host);
+    public Site? Resolve(HostName host) => Named(host.Value ?? "") ?? Named(host.Host) ?? _sites.GetValueOrDefault("default");
+    private Site? Named(string host) => _sites.GetValueOrDefault(host) ?? (_domains.TryGetValue(host, out var main) ? _sites.GetValueOrDefault(main) : null);
+    /// <summary>A site that is described and asked for, but not created yet.</summary>
+    public SiteFile? Waiting(HttpRequest r)
+    {
+        if (Defined.Count == 0 || _sites.GetValueOrDefault("default") is not { Config.Installed: true }) return null; var want = r.Tenant != "" ? r.Tenant : r.Host.Host; if (_sites.ContainsKey(want)) return null; if (_domains.TryGetValue(want, out var main)) want = main;
+        return _sites.ContainsKey(want) ? null : Defined.FirstOrDefault(d => d.Host.Equals(want, StringComparison.OrdinalIgnoreCase));
+    }
+    /// <summary>The further addresses that open a site.</summary>
+    public IEnumerable<string> Domains(string host) => _domains.Where(d => d.Value.Equals(host, StringComparison.OrdinalIgnoreCase)).Select(d => d.Key).Order();
+    /// <summary>Reads the descriptions again, so a new site or domain works without a restart.</summary>
+    public void Names()
+    {
+        Defined = SiteFile.All(Path.Combine(Root, "sites"), SitesDir); var now = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase); foreach (var s in Defined) foreach (var d in s.Domains.Select(SiteFile.Tidy).Where(d => d != "")) now.TryAdd(d, s.Host);
+        foreach (var (d, h) in now) _domains[d] = h; foreach (var d in _domains.Keys.Where(d => !now.ContainsKey(d))) _domains.TryRemove(d, out _);
+    }
+    /// <summary>Forgets a site whose tables are gone: the main site goes back to the installer, a described site is created again. Its folder with uploads stays.</summary>
+    public void Lost(Site s) { s.Config.Installed = false; s.Invalidate(); if (s.Config.Host != "default") _sites.TryRemove(s.Config.Host, out _); }
     public Site? Get(string host) => _sites.GetValueOrDefault(host);
 
     public Site Create(SiteConfig c)

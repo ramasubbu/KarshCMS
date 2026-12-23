@@ -1,0 +1,6 @@
+.he{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:clamp(1.5rem,5vw,4rem);align-items:center}
+.he h1{font-size:clamp(2rem,5vw,3.4rem);line-height:1.1;margin:0}
+.he-o{color:var(--accent);font-weight:700;margin:0 0 .5rem}
+.he-t{font-size:1.15rem;max-width:52ch;margin:1rem 0 0}
+.he img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:calc(var(--radius)*2)}
+.he-left img{order:-1}

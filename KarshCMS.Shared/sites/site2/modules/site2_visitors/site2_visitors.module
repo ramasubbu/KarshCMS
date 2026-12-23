@@ -1,0 +1,12 @@
+# Visitor book: record types, figures and roles.
+
+entity s2_visitor "Visitor" "Visitors" date=arrived
+  name text "Visitor" required
+  phone phone "Phone"
+  meets user "Here to see"
+  arrived datetime "Arrived" default=now
+  status status(Inside|Left)
+
+kpi "Inside now" count s2_visitor where status = 'Inside'
+report "Visitor register" s2_visitor columns name,phone,arrived,status
+role "Reception" view,create,edit: s2_visitor

@@ -1,0 +1,14 @@
+; Logo strip
+name = Logo strip
+description = Logos of customers or partners that glide past.
+group = Trust
+icon = cards
+
+; What people fill in: field[key] = Label | type | options | help
+field[title] = Heading | text
+field[items] = Logos | list
+field[items.image] = Logo | image
+field[items.name] = Name | text
+field[move] = Move slowly | check
+
+sample = {"title": "Trusted by", "move": "", "items": [{"image": "", "name": "Raman Stores"}, {"image": "", "name": "Kaveri Mills"}, {"image": "", "name": "Annai Hospital"}, {"image": "", "name": "Bright School"}]}

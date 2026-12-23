@@ -1,0 +1,8 @@
+; Web editor
+name = Web editor
+description = Edit any region of a page on the page itself, with ready-made and your own components.
+package = Site building
+version = 7.1
+core = 7.x
+dependencies[] = block
+configure = admin/structure/components

@@ -123,6 +123,8 @@ public sealed class Db(DbKind kind, string connectionString, string prefix)
 
     /// <summary>Tells the site which table was written, so that what it remembered about it is dropped.</summary>
     public Action<string>? Wrote;
+    /// <summary>Gets every statement that changed the tables themselves, after it ran.</summary>
+    public Action<string>? Changed;
     private static readonly Regex WroteRx = new(@"^\s*(?:UPDATE|INSERT\s+INTO|DELETE\s+FROM)\s+\{(\w+)\}", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     // MySQL on the same computer is reached fastest by number, without encryption, and without a reset for every use: the CMS leaves nothing behind in a connection.
@@ -279,7 +281,7 @@ public sealed class Db(DbKind kind, string connectionString, string prefix)
 
     public async Task<int> Exec(string sql, object? args = null)
     {
-        _ambient.Value?.Seen.Clear(); if (sql.Contains("DROP TABLE", StringComparison.OrdinalIgnoreCase)) _schema = null; var n = await Run(sql, args, cmd => cmd.ExecuteNonQueryAsync());
+        _ambient.Value?.Seen.Clear(); if (sql.Contains("DROP TABLE", StringComparison.OrdinalIgnoreCase)) _schema = null; var n = await Run(sql, args, cmd => cmd.ExecuteNonQueryAsync()); if (SchemaScripts.Is(sql)) Changed?.Invoke(Sql(sql));
         if (WroteRx.Match(sql) is { Success: true } m) Touch(m.Groups[1].Value); else Interlocked.Increment(ref _epoch); return n;
     }
 

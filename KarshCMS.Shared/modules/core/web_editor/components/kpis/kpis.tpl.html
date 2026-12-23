@@ -1,0 +1,1 @@
+<div class="kp g{{ columns }}">{% for x in items %}<div><small data-edit="items.{{ x.n }}.label">{{ x.label }}</small><b data-edit="items.{{ x.n }}.value">{{ x.value }}</b>{% if x.change %}<span class="{% if x.good %}up{% else %}dn{% endif %}" data-edit="items.{{ x.n }}.change">{{ x.change }}</span>{% endif %}</div>{% endfor %}</div>

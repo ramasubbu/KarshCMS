@@ -23,6 +23,10 @@ entity sys_block "Block" title=title
   node_types text "Content types"
   roles text "Roles"
   enabled bool "On" default=1
+  parent int "Inside" default=0 help="The row of columns this block is in."
+  slot int "Column" default=0
+  data code "Values" help="What was filled in for a component or a chart."
+  look code "Style"
 
 entity sys_language "Language" title=title
   title text "Name" required

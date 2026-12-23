@@ -1,0 +1,15 @@
+; Image
+name = Image
+description = A picture with a caption and a link.
+group = Basic
+icon = image
+
+; What people fill in: field[key] = Label | type | options | help
+field[image] = Picture | image
+field[alt] = Description for screen readers | text
+field[caption] = Caption | text
+field[link] = Opens | link
+field[ratio] = Shape | select | :As it is,16/9:Wide,4/3:Photo,1/1:Square,3/4:Tall
+field[zoom] = Enlarge when clicked | check
+
+sample = {"image": "/theme/_core/ph-1.svg", "alt": "", "caption": "", "link": "", "ratio": "16/9", "zoom": "1"}

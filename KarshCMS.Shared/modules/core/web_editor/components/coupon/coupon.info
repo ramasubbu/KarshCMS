@@ -1,0 +1,12 @@
+; Offer code
+name = Offer code
+description = A code visitors copy with one tap.
+group = Sell
+icon = tag
+
+; What people fill in: field[key] = Label | type | options | help
+field[title] = Heading | text
+field[text] = Text | text
+field[code] = Code | text
+
+sample = {"title": "₹200 off your first order", "text": "On orders above ₹1,500 until 31 January.", "code": "WELCOME200"}

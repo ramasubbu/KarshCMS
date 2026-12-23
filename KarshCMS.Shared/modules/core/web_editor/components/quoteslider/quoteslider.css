@@ -1,0 +1,8 @@
+.qs{position:relative;background:var(--tint);border-radius:calc(var(--radius)*2)}
+.qs-t{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.qs-t::-webkit-scrollbar{display:none}
+.qs figure{flex:0 0 100%;scroll-snap-align:start;margin:0;padding:clamp(1.5rem,5vw,3.5rem);padding-bottom:3.6rem;text-align:center}
+.qs blockquote{margin:0 auto 1rem;font-size:clamp(1.15rem,2.6vw,1.7rem);line-height:1.4;max-width:34ch}
+.qs span{color:var(--soft)}
+.ui-dots button{border-color:var(--accent)}
+.ui-dots [aria-current]{background:var(--accent)}

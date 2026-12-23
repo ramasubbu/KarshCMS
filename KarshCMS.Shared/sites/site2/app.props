@@ -1,0 +1,10 @@
+<Project>
+  <!-- What the stores and the device know this app by. Never change ApplicationId once the app is in a store. Raise ApplicationVersion for every release. -->
+  <PropertyGroup>
+    <ApplicationTitle>Site 2</ApplicationTitle>
+    <ApplicationId>com.karshtech.site2</ApplicationId>
+    <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+    <ApplicationVersion>1</ApplicationVersion>
+    <KarshColor>#9a3412</KarshColor>
+  </PropertyGroup>
+</Project>

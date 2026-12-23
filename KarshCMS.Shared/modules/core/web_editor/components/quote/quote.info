@@ -1,0 +1,12 @@
+; Quote
+name = Quote
+description = Someone's words, large.
+group = Basic
+icon = quote
+
+; What people fill in: field[key] = Label | type | options | help
+field[text] = Quote | area
+field[by] = Who said it | text
+field[role] = Their role | text
+
+sample = {"text": "They understood what we needed and delivered it a week early.", "by": "Priya Raman", "role": "Owner, Raman Stores"}

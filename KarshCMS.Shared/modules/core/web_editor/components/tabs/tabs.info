@@ -1,0 +1,13 @@
+; Tabs
+name = Tabs
+description = Several texts in one place.
+group = Content
+icon = tabs
+live = items
+
+; What people fill in: field[key] = Label | type | options | help
+field[items] = Tabs | list
+field[items.title] = Tab | text
+field[items.text] = Text | rich
+
+sample = {"items": [{"title": "Description", "text": "<p>What it is and who it is for.</p>"}, {"title": "Details", "text": "<p>Size, weight and materials.</p>"}, {"title": "Delivery", "text": "<p>When and how it arrives.</p>"}]}

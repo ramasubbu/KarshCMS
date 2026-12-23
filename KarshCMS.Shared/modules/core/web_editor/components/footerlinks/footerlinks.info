@@ -1,0 +1,15 @@
+; Footer columns
+name = Footer columns
+description = Columns of links with your name and a line of small print.
+group = Menus
+icon = columns
+
+; What people fill in: field[key] = Label | type | options | help
+field[name] = Name | text
+field[text] = About | area
+field[items] = Columns | list
+field[items.title] = Heading | text
+field[items.links] = Links | lines |  | One per line: Label | /address
+field[small] = Small print | text
+
+sample = {"name": "Karsh Stores", "text": "Good things for your home since 1987.", "items": [{"title": "Shop", "links": "New arrivals | /shop\nOffers | /shop\nGift cards | /shop"}, {"title": "Help", "links": "Delivery | /help\nReturns | /help\nContact | /contact"}, {"title": "Company", "links": "About us | /about\nCareers | /careers\nPrivacy | /privacy"}], "small": "© Karsh Stores. All rights reserved."}

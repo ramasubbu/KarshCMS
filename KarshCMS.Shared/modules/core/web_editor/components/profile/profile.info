@@ -1,0 +1,15 @@
+; Profile card
+name = Profile card
+description = One person: photo, words and contact.
+group = Contact
+icon = user
+
+; What people fill in: field[key] = Label | type | options | help
+field[image] = Photo | image
+field[name] = Name | text
+field[role] = Role | text
+field[text] = About | area
+field[phone] = Phone | text
+field[email] = Email | text
+
+sample = {"image": "/theme/_core/ph-face.svg", "name": "Anitha Selvam", "role": "Your contact", "text": "Ask me about orders, samples and delivery.", "phone": "+91 98765 43210", "email": "anitha@example.com"}

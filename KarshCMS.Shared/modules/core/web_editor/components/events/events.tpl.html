@@ -1,0 +1,2 @@
+{% if title %}<h2 class="c-h" data-edit="title">{{ title }}</h2>{% endif %}{% if intro %}<p class="c-i" data-edit="intro">{{ intro }}</p>{% endif %}
+<ul class="ev">{% for x in items %}<li><time datetime="{{ x.date }}"><b>{{ x.date|date:dd }}</b>{{ x.date|date:MMM }}</time><div><h3>{% if x.link %}<a href="{{ x.link }}">{{ x.title }}</a>{% else %}<span data-edit="items.{{ x.n }}.title">{{ x.title }}</span>{% endif %}</h3><p data-edit="items.{{ x.n }}.text">{{ x.text }}</p></div></li>{% endfor %}</ul>

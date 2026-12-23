@@ -1,0 +1,8 @@
+; Feedback
+name = Feedback
+description = What visitors of Site 1 think. Only this site has it.
+package = Site 1
+version = 1.0
+core = 7.x
+
+files[] = site1_feedback.module

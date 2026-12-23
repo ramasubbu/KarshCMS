@@ -1,0 +1,2 @@
+{% if title %}<h2 class="c-h" data-edit="title">{{ title }}</h2>{% endif %}{% if intro %}<p class="c-i" data-edit="intro">{{ intro }}</p>{% endif %}
+<ul class="pl g{{ columns }}">{% for x in items %}<li><span><b data-edit="items.{{ x.n }}.title">{{ x.title }}</b><i></i><b data-edit="items.{{ x.n }}.price">{{ x.price }}</b></span>{% if x.text %}<small data-edit="items.{{ x.n }}.text">{{ x.text }}</small>{% endif %}</li>{% endfor %}</ul>

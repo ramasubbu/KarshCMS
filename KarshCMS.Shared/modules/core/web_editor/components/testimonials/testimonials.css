@@ -1,0 +1,8 @@
+.ts{gap:1.4rem}
+.ts figure{margin:0;padding:1.4rem;background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);display:grid;gap:.8rem;align-content:start}
+.ts blockquote{margin:0;font-size:1.06rem}
+.ts figcaption{display:flex;gap:.7rem;align-items:center}
+.ts figcaption span{display:grid}
+.ts small{color:var(--soft)}
+.ts img{width:44px;height:44px;border-radius:50%;object-fit:cover}
+.ts-s{background:linear-gradient(90deg,#e2a000 calc(var(--n)*20%),var(--line) 0);-webkit-background-clip:text;background-clip:text;color:transparent;justify-self:start;letter-spacing:.1em}

@@ -1,0 +1,13 @@
+; Video
+name = Video
+description = YouTube, Vimeo or your own video file.
+group = Basic
+icon = video
+
+; What people fill in: field[key] = Label | type | options | help
+field[video] = Video address or file | file
+field[poster] = Picture before it plays | image
+field[caption] = Caption | text
+field[auto] = Play without sound, over and over | check
+
+sample = {"video": "https://www.youtube.com/watch?v=aqz-KE-bpKQ", "poster": "", "caption": "", "auto": ""}

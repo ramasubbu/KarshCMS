@@ -1,0 +1,19 @@
+; Card carousel
+name = Card carousel
+description = Cards that slide sideways, several at a time. Swipe or use the arrows.
+group = Content
+icon = slides
+live = items
+
+; What people fill in: field[key] = Label | type | options | help
+field[title] = Heading | text
+field[intro] = Introduction | area
+field[items] = Cards | list
+field[items.image] = Picture | image
+field[items.title] = Heading | text
+field[items.text] = Text | area
+field[items.link] = Opens | link
+field[per] = Cards beside each other on a computer | select | 2:2,3:3,4:4,5:5
+field[auto] = Move by itself after (seconds, 0 for never) | range | 0-15
+
+sample = {"title": "Popular this week", "intro": "", "per": "4", "auto": "0", "items": [{"image": "/theme/_core/ph-1.svg", "title": "Cotton saree", "text": "₹1,850", "link": "/shop"}, {"image": "/theme/_core/ph-2.svg", "title": "Brass lamp", "text": "₹640", "link": "/shop"}, {"image": "/theme/_core/ph-3.svg", "title": "Filter coffee set", "text": "₹890", "link": "/shop"}, {"image": "/theme/_core/ph-4.svg", "title": "Tote bag", "text": "₹350", "link": "/shop"}, {"image": "/theme/_core/ph-1.svg", "title": "Clay pot", "text": "₹420", "link": "/shop"}, {"image": "/theme/_core/ph-2.svg", "title": "Table runner", "text": "₹560", "link": "/shop"}]}

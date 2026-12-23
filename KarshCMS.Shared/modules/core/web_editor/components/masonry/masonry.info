@@ -1,0 +1,14 @@
+; Picture wall
+name = Picture wall
+description = Pictures of any shape, packed like bricks.
+group = Content
+icon = gallery
+live = items
+
+; What people fill in: field[key] = Label | type | options | help
+field[items] = Pictures | list
+field[items.image] = Picture | image
+field[items.text] = Caption | text
+field[columns] = Columns | select | 2:2,3:3,4:4,5:5,6:6
+
+sample = {"columns": "3", "items": [{"image": "/theme/_core/ph-1.svg", "text": ""}, {"image": "/theme/_core/ph-2.svg", "text": ""}, {"image": "/theme/_core/ph-3.svg", "text": ""}, {"image": "/theme/_core/ph-4.svg", "text": ""}, {"image": "/theme/_core/ph-1.svg", "text": ""}, {"image": "/theme/_core/ph-2.svg", "text": ""}]}

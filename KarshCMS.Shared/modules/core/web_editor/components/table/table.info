@@ -1,0 +1,11 @@
+; Table
+name = Table
+description = Rows and columns, one row per line.
+group = Basic
+icon = table
+
+; What people fill in: field[key] = Label | type | options | help
+field[title] = Heading | text
+field[rows] = Rows | area |  | One row per line. Put | between cells. The first line is the heading.
+
+sample = {"title": "", "rows": "Plan | Users | Price\nStarter | 1 | ₹499\nTeam | 10 | ₹1,999"}

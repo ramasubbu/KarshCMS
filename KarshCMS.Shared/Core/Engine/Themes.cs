@@ -24,7 +24,7 @@ public static class Themes
     public static Dictionary<string, Theme> All(Site s)
     {
         var d = new Dictionary<string, Theme>();
-        foreach (var (root, up) in new[] { (s.Manager.ThemesDir, false), (UserDir(s), true) })
+        foreach (var (root, up) in s.Manager.Folders(s, "themes"))
             if (Directory.Exists(root))
                 foreach (var dir in Directory.EnumerateDirectories(root))
                     if (File.Exists(Path.Combine(dir, "theme.info"))) { var t = Read(dir); t.Uploaded = up; d[t.Name] = t; }
@@ -149,6 +149,7 @@ public static class Themes
 
     private static async Task<string> Public(Ctx c, Page p)
     {
+        if (c.Query("webedit") is { Length: > 0 } we && !c.IsPost && await WebEditor.May(c)) { c.NoCache = true; if (we == "1") c.Editing = true; else c.Drafting = true; }
         var t = await Active(c);
         var set = await Settings(c.Site, t);
         var siteName = await c.Site.Var("site_name", "KarshCMS");
@@ -157,9 +158,9 @@ public static class Themes
         var data = new Dictionary<string, object?>
         {
             ["title"] = p.Title, ["site_name"] = siteName, ["slogan"] = await c.Site.Var("site_slogan"), ["lang"] = c.Lang, ["dir"] = c.Rtl ? "rtl" : "ltr", ["front"] = c.Path == "",
-            ["home"] = c.U(""), ["logo"] = await c.Site.Var("logo"), ["head"] = head, ["scripts"] = await Scripts(c, t), ["region"] = regions, ["messages"] = c.Messages(), ["settings"] = set.ToDictionary(k => k.Key, k => (object?)k.Value),
-            ["body_class"] = $"theme-{t.Name} path-{(c.Path == "" ? "front" : EntityStore.Slug(c.Path))}{When(c.Uid > 0, " signed-in")}{When(p.Full, " full")}", ["year"] = DateTime.Today.Year, ["path"] = c.Path,
-            ["user"] = new Dictionary<string, object?> { ["id"] = c.Uid, ["name"] = c.User.Name }, ["admin_bar"] = await AdminShell.Toolbar(c), ["type"] = p.NodeType, ["breadcrumb"] = Trail(c, p), ["tabs"] = AdminShell.Tabs(c, p.Tabs)
+            ["home"] = c.U(""), ["logo"] = await c.Site.Var("logo"), ["head"] = head, ["scripts"] = await Scripts(c, t) + (c.Editing ? await WebEditor.Meta(c, t, p) : ""), ["region"] = regions, ["messages"] = c.Messages(), ["settings"] = set.ToDictionary(k => k.Key, k => (object?)k.Value),
+            ["body_class"] = $"theme-{t.Name} path-{(c.Path == "" ? "front" : EntityStore.Slug(c.Path))}{When(c.Uid > 0, " signed-in")}{When(p.Full, " full")}{When(c.Editing, " we-on")}", ["year"] = DateTime.Today.Year, ["path"] = c.Path,
+            ["user"] = new Dictionary<string, object?> { ["id"] = c.Uid, ["name"] = c.User.Name }, ["admin_bar"] = await AdminShell.Toolbar(c, true), ["type"] = p.NodeType, ["breadcrumb"] = Trail(c, p), ["tabs"] = AdminShell.Tabs(c, p.Tabs)
         };
         var mast = await Masthead(c, t, set, regions); data["layout"] = LayoutHtml(await Layout(c.Site, t), regions, p.Full, mast);
         var tpl = await TemplateFile(c.Site, t, c.Path == "" ? "page--front" : "page--" + c.Path.Split('/')[0], "page") ?? "{{{head}}}{{{layout}}}";
@@ -171,11 +172,15 @@ public static class Themes
     /// <summary>Empty side regions collapse and the content region takes their space.</summary>
     private static string LayoutHtml(string layout, Dictionary<string, object?> regions, bool full, string mast = "")
     {
+        // While a page is edited, empty regions are shown below their row, so something can be put in them.
+        static bool Bare(string h) => h.StartsWith("<template data-we-in") && !h.Contains("data-we=\"");
         var sb = new StringBuilder();
         foreach (var row in layout.Split('|', StringSplitOptions.RemoveEmptyEntries))
         {
             var cells = row.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(x => x.Split(':')).Select(x => (Name: x[0], Span: x.Length > 1 && int.TryParse(x[1], out var n) ? n : 12))
                 .Where(x => Val.Str(regions.GetValueOrDefault(x.Name)) != "" && !(full && x.Name.StartsWith("sidebar"))).ToList();
+            var bare = cells.Where(x => x.Name != "content" && Bare(Val.Str(regions[x.Name]))).ToList(); cells = cells.Except(bare).ToList(); void Rest() { if (bare.Count > 0) sb.Append($"<div class=\"we-rest\">{Join(bare, x => $"<div class=\"region region-{H(x.Name)}\">{regions[x.Name]}</div>")}</div>"); }
+            if (cells.Count == 0) Rest();
             if (cells.Count == 0) continue;
             if (cells.Any(x => x.Name == "content"))
             {
@@ -185,7 +190,7 @@ public static class Themes
             var main = cells.Any(x => x.Name == "content");
             sb.Append($"<{(main ? "main id=\"main\"" : "div")} class=\"row row-{cells[0].Name}{When(main, " row-main")}\"><div class=\"inner\">");
             foreach (var x in cells) sb.Append($"<div class=\"region region-{H(x.Name)}\" style=\"--span:{x.Span}\">{regions[x.Name]}</div>");
-            sb.Append($"</div></{(main ? "main" : "div")}>");
+            sb.Append($"</div></{(main ? "main" : "div")}>"); Rest();
             if (mast != "" && cells.Any(x => x.Name == "header")) { sb.Append(mast); mast = ""; }
         }
         return mast + sb;
@@ -208,6 +213,7 @@ public static class Themes
         var all = await Map(c.Site); var chain = new List<Theme>();
         for (Theme? x = t; x != null; x = x.Base != "" ? all.GetValueOrDefault(x.Base) : null) chain.Insert(0, x);
         foreach (var x in chain) foreach (var s in x.Styles) sb.Append($"<link rel=\"stylesheet\" href=\"{(s.StartsWith("http") ? H(s) : $"/theme/{x.Name}/{H(s)}?v={v}")}\">");
+        if (c.UsesComponents || c.Editing) { var css2 = await Components.Css(c.Site); sb.Append($"<link rel=\"stylesheet\" href=\"/components.css?v={Mark(css2)}\">"); }
         var vars = Join(set.Where(k => k.Key is not ("headline" or "lead") && Regex.IsMatch(k.Key, @"^[\w-]+$") && !Regex.IsMatch(k.Value, @"[;{}<>]")), k => $"--{k.Key}:{k.Value};");
         if (vars != "") sb.Append($"<style>:root{{{vars}}}</style>");
         if (p.Feed != "") sb.Append($"<link rel=\"alternate\" type=\"application/rss+xml\" title=\"RSS\" href=\"{H(c.U(p.Feed))}\">"); if (await c.Site.Var("site_keywords") is { Length: > 0 } kw) sb.Append($"<meta name=\"keywords\" content=\"{H(kw)}\">");
@@ -225,11 +231,13 @@ public static class Themes
         return links + $"<style>html.splash::before{{content:\"\";position:fixed;inset:0;z-index:99999;background:{color} url(/app-splash.svg) center/min(38vw,200px) no-repeat;animation:splash-out .4s 1.5s ease forwards;pointer-events:none}}@keyframes splash-out{{to{{opacity:0;visibility:hidden}}}}</style><script>try{{if(({when})&&!sessionStorage.getItem('karsh-splash')){{sessionStorage.setItem('karsh-splash','1');var d=document.documentElement;d.classList.add('splash');setTimeout(function(){{d.classList.remove('splash')}},2000)}}}}catch(e){{}}</script>";
     }
 
+    private static string Mark(string text) => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..10].ToLowerInvariant();
     private static async Task<string> Scripts(Ctx c, Theme t)
     {
         var v = await c.Site.Var("asset_version", "1");
         var sb = new StringBuilder($"<script src=\"/theme/_core/karsh.js?v={v}\" defer></script>");
         foreach (var s in t.Scripts) sb.Append($"<script src=\"{(s.StartsWith("http") ? H(s) : $"/theme/{t.Name}/{H(s)}?v={v}")}\"></script>");
+        if (c.UsesComponents || c.Editing) sb.Append($"<script src=\"/components.js?v={Mark(await Components.Script(c.Site))}\" defer></script>");
         return sb.ToString();
     }
 
@@ -292,7 +300,7 @@ public static class Themes
         var s = c.Site; var report = new List<string>();
         var name = Regex.Replace(title.ToLowerInvariant(), "[^a-z0-9]+", "_").Trim('_');
         if (name == "" || name.StartsWith('_')) throw new UserError("Give the theme a name using letters or numbers.");
-        if (Directory.Exists(Path.Combine(s.Manager.ThemesDir, name))) throw new UserError("A built-in theme already uses that name.");
+        if ((await Map(s)).GetValueOrDefault(name) is { Uploaded: false }) throw new UserError("A built-in theme already uses that name.");
         var dir = Path.Combine(UserDir(s), name);
         if (files.Count == 0) throw new UserError("Choose your .html, .css and .js files, or a .zip of them.");
         if (Directory.Exists(dir)) throw new UserError("You already have a theme with that name. Delete it first or pick another name.");
@@ -438,23 +446,32 @@ public static class Blocks
         var d = (await Themes.Regions(c.Site, t)).Keys.ToDictionary(k => k, _ => (object?)"");
         // A theme without blocks of its own borrows the main theme's, so it can be previewed.
         var all = await c.Site.SysRows("sys_block", "[weight],[id]"); var from = all.Any(b => b.S("theme") == t.Name) ? t.Name : await c.Site.Var("theme", "meridian"); if (!all.Any(b => b.S("theme") == from)) from = "meridian";
-        var list = all.Where(b => b.B("enabled") && b.S("theme") == from && d.ContainsKey(b.S("region")) && Visible(c, b)).ToList();
-        if (!list.Any(b => b.S("kind") == "Main content")) d["content"] = MainContent(c, p);
-        foreach (var b in list)
+        var mine = all.Where(b => b.S("theme") == from).ToList(); if (c.Editing || c.Drafting) mine = await WebEditor.Rows(c, from, mine); c.BlockTheme = from; c.BlockRows = mine.Where(b => Visible(c, b)).ToList();
+        if ((await c.Site.Var("pages_without_title")) is { Length: > 0 } bare && bare.Split('\n').Contains(c.Path == "" ? "<front>" : c.Path)) p.Data["hide_title"] = true;
+        var list = c.BlockRows.Where(b => b.B("enabled") && b.L("parent") == 0 && d.ContainsKey(b.S("region"))).ToList();
+        if (!list.Any(b => b.S("kind") == "Main content") && !mine.Any(b => b.S("kind") == "Main content" && b.B("enabled"))) d["content"] = MainContent(c, p);
+        foreach (var b in list) d[b.S("region")] = Val.Str(d[b.S("region")]) + await One(c, t, p, b);
+        if (c.Editing) foreach (var k in d.Keys.ToList()) d[k] = WebEditor.Region(c, k, Val.Str(d[k]));
+        return d;
+    }
+
+    /// <summary>One block in its template and its box, with the mark the web editor looks for.</summary>
+    private static async Task<string> One(Ctx c, Theme t, Page p, Row b)
+    {
             try
             {
-                if (b.S("kind") is "Record list" or "Record form" && await c.Site.Entity(b.S("config").Split(',')[0].Trim()) == null) continue; // its module is turned off
-                var html = b.S("kind") == "Main content" ? MainContent(c, p) : await Render(c, b);
-                if (html == "") continue;
-                if (b.S("kind") != "Main content")
+                if (b.S("kind") is "Record list" or "Record form" && await c.Site.Entity(b.S("config").Split(',')[0].Trim()) == null) return WebEditor.Mark(c, b, ""); // its module is turned off
+                var html = b.S("kind") == "Main content" ? MainContent(c, p) : b.S("kind") == "Section" ? await WebEditor.Section(c, b, k => One(c, t, p, k)) : await Render(c, b);
+                if (html == "") return WebEditor.Mark(c, b, "");
+                if (b.S("kind") is not ("Main content" or "Section" or "Component"))
                 {
                     var tpl = await Themes.TemplateFile(c.Site, t, "block--" + EntityStore.Slug(b.S("kind")), "block") ?? "{{{body}}}";
                     html = Template.Render(tpl, new Dictionary<string, object?> { ["title"] = b.B("show_title") ? c.T(b.S("title")) : "", ["body"] = html, ["kind"] = EntityStore.Slug(b.S("kind")), ["class"] = b.S("css_class"), ["id"] = b.L("id") });
                 }
-                d[b.S("region")] = Val.Str(d[b.S("region")]) + html;
+                return WebEditor.Mark(c, b, Components.Box(c, b, html));
             }
-            catch (UserError e) { if (c.Can("administer site")) d[b.S("region")] = Val.Str(d[b.S("region")]) + $"<div class=\"msg msg-error\">{H(b.S("title"))}: {H(e.Message)}</div>"; }
-        return d;
+            catch (UserError e) { return c.Editing || c.Can("administer site") ? WebEditor.Mark(c, b, $"<div class=\"msg msg-error\">{H(b.S("title"))}: {H(e.Message)}</div>") : ""; }
+            catch (Exception e) when (e is Forbidden or NotFound) { return WebEditor.Mark(c, b, ""); }
     }
 
     private static string MainContent(Ctx c, Page p) => Themes.Trail(c, p) + (p.Title != "" && !p.Data.ContainsKey("hide_title") ? $"<div class=\"page-head\"><h1>{H(p.Title)}</h1>{p.Actions}</div>" : "") + AdminShell.Tabs(c, p.Tabs) + p.Body + When(p.Feed != "", $"<p class=\"feed-icon\"><a href=\"{H(c.U(p.Feed))}\">RSS</a></p>");
@@ -499,6 +516,15 @@ public static class Blocks
                 var n = c.Sid == "" ? 0 : await c.Site.Quick("cart", c.Sid, 30, async () => Val.Lng(await c.Db.Scalar("SELECT SUM([qty]) FROM {cart} WHERE [sid]=@s", new { s = c.Sid }))); if (n > 0) c.NoCache = true;
                 return $"<a class=\"btn btn-sm\" href=\"{c.U("cart")}\">{Icon("cart")} {H(c.T("Cart"))}{When(n > 0, $" <b class=\"pill\">{n}</b>")}</a>";
             }
+            case "Component": return await Components.Render(c, cfg, b.S("data"), b.L("id"));
+            case "Chart":
+            {
+                var w = new Row(); try { foreach (var x in JsonDocument.Parse(b.S("data") == "" ? "{}" : b.S("data")).RootElement.EnumerateObject()) w[x.Name] = x.Value.ToString(); } catch (JsonException) { /* an empty chart */ }
+                if (!w.Has("entity")) return c.Editing ? $"<div class=\"empty\">{H(c.T("Choose the records for this chart in the panel."))}</div>" : ""; w["source"] = "Records"; w["title"] = b.S("title"); if (w.L("max_items") <= 0) w["max_items"] = 12; if (!w.Has("kind")) w["kind"] = "Column"; if (!w.Has("period")) w["period"] = "Month";
+                return Charts.Render(c, w.S("kind"), await WidgetData.Build(c, w), b.S("title"));
+            }
+            case "Dashboard": { var ds = await c.Store.Load("sys_dashboard", Val.Lng(cfg)) ?? throw new NotFound(); if (!c.Can("access admin") || !ds.B("shared") && !c.Can("administer site")) throw new Forbidden(); c.UsesComponents = true; return await Dash.Grid(c, ds.L("id"), false); }
+            case "Report": return await Apps.ReportHtml(c, cfg);
             case "View": return await Views.Block(c, cfg);
             case "Form": return await Forms.Block(c, cfg);
             case "User login": return c.Uid > 0 ? "" : $"<form class=\"form login-block\" method=\"post\" action=\"{c.U("user/login")}\"><input type=\"hidden\" name=\"_token\" value=\"{c.Token()}\">{Ui.Hidden("_back", c.Http.Request.Path)}{Ui.Text(c, "name", "Username", "", "", "text", true)}{Ui.Text(c, "pass", "Password", "", "", "password", true).Replace("new-password", "current-password")}<ul class=\"plain\">{When(await c.Site.Var("user_register", "1") != "0", $"<li><a href=\"{c.U("user/register")}\">{H(c.T("Create new account"))}</a></li>")}<li><a href=\"{c.U("user/password")}\">{H(c.T("Request new password"))}</a></li></ul><button class=\"btn\">{H(c.T("Log in"))}</button></form>";

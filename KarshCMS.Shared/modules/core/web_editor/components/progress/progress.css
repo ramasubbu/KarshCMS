@@ -1,0 +1,5 @@
+.pb{display:grid;gap:1.1rem}
+.pb span{display:flex;justify-content:space-between;margin-bottom:.35rem}
+.pb em{font-style:normal;color:var(--soft)}
+.pb i{display:block;height:10px;border-radius:9px;background:var(--tint);overflow:hidden}
+.pb u{display:block;height:100%;background:var(--accent);border-radius:9px}

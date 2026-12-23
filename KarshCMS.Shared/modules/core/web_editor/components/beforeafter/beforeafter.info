@@ -1,0 +1,13 @@
+; Before and after
+name = Before and after
+description = Two pictures with a slider between them.
+group = Content
+icon = split
+
+; What people fill in: field[key] = Label | type | options | help
+field[before] = Before | image
+field[after] = After | image
+field[l1] = Label before | text
+field[l2] = Label after | text
+
+sample = {"before": "/theme/_core/ph-3.svg", "after": "/theme/_core/ph-2.svg", "l1": "Before", "l2": "After"}

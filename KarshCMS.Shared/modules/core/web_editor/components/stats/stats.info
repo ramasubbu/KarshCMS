@@ -1,0 +1,16 @@
+; Numbers
+name = Numbers
+description = Figures that count up.
+group = Trust
+icon = chart
+live = items
+
+; What people fill in: field[key] = Label | type | options | help
+field[items] = Figures | list
+field[items.value] = Number | text
+field[items.before] = Before it | text
+field[items.after] = After it | text
+field[items.label] = Label | text
+field[columns] = Columns | select | 2:2,3:3,4:4,5:5,6:6
+
+sample = {"columns": "4", "items": [{"value": "1200", "before": "", "after": "+", "label": "Happy customers"}, {"value": "38", "before": "", "after": "", "label": "Years in business"}, {"value": "10", "before": "", "after": "", "label": "Branches"}, {"value": "4.8", "before": "", "after": " / 5", "label": "Average rating"}]}

@@ -1,0 +1,19 @@
+; Price plans
+name = Price plans
+description = Plans side by side.
+group = Sell
+icon = tag
+
+; What people fill in: field[key] = Label | type | options | help
+field[title] = Heading | text
+field[intro] = Introduction | area
+field[items] = Plans | list
+field[items.name] = Plan | text
+field[items.price] = Price | text
+field[items.per] = Per | text
+field[items.points] = What is included | lines
+field[items.button] = Button | text
+field[items.link] = Button opens | link
+field[items.best] = Highlight this plan | check
+
+sample = {"title": "Simple prices", "intro": "Change or stop at any time.", "items": [{"name": "Starter", "price": "₹499", "per": "month", "points": "1 user\n100 bills\nEmail support", "button": "Choose Starter", "link": "/user/register", "best": ""}, {"name": "Shop", "price": "₹1,499", "per": "month", "points": "5 users\nUnlimited bills\nPhone support\nStock and GST reports", "button": "Choose Shop", "link": "/user/register", "best": "1"}, {"name": "Chain", "price": "₹4,999", "per": "month", "points": "25 users\nAll branches\nYour own manager", "button": "Talk to us", "link": "/contact", "best": ""}]}

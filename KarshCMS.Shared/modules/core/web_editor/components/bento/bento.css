@@ -1,0 +1,9 @@
+.bn{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:1rem}
+.bn>div{padding:1.3rem;background:var(--paper);border:1px solid var(--line);border-radius:calc(var(--radius) + 6px);display:flex;flex-direction:column}
+.bn .ico{width:1.8rem;height:1.8rem;color:var(--accent)}
+.bn h3{margin:.7rem 0 .2rem;font-size:1.12rem}
+.bn p{margin:0;color:var(--soft)}
+.bn img{width:100%;flex:1;min-height:120px;object-fit:cover;border-radius:var(--radius);margin-bottom:1rem}
+@media(min-width:900px){.bn{grid-template-columns:repeat(4,1fr)}
+.bn>div:first-child{grid-column:span 2;grid-row:span 2}
+}

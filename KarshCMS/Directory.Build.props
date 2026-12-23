@@ -1,0 +1,7 @@
+<Project>
+  <!-- An app built for one site (KarshSite=site1) gets its own obj and bin folders, so icons, names and app IDs of two sites never mix. -->
+  <PropertyGroup Condition="'$(KarshSite)' != ''">
+    <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)obj/$(KarshSite)/</BaseIntermediateOutputPath>
+    <BaseOutputPath>$(MSBuildThisFileDirectory)bin/$(KarshSite)/</BaseOutputPath>
+  </PropertyGroup>
+</Project>

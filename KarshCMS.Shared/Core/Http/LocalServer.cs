@@ -108,7 +108,7 @@ public sealed class LocalServer(Func<HttpContext, Task> handle, Action<Exception
                 else { r.Cookies.Append(Gate, _key, new CookieOptions { HttpOnly = true }); var next = q.Query["to"].ToString(); r.Redirect(next.StartsWith('/') && !next.StartsWith("//") ? next : "/"); }
             }
             else if (!Same(q.Cookies[Gate] ?? "")) { r.StatusCode = 403; await r.WriteAsync("Open this page in the app."); }
-            else await handle(c);
+            else { q.Tenant = q.Cookies["kc_site"] ?? ""; await handle(c); }
             if (upgraded) return false;
 
             if (!r.HasStarted) { if (r.StatusCode is not (204 or 304)) r.Headers["Content-Length"] = "0"; r.Headers.Remove("Content-Disposition"); await r.Start(); }

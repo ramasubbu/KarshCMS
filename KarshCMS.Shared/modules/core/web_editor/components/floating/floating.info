@@ -1,0 +1,13 @@
+; Floating button
+name = Floating button
+description = A button that stays in the corner, such as WhatsApp or Call.
+group = Contact
+icon = chat
+
+; What people fill in: field[key] = Label | type | options | help
+field[label] = Label | text
+field[link] = Opens | link
+field[icon] = Icon | icon
+field[side] = Corner | select | right:Right,left:Left
+
+sample = {"label": "WhatsApp us", "link": "https://wa.me/919876543210", "icon": "chat", "side": "right"}

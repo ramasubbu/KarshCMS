@@ -8,7 +8,7 @@
     <!-- Built for speed when published. While developing it stays easy to debug. -->
     <Optimize Condition="'$(Configuration)' == 'Release'">true</Optimize>
     <!-- The complete applications are projects of their own, listed in modules/products.props. -->
-    <DefaultItemExcludes>$(DefaultItemExcludes);modules\*\app\**;modules\apps\**;modules\*.cs</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);modules\*\app\**;modules\apps\**;modules\*.cs;sites\**</DefaultItemExcludes>
     <ErrorLog>$(MSBuildProjectDirectory)\obj\build.sarif,version=2.1</ErrorLog>
   </PropertyGroup>
 
@@ -28,6 +28,7 @@
     <Content Remove="modules\**;themes\**;docs\**" />
     <None Remove="modules\**;themes\**;docs\**" />
     <EmbeddedResource Include="modules\**" Exclude="modules\*\app\**;modules\apps\**;modules\*.cs;modules\*.props" LogicalName="cms/modules/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
+    <EmbeddedResource Include="sites\**" Exclude="sites\**\*.props;sites\**\*.cs" LogicalName="cms/sites/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
     <EmbeddedResource Include="themes\**" LogicalName="cms/themes/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
     <EmbeddedResource Include="docs\**" LogicalName="cms/docs/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
   </ItemGroup>

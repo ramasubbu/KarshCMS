@@ -1,0 +1,13 @@
+; Cookie notice
+name = Cookie notice
+description = Asks once and remembers the answer.
+group = Contact
+icon = window
+
+; What people fill in: field[key] = Label | type | options | help
+field[text] = Text | area
+field[ok] = Accept button | text
+field[no] = Decline button | text
+field[link] = Privacy page | link
+
+sample = {"text": "We use cookies to remember your cart and language.", "ok": "Accept", "no": "Decline", "link": "/privacy"}

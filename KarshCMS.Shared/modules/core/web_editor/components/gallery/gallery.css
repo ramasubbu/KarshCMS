@@ -1,0 +1,4 @@
+.gl{gap:.7rem}
+.gl figure{margin:0}
+.gl img{width:100%;object-fit:cover;border-radius:var(--radius);display:block}
+.gl figcaption{font-size:.88rem;color:var(--soft);margin-top:.3rem}

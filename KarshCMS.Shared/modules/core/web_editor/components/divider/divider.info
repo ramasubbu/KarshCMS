@@ -1,0 +1,11 @@
+; Line or space
+name = Line or space
+description = A line, or just empty space.
+group = Basic
+icon = minus
+
+; What people fill in: field[key] = Label | type | options | help
+field[height] = Space in pixels | range | 0-200
+field[line] = Show a line | check
+
+sample = {"height": "40", "line": "1"}

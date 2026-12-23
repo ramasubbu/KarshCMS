@@ -1,0 +1,11 @@
+; Comparison
+name = Comparison
+description = What each option includes.
+group = Sell
+icon = table
+
+; What people fill in: field[key] = Label | type | options | help
+field[title] = Heading | text
+field[rows] = Rows | area |  | One row per line, | between cells. The first line is the heading. Use yes and no for ticks.
+
+sample = {"title": "Compare the plans", "rows": " | Starter | Shop | Chain\nBilling | yes | yes | yes\nStock | no | yes | yes\nBranches | 1 | 3 | Unlimited"}

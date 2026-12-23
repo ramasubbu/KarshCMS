@@ -1,0 +1,14 @@
+; Heading
+name = Heading
+description = A heading with an optional line above and below.
+group = Basic
+icon = text
+
+; What people fill in: field[key] = Label | type | options | help
+field[over] = Small line above | text
+field[text] = Heading | text
+field[sub] = Line below | area
+field[level] = Size | select | h1:Page title,h2:Section,h3:Small
+field[align] = Align | select | start:Left,center:Centre,end:Right
+
+sample = {"over": "", "text": "Your heading", "sub": "", "level": "h2", "align": "start"}

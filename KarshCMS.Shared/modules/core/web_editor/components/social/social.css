@@ -1,0 +1,4 @@
+.sl{display:flex;flex-wrap:wrap;gap:.5rem 1.25rem}
+.sl.c-center{justify-content:center}
+.sl.c-end{justify-content:flex-end}
+.sl a{font-weight:600}

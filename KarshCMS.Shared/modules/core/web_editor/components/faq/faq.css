@@ -1,0 +1,7 @@
+.fq{border-top:1px solid var(--line)}
+.fq details{border-bottom:1px solid var(--line)}
+.fq summary{padding:1rem 2rem 1rem 0;font-weight:650;cursor:pointer;list-style:none;position:relative}
+.fq summary::-webkit-details-marker{display:none}
+.fq summary:after{content:"+";position:absolute;inset-inline-end:.4rem;font-size:1.4rem;line-height:1.2;color:var(--accent)}
+.fq details[open] summary:after{content:"−"}
+.fq details>div{padding-bottom:.8rem;max-width:75ch}

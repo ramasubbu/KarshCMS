@@ -1,0 +1,17 @@
+; Product spotlight
+name = Product spotlight
+description = One product, large, with its price.
+group = Sell
+icon = cart
+
+; What people fill in: field[key] = Label | type | options | help
+field[image] = Picture | image
+field[label] = Label | text
+field[title] = Name | text
+field[text] = About | area
+field[price] = Price | text
+field[was] = Old price | text
+field[button] = Button | text
+field[link] = Button opens | link
+
+sample = {"image": "/theme/_core/ph-4.svg", "label": "Bestseller", "title": "Hand-woven cotton saree", "text": "Soft Chettinad cotton with a contrast border.", "price": "₹1,850", "was": "₹2,400", "button": "See it", "link": "/shop"}

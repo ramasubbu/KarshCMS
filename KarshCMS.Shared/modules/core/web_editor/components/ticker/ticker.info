@@ -1,0 +1,14 @@
+; News ticker
+name = News ticker
+description = Headlines that glide past.
+group = Data
+icon = lines
+live = items
+
+; What people fill in: field[key] = Label | type | options | help
+field[label] = Label | text
+field[items] = Headlines | list
+field[items.title] = Headline | text
+field[items.link] = Opens | link
+
+sample = {"label": "Latest", "items": [{"title": "New branch opens on Monday", "link": ""}, {"title": "Festival offers start this week", "link": ""}]}

@@ -1,0 +1,16 @@
+; Progress circles
+name = Progress circles
+description = Percentages as rings that fill up.
+group = Trust
+icon = chart
+live = items
+
+; What people fill in: field[key] = Label | type | options | help
+field[title] = Heading | text
+field[intro] = Introduction | area
+field[items] = Rings | list
+field[items.label] = Label | text
+field[items.value] = Percent | range | 0-100
+field[columns] = Columns | select | 2:2,3:3,4:4,5:5,6:6
+
+sample = {"title": "", "intro": "", "columns": "4", "items": [{"label": "On time", "value": "96"}, {"label": "Repeat customers", "value": "71"}, {"label": "Recycled packing", "value": "88"}, {"label": "Solved on first call", "value": "83"}]}

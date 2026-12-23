@@ -1,0 +1,1 @@
+<figure class="im"{% if zoom %} data-ui="zoom"{% endif %}>{% if link %}<a href="{{ link }}">{% endif %}<img src="{{ image }}" alt="{{ alt }}" loading="lazy" style="aspect-ratio:{{ ratio|default:auto }}">{% if link %}</a>{% endif %}{% if caption %}<figcaption data-edit="caption">{{ caption }}</figcaption>{% endif %}</figure>
