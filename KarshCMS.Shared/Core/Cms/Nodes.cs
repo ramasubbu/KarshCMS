@@ -10,6 +10,8 @@ public sealed class NodeType
 public sealed class Node
 {
     public long Id, Vid, Uid, Created, Changed, TnId; public string Type = "", Lang = "und", Title = "", Log = ""; public bool Status = true, Promote, Sticky; public int Comment;
+    /// <summary>For an approval workflow: the state to go to ("=" leaves it alone), and the note that goes with it.</summary>
+    public string Goal = "", Note = "";
     public Dictionary<string, List<Row>> F = []; public string Author = "";
     public Node() { }
     public Node(Row r) { Id = r.L("id"); Vid = r.L("vid"); Uid = r.L("uid"); Created = r.L("created"); Changed = r.L("changed"); TnId = r.L("tnid"); Type = r.S("type"); Lang = r.S("language"); Title = r.S("title"); Status = r.B("status"); Promote = r.B("promote"); Sticky = r.B("sticky"); Comment = (int)r.L("comment"); Author = r.S("author"); }
@@ -63,7 +65,7 @@ public static class Nodes
 
     public static async Task<long> Save(Site s, Node n, long by, bool revision = false)
     {
-        if (n.Title.Trim() == "") throw new UserError("Give it a title."); if (n.Title.Length > 255) n.Title = n.Title[..255]; var isNew = n.Id == 0; var now = Site.Now; if (n.Created == 0) n.Created = now; n.Changed = now;
+        if (n.Title.Trim() == "") throw new UserError("Give it a title."); if (n.Title.Length > 255) n.Title = n.Title[..255]; var flow = await Workflows.Plan(s, n, by); if (flow is { Aside: true }) return await Workflows.SaveDraft(s, n, by, flow); var isNew = n.Id == 0; var now = Site.Now; if (n.Created == 0) n.Created = now; n.Changed = now;
         await s.Db.Tx(async () =>
         {
             var row = new Row { ["type"] = n.Type, ["language"] = n.Lang, ["title"] = n.Title.Trim(), ["uid"] = n.Uid, ["status"] = n.Status, ["created"] = n.Created, ["changed"] = n.Changed, ["comment"] = n.Comment, ["promote"] = n.Promote, ["sticky"] = n.Sticky, ["tnid"] = n.TnId };
@@ -73,6 +75,7 @@ public static class Nodes
             await Fields.Store(s, "node", n.Type, n.Id, n.Vid, n.F, n.Lang);
             await s.Db.Exec("DELETE FROM {taxonomy_index} WHERE [nid]=@id", new { id = n.Id });
             if (n.Status) foreach (var i in (await Fields.Of(s, "node", n.Type)).Where(i => i.Field.Type == "taxonomy_term_reference")) foreach (var t in (n.F.GetValueOrDefault(i.Field.Name) ?? []).Select(x => x.L("tid")).Where(t => t > 0).Distinct()) await s.Db.Insert("taxonomy_index", new Row { ["nid"] = n.Id, ["tid"] = t, ["sticky"] = n.Sticky, ["created"] = n.Created });
+            if (flow != null) await Workflows.Settle(s, n, by, flow, 0);
         });
         s.Invalidate(); await Hooks.Fire(s, isNew ? "node_insert" : "node_update", n, by); return n.Id;
     }
@@ -84,7 +87,7 @@ public static class Nodes
         {
             await Fields.Erase(s, "node", n.Type, id);
             if (await s.On("comment")) foreach (var c in await s.Db.Query("SELECT [id] FROM {comment} WHERE [nid]=@id", new { id })) await Fields.Erase(s, "comment", n.Type, c.L("id"));
-            foreach (var (t, k) in new[] { ("node", "id"), ("node_revision", "nid"), ("history", "nid"), ("taxonomy_index", "nid"), ("comment", "nid") }) if (await s.Db.Columns(t) != null) await s.Db.Exec($"DELETE FROM {{{t}}} WHERE [{k}]=@id", new { id });
+            foreach (var (t, k) in new[] { ("node", "id"), ("node_revision", "nid"), ("history", "nid"), ("taxonomy_index", "nid"), ("comment", "nid"), ("workflow_node", "nid"), ("workflow_history", "nid") }) if (await s.Db.Columns(t) != null) await s.Db.Exec($"DELETE FROM {{{t}}} WHERE [{k}]=@id", new { id });
             await s.Db.Exec("DELETE FROM {url_alias} WHERE [source]=@p", new { p = "node/" + id }); await s.Db.Exec("DELETE FROM {menu_links} WHERE [path]=@p", new { p = "node/" + id });
             foreach (var m in new[] { ("book", "book"), ("poll", "poll_choice"), ("poll", "poll_vote"), ("statistics", "node_counter") }) if (await s.On(m.Item1)) await s.Db.Exec($"DELETE FROM {{{m.Item2}}} WHERE [nid]=@id", new { id });
         });

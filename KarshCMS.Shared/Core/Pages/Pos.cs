@@ -15,7 +15,7 @@ public static class Pos
     {
         await Need(c); var cats = await c.Db.Query("SELECT [id],[title] FROM {catalog_category} ORDER BY [title]");
         var tables = await c.Site.Entity("rest_table") != null ? await c.Db.Query("SELECT [id],[title] FROM {rest_table} ORDER BY [title]") : [];
-        var name = await c.Site.Var("site_name"); var v = await c.Site.Var("asset_version", "1"); var sym = c.BaseCurrency.S("symbol"); if (sym == "") sym = "₹";
+        var name = await c.Site.Var("site_name"); var v = await ModuleFiles.Stamp(c.Site); var sym = c.BaseCurrency.S("symbol"); if (sym == "") sym = "₹";
         var tableBox = tables.Count == 0 ? "" : $"<label>{H(c.T("Table"))}<select name=\"table_no\"><option value=\"\">{H(c.T("Takeaway"))}</option>{Ui.Options(tables.Select(t => (t.S("id"), t.S("title"))), "")}</select></label>";
         return new Page("Till", $"""
 <!DOCTYPE html><html lang="{c.Lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{H(c.T("Till"))} | {H(name)}</title>{await Themes.Icons(c)}<link rel="manifest" href="/manifest.webmanifest"><link rel="stylesheet" href="/theme/_core/karsh.css?v={v}"><link rel="stylesheet" href="/theme/_core/admin.css?v={v}"></head>

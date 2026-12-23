@@ -74,7 +74,7 @@ public static class Themes
         regions["hero"] = "";
         var links = t.Module == "" || await c.Site.On(t.Module) ? t.Links : [];
         var go = Join(links.Select((l, i) => (l, i)), x => { var staff = c.Uid == 0 && x.l.Path.StartsWith("app/"); return $"<a class=\"btn {(x.i == 0 ? "btn-primary" : "btn-quiet")}\" href=\"{c.U(staff ? "user/login" : x.l.Path)}\">{H(c.T(staff ? "Sign in" : x.l.Label))}</a>"; });
-        return $"<section class=\"mast mast-{(t.Look == "" ? "split" : t.Look)}\"><div class=\"mast-in\"><div class=\"mast-copy\">{copy}{When(go != "", $"<div class=\"mast-go\">{go}</div>")}</div><img class=\"mast-art\" src=\"/theme/{t.Name}/{H(t.Art)}?v={await c.Site.Var("asset_version", "1")}\" alt=\"\" fetchpriority=\"high\"></div></section>";
+        return $"<section class=\"mast mast-{(t.Look == "" ? "split" : t.Look)}\"><div class=\"mast-in\"><div class=\"mast-copy\">{copy}{When(go != "", $"<div class=\"mast-go\">{go}</div>")}</div><img class=\"mast-art\" src=\"/theme/{t.Name}/{H(t.Art)}?v={await ModuleFiles.Stamp(c.Site)}\" alt=\"\" fetchpriority=\"high\"></div></section>";
     }
 
     public static Task<Dictionary<string, Theme>> Map(Site s) => s.Cached("themes", () => Task.FromResult(All(s)));
@@ -199,7 +199,7 @@ public static class Themes
     private static async Task<string> Head(Ctx c, Theme t, Page p, string siteName, Dictionary<string, string> set)
     {
         var desc = p.Description != "" ? p.Description : await c.Site.Var("site_description");
-        var v = await c.Site.Var("asset_version", "1");
+        var v = await ModuleFiles.Stamp(c.Site);
         var sb = new StringBuilder("<meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1,viewport-fit=cover\">");
         sb.Append($"<title>{H(p.Title == "" || p.Title == siteName ? siteName : p.Title + " | " + siteName)}</title>");
         if (desc != "") sb.Append($"<meta name=\"description\" content=\"{H(desc)}\"><meta property=\"og:description\" content=\"{H(desc)}\">");
@@ -234,7 +234,7 @@ public static class Themes
     private static string Mark(string text) => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..10].ToLowerInvariant();
     private static async Task<string> Scripts(Ctx c, Theme t)
     {
-        var v = await c.Site.Var("asset_version", "1");
+        var v = await ModuleFiles.Stamp(c.Site);
         var sb = new StringBuilder($"<script src=\"/theme/_core/karsh.js?v={v}\" defer></script>");
         foreach (var s in t.Scripts) sb.Append($"<script src=\"{(s.StartsWith("http") ? H(s) : $"/theme/{t.Name}/{H(s)}?v={v}")}\"></script>");
         if (c.UsesComponents || c.Editing) sb.Append($"<script src=\"/components.js?v={Mark(await Components.Script(c.Site))}\" defer></script>");
@@ -253,7 +253,7 @@ public static class Themes
     {
         var full = Path.GetFullPath(Path.Combine(root, rel)); var ext = Path.GetExtension(full).ToLowerInvariant();
         if (!full.StartsWith(Path.GetFullPath(root) + Path.DirectorySeparatorChar) || !File.Exists(full) || !download && !Mime.ContainsKey(ext)) { h.Response.StatusCode = 404; return; }
-        h.Response.Headers.CacheControl = "public,max-age=" + (h.Request.Query.ContainsKey("v") ? "31536000,immutable" : "3600");
+        h.Response.Headers.CacheControl = "public,max-age=" + (h.Request.Query.ContainsKey("v") ? "31536000,immutable" : ext is ".css" or ".js" ? "0,must-revalidate" : "3600");
         h.Response.Headers.XContentTypeOptions = "nosniff";
         if (!Mime.ContainsKey(ext)) h.Response.Headers.ContentDisposition = "attachment";
         await h.Response.SendFileAsync(h.Request, full, Mime.GetValueOrDefault(ext, "application/octet-stream"));

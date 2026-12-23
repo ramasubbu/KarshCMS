@@ -16,7 +16,7 @@ public sealed class SiteConfig
     /// <summary>Only trial sites older than this are set aside. Every later site is brought up to date in place.</summary>
     public const int Oldest = 72;
     /// <summary>Raise this when a table or column is added. Each site then adds what it misses on its next start.</summary>
-    public const int Tables = 79;
+    public const int Tables = 82;
 }
 
 /// <summary>One website: its own settings file, database, files, modules and theme (Drupal's sites/ folder).</summary>

@@ -4,6 +4,8 @@
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   // On phones the menu in the header folds under one button, in every theme.
   window.karshNav = () => $$(".region-header nav.menu").forEach(n => { if (n.querySelector(":scope>.nav-open") || !n.querySelector(":scope>ul")) return; const b = document.createElement("button"); b.type = "button"; b.className = "nav-open"; b.textContent = "Menu"; b.setAttribute("aria-expanded", "false"); b.addEventListener("click", () => b.setAttribute("aria-expanded", n.classList.toggle("show"))); n.prepend(b); n.classList.add("nav-ready"); }); karshNav();
+  // The administration menu stays on one line. Where a language or a narrow window makes it too long, it folds under one button.
+  { const b = $(".kc-toolbar"), n = b && $(".tb-main nav", b); if (n) { const fit = () => { b.classList.remove("tb-fold"); if (innerWidth > 900 && n.children.length && n.lastElementChild.offsetTop > n.firstElementChild.offsetTop + 8) b.classList.add("tb-fold"); }; fit(); addEventListener("resize", fit); document.fonts?.ready.then(fit); } }
   const wait = (f, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => f(...a), ms); }; };
   const get = u => fetch(u, { headers: { Accept: "application/json" } }).then(r => r.ok ? r.json() : Promise.reject(r));
   async function send(url, token, body) {
@@ -15,7 +17,7 @@
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname.endsWith("localhost"))) navigator.serviceWorker.register("/sw.js").catch(() => {});
 
   // ---- small behaviours
-  document.addEventListener("submit", e => { const f = e.target; if (f.dataset.confirm && !confirm(f.dataset.confirm)) { e.preventDefault(); return; } if (f.method === "post" && !f.dataset.ai && !f.classList.contains("chat-send")) setTimeout(() => { if (!e.defaultPrevented) $$("button:not([type=button])", f).forEach(b => b.classList.add("busy")); }); });
+  document.addEventListener("submit", e => { const f = e.target; if (f.dataset.confirm && !confirm(f.dataset.confirm)) { e.preventDefault(); return; } if (f.method === "post" && !f.dataset.ai && !("download" in f.dataset) && !f.classList.contains("chat-send")) setTimeout(() => { if (!e.defaultPrevented) $$("button:not([type=button])", f).forEach(b => b.classList.add("busy")); }); });
   window.addEventListener("pageshow", () => $$(".busy").forEach(b => b.classList.remove("busy")));
   document.addEventListener("click", e => {
     const t = e.target.closest("[data-toggle]"); if (t) { document.body.classList.toggle("open-" + t.dataset.toggle); return; }

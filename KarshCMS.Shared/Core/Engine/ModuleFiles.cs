@@ -57,7 +57,7 @@ public static class ModuleFiles
     public static async Task<Page> Dress(Ctx c, Page page)
     {
         if (page.Bare || await Of(c) is not var (m, kind, e, part) || Folder(m) is not { } dir) return page;
-        var v = await c.Site.Var("asset_version", "1"); var body = page.Body;
+        var v = await ModuleFiles.Stamp(c.Site); var body = page.Body;
         var tpl = await Template(c.Site, dir, e != null ? $"{e.Name}--{kind}" : part != "" ? $"{kind}--{EntityStore.Slug(part)}" : kind, kind);
         if (tpl != null) body = Engine.Template.Render(tpl, new Dictionary<string, object?>
         {
@@ -75,6 +75,28 @@ public static class ModuleFiles
         var here = await s.Cached("tplfiles", () => Task.FromResult(new System.Collections.Concurrent.ConcurrentDictionary<string, bool>()));
         foreach (var n in names) { var f = Path.Combine(dir, "templates", n + ".tpl.html"); if (here.GetOrAdd(f, File.Exists)) return await s.Cached("tpl:" + f, () => File.ReadAllTextAsync(f)); }
         return null;
+    }
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (DateTime Until, string Text)> Stamps = new();
+
+    /// <summary>
+    /// The mark at the end of every style sheet and script address. It is made from the files themselves, so a browser
+    /// that kept files of an older copy, or of a site that was installed at this address before, asks for the new ones.
+    /// </summary>
+    public static async Task<string> Stamp(Site s)
+    {
+        var set = await s.Var("asset_version", "1"); var key = s.Config.Host + "|" + set;
+        if (Stamps.TryGetValue(key, out var kept) && kept.Until > DateTime.UtcNow) return kept.Text;
+        var on = (await s.Enabled()).Values.Select(Folder).OfType<string>().Order(StringComparer.Ordinal).ToList(); ulong mark = 14695981039346656037;
+        void Add(string dir)
+        {
+            if (!Directory.Exists(dir)) return;
+            foreach (var f in new DirectoryInfo(dir).EnumerateFiles("*", SearchOption.AllDirectories).Where(f => f.Extension is ".css" or ".js" or ".scss" or ".svg").OrderBy(f => f.FullName, StringComparer.Ordinal))
+                foreach (var ch in $"{Path.GetRelativePath(dir, f.FullName)}:{f.Length}:{f.LastWriteTimeUtc.Ticks};") mark = unchecked((mark ^ ch) * 1099511628211);
+        }
+        try { foreach (var (dir, _) in s.Manager.Folders(s, "themes")) Add(dir); foreach (var dir in on) foreach (var part in new[] { "css", "scss", "js" }) Add(Path.Combine(dir, part)); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* a file that is being written now is counted next time */ }
+        var text = $"{set}-{mark:x}"; Stamps[key] = (DateTime.UtcNow.AddSeconds(10), text); return text;
     }
 
     /// <summary>Sends modules/{name}/css, js and images. A style sheet whose .scss was changed later is made again first.</summary>

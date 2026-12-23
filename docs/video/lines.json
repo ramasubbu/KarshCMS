@@ -1,0 +1,442 @@
+[
+ {
+  "at": 0.15,
+  "max": 8.717,
+  "say": "Karsh CMS. One system for your website, your business software and your apps."
+ },
+ {
+  "at": 11.617,
+  "max": 6.517,
+  "say": "Everything lives in one project: the engine, the pages, the modules and the themes."
+ },
+ {
+  "at": 18.483,
+  "max": 8.55,
+  "say": "The website runs it on a server. The Windows, Android, iPhone and Mac apps run the very same code."
+ },
+ {
+  "at": 27.383,
+  "max": 4.483,
+  "say": "So you build something once, and it works everywhere."
+ },
+ {
+  "at": 34.617,
+  "max": 5.683,
+  "say": "Open the solution in Visual Studio and press F5, or double-click run-web."
+ },
+ {
+  "at": 40.65,
+  "max": 3.05,
+  "say": "The installer opens by itself."
+ },
+ {
+  "at": 44.05,
+  "max": 6.517,
+  "say": "Standard gives you pages, articles, comments, search, forms and menus. Minimal starts almost empty."
+ },
+ {
+  "at": 50.917,
+  "max": 4.483,
+  "say": "Choose the main language. You can add more later."
+ },
+ {
+  "at": 55.75,
+  "max": 5.283,
+  "say": "The installer checks your computer: folders, database support, modules and themes."
+ },
+ {
+  "at": 61.383,
+  "max": 6.517,
+  "say": "Pick a database. SQLite needs no setup. MySQL, SQL Server and PostgreSQL also work."
+ },
+ {
+  "at": 68.25,
+  "max": 4.483,
+  "say": "The table prefix lets several sites share one database."
+ },
+ {
+  "at": 73.083,
+  "max": 6.15,
+  "say": "Now watch every table being created, one by one."
+ },
+ {
+  "at": 79.583,
+  "max": 3.05,
+  "say": "Name your site."
+ },
+ {
+  "at": 82.983,
+  "max": 8.15,
+  "say": "Then create the first account. This person is the super administrator of the site and of every product."
+ },
+ {
+  "at": 93.883,
+  "max": 4.05,
+  "say": "The toolbar at the top leads to everything."
+ },
+ {
+  "at": 98.283,
+  "max": 5.283,
+  "say": "Content holds your pages. Structure holds blocks, forms, menus and views."
+ },
+ {
+  "at": 103.917,
+  "max": 4.883,
+  "say": "Appearance is for themes. People is for accounts and roles."
+ },
+ {
+  "at": 109.15,
+  "max": 5.283,
+  "say": "Modules turns features on. Products and Apps open your business software."
+ },
+ {
+  "at": 114.783,
+  "max": 3.65,
+  "say": "Configuration and Reports look after the site."
+ },
+ {
+  "at": 121.183,
+  "max": 7.75,
+  "say": "Every page and article is in one list. Search it, filter it, or change many at once."
+ },
+ {
+  "at": 129.283,
+  "max": 3.65,
+  "say": "To write something new, choose Add content."
+ },
+ {
+  "at": 133.283,
+  "max": 4.883,
+  "say": "Give it a title, and write in the full editor."
+ },
+ {
+  "at": 138.517,
+  "max": 5.683,
+  "say": "Pictures, tables, video, links and the HTML itself are one click away."
+ },
+ {
+  "at": 144.55,
+  "max": 6.517,
+  "say": "The URL alias sets the address of the page. Save, and it is online."
+ },
+ {
+  "at": 151.417,
+  "max": 4.483,
+  "say": "Content types decide what each kind of page holds."
+ },
+ {
+  "at": 156.25,
+  "max": 6.117,
+  "say": "Add a date, a price, a picture or a tag, without writing code."
+ },
+ {
+  "at": 165.117,
+  "max": 3.65,
+  "say": "Structure is where the site takes shape."
+ },
+ {
+  "at": 169.117,
+  "max": 8.15,
+  "say": "Menus: drag links up or down to order them, and to the right to place them below another."
+ },
+ {
+  "at": 177.617,
+  "max": 5.283,
+  "say": "Forms: pick elements, drag them into order, and read the answers."
+ },
+ {
+  "at": 183.25,
+  "max": 4.483,
+  "say": "Each form has its own rules, emails and results."
+ },
+ {
+  "at": 188.083,
+  "max": 7.75,
+  "say": "Views are lists you design. Choose what to show, how it looks and what to leave out."
+ },
+ {
+  "at": 196.183,
+  "max": 4.883,
+  "say": "A view can be a page, a block, or both."
+ },
+ {
+  "at": 201.417,
+  "max": 7.317,
+  "say": "Blocks are the boxes in each region of the page. Drag them where you want them."
+ },
+ {
+  "at": 211.483,
+  "max": 6.917,
+  "say": "The quickest way to change a page is on the page itself. Choose Edit page."
+ },
+ {
+  "at": 218.75,
+  "max": 6.517,
+  "say": "On the right are the components: columns, text, pictures, menus, charts, reports and more."
+ },
+ {
+  "at": 225.617,
+  "max": 6.117,
+  "say": "Drag one onto the page. The blue line shows where it will land."
+ },
+ {
+  "at": 232.083,
+  "max": 7.317,
+  "say": "Its settings open beside it. Change the words, or fill the list from your own records."
+ },
+ {
+  "at": 239.75,
+  "max": 4.883,
+  "say": "Or double-click a text, and type right on the page."
+ },
+ {
+  "at": 244.983,
+  "max": 4.483,
+  "say": "Under Style you set colours, spacing, width and animation."
+ },
+ {
+  "at": 249.817,
+  "max": 4.483,
+  "say": "Visibility decides which pages, people and languages see it."
+ },
+ {
+  "at": 254.65,
+  "max": 4.483,
+  "say": "Check it on a phone before anyone else does."
+ },
+ {
+  "at": 259.483,
+  "max": 6.517,
+  "say": "Nothing changes for visitors until you publish. Undo and earlier versions are always there."
+ },
+ {
+  "at": 268.75,
+  "max": 6.917,
+  "say": "Sixty-nine components are built in: sliders, accordion menus, price plans, testimonials, charts and many more."
+ },
+ {
+  "at": 276.017,
+  "max": 4.883,
+  "say": "All of them adapt to the width of the screen."
+ },
+ {
+  "at": 281.25,
+  "max": 3.65,
+  "say": "Need something special? Create your own component."
+ },
+ {
+  "at": 285.25,
+  "max": 3.25,
+  "say": "First say what people fill in."
+ },
+ {
+  "at": 288.85,
+  "max": 6.117,
+  "say": "Then place those fields in the template. The preview follows as you type."
+ },
+ {
+  "at": 297.717,
+  "max": 5.683,
+  "say": "Thirty-four themes come with Karsh CMS, one for each kind of business."
+ },
+ {
+  "at": 303.75,
+  "max": 5.283,
+  "say": "Open Appearance, and choose Set default under the one you like."
+ },
+ {
+  "at": 309.383,
+  "max": 5.283,
+  "say": "To make your own, upload ordinary HTML, CSS and JavaScript files."
+ },
+ {
+  "at": 315.017,
+  "max": 7.75,
+  "say": "Karsh CMS turns the header, sections and footer into regions, and your other pages into real pages."
+ },
+ {
+  "at": 323.117,
+  "max": 7.417,
+  "say": "Or write a theme by hand. One folder, one theme.info file, one style sheet."
+ },
+ {
+  "at": 330.883,
+  "max": 7.417,
+  "say": "Base means it starts from another theme, so you only write what is different."
+ },
+ {
+  "at": 341.05,
+  "max": 4.883,
+  "say": "One account works in the website and in every product."
+ },
+ {
+  "at": 346.283,
+  "max": 6.917,
+  "say": "Roles decide who may do what. Tick a box, save, and it applies at once."
+ },
+ {
+  "at": 355.95,
+  "max": 5.283,
+  "say": "Core modules come first, then site building, then the business products."
+ },
+ {
+  "at": 361.583,
+  "max": 8.55,
+  "say": "Tick a product, such as CRM, and save. Its tables, menus, forms, reports and roles are made for you."
+ },
+ {
+  "at": 370.483,
+  "max": 6.117,
+  "say": "Turn it off, and its menus and pages disappear. Its data stays safe."
+ },
+ {
+  "at": 376.95,
+  "max": 6.117,
+  "say": "There are products for shops, schools, clinics, restaurants, farms, offices and many others."
+ },
+ {
+  "at": 383.417,
+  "max": 4.883,
+  "say": "Each product has a home page with figures and charts."
+ },
+ {
+  "at": 388.65,
+  "max": 5.683,
+  "say": "Records can be seen as a list, a board or a calendar."
+ },
+ {
+  "at": 397.083,
+  "max": 7.417,
+  "say": "A module is a folder. The info file gives its name, package and files."
+ },
+ {
+  "at": 404.85,
+  "max": 9.85,
+  "say": "The module file says what it keeps. Entity makes a record type, and each line below it is a field."
+ },
+ {
+  "at": 415.05,
+  "max": 7.817,
+  "say": "A rule does the work: when a loan is saved, one copy leaves the shelf."
+ },
+ {
+  "at": 423.217,
+  "max": 4.95,
+  "say": "Charts, reports and roles take one line each."
+ },
+ {
+  "at": 428.517,
+  "max": 8.15,
+  "say": "Turn it on, and Karsh CMS creates the tables, forms, lists, permissions and REST API from that file."
+ },
+ {
+  "at": 439.417,
+  "max": 6.917,
+  "say": "A visitor asks for an address. First Karsh CMS finds the site that owns it."
+ },
+ {
+  "at": 446.683,
+  "max": 5.283,
+  "say": "Then it checks who is asking, and what they may do."
+ },
+ {
+  "at": 452.317,
+  "max": 7.317,
+  "say": "The router finds the page. The module does the work, and reads or saves the data."
+ },
+ {
+  "at": 459.983,
+  "max": 6.517,
+  "say": "Blocks fill the regions, the theme draws the page, and the answer goes back."
+ },
+ {
+  "at": 466.85,
+  "max": 4.883,
+  "say": "Every minute, cron sends waiting mail and runs planned jobs."
+ },
+ {
+  "at": 474.483,
+  "max": 5.283,
+  "say": "Build a chart from any records. Choose the type of chart."
+ },
+ {
+  "at": 480.117,
+  "max": 4.883,
+  "say": "Then choose what to measure and how to group it."
+ },
+ {
+  "at": 485.35,
+  "max": 6.117,
+  "say": "The preview shows it straight away. Charts can also go on any page."
+ },
+ {
+  "at": 494.217,
+  "max": 4.05,
+  "say": "Configuration holds the settings for the whole site."
+ },
+ {
+  "at": 498.617,
+  "max": 3.65,
+  "say": "Add languages and currencies for your visitors."
+ },
+ {
+  "at": 502.617,
+  "max": 6.517,
+  "say": "Connect Razorpay for payments, an AI provider, and other programs through the REST API."
+ },
+ {
+  "at": 511.883,
+  "max": 6.117,
+  "say": "One installation can run many websites. Each has a folder of its own."
+ },
+ {
+  "at": 518.35,
+  "max": 7.317,
+  "say": "Modules and themes in the main folders, and in the default site, are shared by all."
+ },
+ {
+  "at": 526.017,
+  "max": 5.683,
+  "say": "What is inside a site’s own folder belongs to that site only."
+ },
+ {
+  "at": 532.05,
+  "max": 7.417,
+  "say": "The site.json file gives the name, the domains, the theme and the table prefix."
+ },
+ {
+  "at": 539.817,
+  "max": 6.583,
+  "say": "Or let one command make the whole folder: add-site, and the name."
+ },
+ {
+  "at": 546.75,
+  "max": 4.883,
+  "say": "Each site has its own address, people, settings and tables."
+ },
+ {
+  "at": 554.383,
+  "max": 5.283,
+  "say": "The same page fits a computer, a tablet and a phone."
+ },
+ {
+  "at": 560.017,
+  "max": 11.083,
+  "say": "One command opens the app of a site, or builds it for Windows and Android. On a Mac, it builds for iPhone too."
+ },
+ {
+  "at": 573.85,
+  "max": 3.65,
+  "say": "The status report shows what needs attention."
+ },
+ {
+  "at": 577.85,
+  "max": 8.15,
+  "say": "Before you go live: use https, back up the database and the sites folder, and set up email."
+ },
+ {
+  "at": 586.35,
+  "max": 9.517,
+  "say": "That is Karsh CMS. Install it, choose a theme, and publish your first page today."
+ }
+]

@@ -69,7 +69,7 @@ public static class WebEditor
         var node = Regex.Match(c.Path, @"^node/(\d+)$") is { Success: true } m && await Nodes.Load(c.Site, long.Parse(m.Groups[1].Value)) is { } n ? new { id = n.Id, edit = Nodes.CanEdit(c, n), draft = !n.Status } : null;
         var path = c.Path == "" ? "<front>" : c.Path; var bare = (await c.Site.Var("pages_without_title")).Split('\n').Contains(path);
         var meta = new { token = c.Token(), theme = c.BlockTheme, path, title = p.Title, noTitle = bare, regions = regions.ToDictionary(r => r.Key, r => c.T(r.Value)), blocks, node, tabs = p.Tabs.Select(x => new { t = c.T(x.Title), u = c.U(x.Path) }), state = await State(c, c.BlockTheme), roles = (await c.Site.Roles()).Select(r => new { v = r.L("id").ToString(), t = r.S("name") }), langs = (await c.Site.SysRows("sys_language", "[weight],[id]")).Where(l => l.B("enabled")).Select(l => new { v = l.S("code"), t = l.S("title") }), build = c.Can("administer components"), theming = c.Can("administer themes") ? c.U("admin/appearance") : "", canPage = (await Nodes.Types(c.Site)).Values.Any(x => Nodes.CanCreate(c, x.Type)), t = Words.ToDictionary(w => w, w => c.T(w)) };
-        var v = await c.Site.Var("asset_version", "1"); return $"<script type=\"application/json\" id=\"we-meta\">{JsonSerializer.Serialize(meta)}</script><script src=\"/theme/_core/webedit.js?v={v}\" defer></script>";
+        var v = await ModuleFiles.Stamp(c.Site); return $"<script type=\"application/json\" id=\"we-meta\">{JsonSerializer.Serialize(meta)}</script><script src=\"/theme/_core/webedit.js?v={v}\" defer></script>";
     }
     // Only words that need translating are sent; in English they are the same.
     private static readonly string[] Words = ["Add", "Settings", "Page", "Publish", "Undo", "Redo", "Close", "Style", "Content", "Visibility", "Delete", "Copy", "Move up", "Move down"];
@@ -237,7 +237,7 @@ public static class WebEditor
     // ---- publishing ----------------------------------------------------------------------------------------------------------
     private static async Task<Page?> Publish(Ctx c)
     {
-        var j = await c.Body() ?? throw new UserError("Nothing was sent."); var theme = await ThemeOf(c, j); var path = Val.Str(j["path"]?.ToString()); var added = 0; var changed = 0; var gone = 0;
+        var j = await c.Body() ?? throw new UserError("Nothing was sent."); var theme = await ThemeOf(c, j); var path = Val.Str(j["path"]?.ToString()); var added = 0; var changed = 0; var gone = 0; var waiting = false;
         if (await Current(c, theme) is { } cur && cur.L("seq") > 0)
         {
             var draft = Unpack(cur.S("data")); var start = Unpack(Val.Str(await c.Db.Scalar("SELECT [data] FROM {layout_draft} WHERE [theme]=@t AND [uid]=@u AND [seq]=0", new { t = theme, u = c.Uid }))).ToDictionary(r => r.L("id")); var now = await c.Db.Query("SELECT * FROM {sys_block} WHERE [theme]=@t ORDER BY [weight],[id]", new { t = theme }); var live = now.Select(r => r.L("id")).ToHashSet();
@@ -263,8 +263,8 @@ public static class WebEditor
         }
         // A page that was started in the editor goes online with its first publishing.
         if (Regex.Match(path, @"^node/(\d+)$") is { Success: true } m && await Nodes.Load(c.Site, long.Parse(m.Groups[1].Value)) is { Status: false } n2 && Nodes.CanEdit(c, n2) && Val.Str(await c.Db.Scalar("SELECT [log] FROM {node_revision} WHERE [id]=@v", new { v = n2.Vid })) is { } log && log.StartsWith("New page from the web editor"))
-        { n2.Status = true; await Nodes.Save(c.Site, n2, c.Uid); if (log.EndsWith("menu")) await Menus.Add(c.Site, "main-menu", n2.Title, path, 50); }
-        c.Site.Invalidate(); await c.Site.Log("webedit", $"Published {path}: {added} added, {changed} changed, {gone} removed.", c.Uid); await c.Json(new { ok = true, added, changed, gone, state = await State(c, theme) }); return null;
+        { if (await Workflows.For(c.Site, n2.Type) != null) waiting = !await Workflows.Force(c, n2, true); else { n2.Status = true; await Nodes.Save(c.Site, n2, c.Uid); } if (!waiting && log.EndsWith("menu")) await Menus.Add(c.Site, "main-menu", n2.Title, path, 50); }
+        c.Site.Invalidate(); await c.Site.Log("webedit", $"Published {path}: {added} added, {changed} changed, {gone} removed.", c.Uid); await c.Json(new { ok = true, waiting, added, changed, gone, state = await State(c, theme) }); return null;
     }
     private static async Task<Page?> History(Ctx c)
     {
@@ -305,7 +305,7 @@ public static class WebEditor
     }
 
     // ---- the page's own text --------------------------------------------------------------------------------------------------
-    private static async Task<Node> Mine(Ctx c) { var n = await Nodes.Load(c.Site, c.Id) ?? throw new NotFound(); if (!Nodes.CanEdit(c, n)) throw new Forbidden(); return n; }
+    private static async Task<Node> Mine(Ctx c) { var n = await Nodes.Load(c.Site, c.Id) ?? throw new NotFound(); if (!Nodes.CanEdit(c, n)) throw new Forbidden(); return await Workflows.Working(c.Site, n); }
     private static async Task<Page?> NodeGet(Ctx c)
     {
         var n = await Mine(c); var has = (await Fields.Of(c.Site, "node", n.Type)).Any(i => i.Field.Name == "body"); await c.Json(new { title = n.Title, body = n.Text(), has, full = c.U($"node/{n.Id}/edit") }); return null;
@@ -318,7 +318,7 @@ public static class WebEditor
             var old = n.F.GetValueOrDefault("body")?.FirstOrDefault(); var format = old?.S("format") is { Length: > 0 } f && f != "plain_text" ? f : await Filters.CanUse(c, "full_html") ? "full_html" : await Filters.CanUse(c, "filtered_html") ? "filtered_html" : await Filters.Fallback(c.Site);
             if (!await Filters.CanUse(c, format)) throw new UserError("Your role can't change text in this format."); var row = old == null ? new Row() : new Row(old); row["value"] = b.ToString(); row["format"] = format; n.F["body"] = [row];
         }
-        n.Log = "Changed in the web editor"; await Nodes.Save(c.Site, n, c.Uid, true); await c.Json(new { ok = true }); return null;
+        n.Log = "Changed in the web editor"; await Nodes.Save(c.Site, n, c.Uid, true); await c.Json(new { ok = true, waiting = await Workflows.For(c.Site, n.Type) is { } flow && (await Workflows.Of(c.Site, flow, n.Id)) is var at && (at.Draft > 0 || !at.Live) }); return null;
     }
 
     // ---- new pages ------------------------------------------------------------------------------------------------------------
@@ -372,7 +372,7 @@ public static class ComponentPages
             if (c.Id > 0) await c.Db.Update("component", c.Id, row); else { row["name"] = await WebEditor.FreeName(c.Site, title); row["uid"] = c.Uid; row["created"] = Site.Now; await c.Db.Insert("component", row); }
             c.Site.Invalidate(); c.Msg(c.T("The component is saved. It is in the web editor under Add.")); return c.Redirect(Base);
         }
-        var v = await c.Site.Var("asset_version", "1"); var groups = all.Values.Select(a => a.Group).Distinct();
+        var v = await ModuleFiles.Stamp(c.Site); var groups = all.Values.Select(a => a.Group).Distinct();
         return new Page(c.Id > 0 ? "Edit component" : "Create component", $"<div class=\"comp-build\" data-compbuild data-token=\"{c.Token()}\" data-preview=\"{c.U(Base + "/preview")}\" data-write=\"{c.U(Base + "/write")}\">" + Ui.Form(c, When(await Ai.Ready(c.Site), $"<div class=\"comp-ai\"><label for=\"cb-ask\"><b>{H(c.T("Describe it and let AI write the first version"))}</b></label><div><input id=\"cb-ask\" placeholder=\"{H(c.T("For example: a doctor card with photo, timings and a booking button"))}\"><button type=\"button\" class=\"btn\" data-ask>{Icon("spark")} {H(c.T("Write it"))}</button></div></div>") + "<div class=\"fields\">" + Ui.Text(c, "title", "Name", x.Title, "", "text", true) + Ui.Text(c, "grp", "Group in the Add panel", x.Group).Replace("<input ", "<input list=\"cb-groups\" ") + $"<datalist id=\"cb-groups\">{Join(groups, g => $"<option>{H(g)}</option>")}</datalist>" + Ui.Select(c, "icon", "Icon", x.Icon, ComponentIcons.Paths.Keys.Order().Select(k => (k, k))) + Ui.Text(c, "about", "What it is for", x.About) + "</div>"
             + $"<fieldset class=\"set\"><legend>{H(c.T("What people fill in"))}</legend><div data-fields></div><p><button type=\"button\" class=\"btn btn-sm\" data-addfield>{Icon("plus")} {H(c.T("Add field"))}</button></p><textarea name=\"fields\" hidden>{H(x.Source)}</textarea><textarea name=\"sample\" hidden>{H(x.Sample)}</textarea></fieldset>"
             + $"<fieldset class=\"set\"><legend>{H(c.T("Template"))}</legend><p class=\"hint\">{H(c.T("HTML with fields in it. Click a field to insert it at the cursor."))}</p><div class=\"chips\" data-chips></div>" + Ui.Area(c, "html", "HTML", x.Html, "Lists: {% for x in items %} … {% endfor %}. Conditions: {% if title %} … {% endif %}. Use three braces for formatted text and icons: {{{ body }}}, {{{ icon_svg }}}. Add data-edit=\"title\" to let people type on the page.", 12, true) + Ui.Area(c, "css", "CSS", x.Css, "It only affects this component. Theme colours: var(--accent), var(--ink), var(--soft), var(--paper), var(--tint), var(--line).", 8, true) + $"<details class=\"more\"{When(x.Js != "", " open")}><summary>{H(c.T("Behaviour (JavaScript)"))}</summary>" + Ui.Area(c, "js", "JavaScript", x.Js, "Runs once for each place the component is used. The variable el is the component.", 6, true) + "</details></fieldset>", "Save component")

@@ -1,0 +1,49 @@
+TITLE
+Karsh CMS Full Tutorial: Build Websites & Apps with .NET, from Install to Launch
+
+DESCRIPTION
+Learn Karsh CMS from installation to going live. One system for your website, your business software and your Windows, Android, iPhone and Mac apps, built with .NET, Blazor and .NET MAUI.
+
+In 10 minutes you will see how to install it, write content, edit pages by drag and drop, make your own themes and modules, build dashboards, and run many websites from one installation.
+
+CHAPTERS
+0:00 One system for everything
+0:32 Installation, step by step
+1:31 Finding your way in the admin
+1:58 Writing content
+2:42 Structure: menus, forms, views and blocks
+3:28 The web editor
+4:26 Ready-made components
+4:55 Themes: choose, upload or write one
+5:38 People and permissions
+5:53 Modules and products
+6:34 Create your own module
+7:16 How it works inside
+7:51 Dashboards and reports
+8:11 Configuration
+8:29 Many sites, one system
+9:11 Every screen, every device
+9:31 Keeping it healthy
+
+WHAT YOU GET
+- 34 themes and 69 page components
+- A drag and drop web editor
+- Form, view, menu and report builders
+- Product modules such as CRM, ERP and shop
+- MySQL, SQL Server, PostgreSQL or SQLite
+- Free and open source under the MIT License
+
+KARSH TECHNOLOGY
+Website: https://www.karshtech.com
+Phone: +91 81110 00871
+Source code: [add your link]
+
+Questions? Write them in the comments. Subscribe for the next videos.
+
+#KarshCMS #DotNet #CMS
+
+TAGS
+karsh cms,cms tutorial,dotnet cms,.net cms,blazor cms,blazor tutorial,.net maui,maui tutorial,open source cms,drupal alternative,wordpress alternative,website builder,drag and drop website builder,asp.net core,c# cms,multi site cms,build a website,build an app,crm software,erp software,mysql cms,create a theme,create a module,karsh technology
+
+HASHTAGS
+#KarshCMS #DotNet #CMS #Blazor #DotNetMAUI #OpenSource #WebDevelopment #WebsiteBuilder #CSharp #AppDevelopment

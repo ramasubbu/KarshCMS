@@ -20,7 +20,7 @@ public sealed class CmsHost
         if (!_mapped)
         {
             _mapped = true;
-            NodePages.Map(); UserPages.Map(); StructurePages.Map(); AdminPages.Map(); ConfigPages.Map(); Views.Map(); SearchPages.Map(); Forms.Map(); Extras.Map(); NodeApi.Map();
+            NodePages.Map(); Workflows.Map(); BackupPages.Map(); UserPages.Map(); StructurePages.Map(); AdminPages.Map(); ConfigPages.Map(); Views.Map(); SearchPages.Map(); Forms.Map(); Extras.Map(); NodeApi.Map();
             Content.Map(); Accounts.Map(); Apps.Map(); Admin.Map(); Look.Map(); Dash.Map(); Shop.Map(); Pos.Map(); Books.Map(); Talk.Map(); Social.Map(); RestApi.Map(); Connect.Map(); WebEditor.Map();
         }
         var sites = Path.Combine(dataDir, "sites"); Directory.CreateDirectory(sites);

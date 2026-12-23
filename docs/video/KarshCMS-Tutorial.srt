@@ -1,0 +1,351 @@
+1
+00:00:00,000 --> 00:00:08,987
+Karsh CMS. One system for your website, your business software and your apps.
+
+2
+00:00:11,467 --> 00:00:18,253
+Everything lives in one project: the engine, the pages, the modules and the themes.
+
+3
+00:00:18,333 --> 00:00:27,153
+The website runs it on a server. The Windows, Android, iPhone and Mac apps run the very same code.
+
+4
+00:00:27,233 --> 00:00:31,987
+So you build something once, and it works everywhere.
+
+5
+00:00:34,467 --> 00:00:40,420
+Open the solution in Visual Studio and press F5, or double-click run-web.
+
+6
+00:00:40,500 --> 00:00:43,820
+The installer opens by itself.
+
+7
+00:00:43,900 --> 00:00:50,687
+Standard gives you pages, articles, comments, search, forms and menus. Minimal starts almost empty.
+
+8
+00:00:50,767 --> 00:00:55,520
+Choose the main language. You can add more later.
+
+9
+00:00:55,600 --> 00:01:01,153
+The installer checks your computer: folders, database support, modules and themes.
+
+10
+00:01:01,233 --> 00:01:08,020
+Pick a database. SQLite needs no setup. MySQL, SQL Server and PostgreSQL also work.
+
+11
+00:01:08,100 --> 00:01:12,853
+The table prefix lets several sites share one database.
+
+12
+00:01:12,933 --> 00:01:19,353
+Now watch every table being created, one by one.
+
+13
+00:01:19,433 --> 00:01:22,753
+Name your site.
+
+14
+00:01:22,833 --> 00:01:31,253
+Then create the first account. This person is the super administrator of the site and of every product.
+
+15
+00:01:33,733 --> 00:01:38,053
+The toolbar at the top leads to everything.
+
+16
+00:01:38,133 --> 00:01:43,687
+Content holds your pages. Structure holds blocks, forms, menus and views.
+
+17
+00:01:43,767 --> 00:01:48,920
+Appearance is for themes. People is for accounts and roles.
+
+18
+00:01:49,000 --> 00:01:54,553
+Modules turns features on. Products and Apps open your business software.
+
+19
+00:01:54,633 --> 00:01:58,553
+Configuration and Reports look after the site.
+
+20
+00:02:01,033 --> 00:02:09,053
+Every page and article is in one list. Search it, filter it, or change many at once.
+
+21
+00:02:09,133 --> 00:02:13,053
+To write something new, choose Add content.
+
+22
+00:02:13,133 --> 00:02:18,287
+Give it a title, and write in the full editor.
+
+23
+00:02:18,367 --> 00:02:24,320
+Pictures, tables, video, links and the HTML itself are one click away.
+
+24
+00:02:24,400 --> 00:02:31,187
+The URL alias sets the address of the page. Save, and it is online.
+
+25
+00:02:31,267 --> 00:02:36,020
+Content types decide what each kind of page holds.
+
+26
+00:02:36,100 --> 00:02:42,487
+Add a date, a price, a picture or a tag, without writing code.
+
+27
+00:02:44,967 --> 00:02:48,887
+Structure is where the site takes shape.
+
+28
+00:02:48,967 --> 00:02:57,387
+Menus: drag links up or down to order them, and to the right to place them below another.
+
+29
+00:02:57,467 --> 00:03:03,020
+Forms: pick elements, drag them into order, and read the answers.
+
+30
+00:03:03,100 --> 00:03:07,853
+Each form has its own rules, emails and results.
+
+31
+00:03:07,933 --> 00:03:15,953
+Views are lists you design. Choose what to show, how it looks and what to leave out.
+
+32
+00:03:16,033 --> 00:03:21,187
+A view can be a page, a block, or both.
+
+33
+00:03:21,267 --> 00:03:28,853
+Blocks are the boxes in each region of the page. Drag them where you want them.
+
+34
+00:03:31,333 --> 00:03:38,520
+The quickest way to change a page is on the page itself. Choose Edit page.
+
+35
+00:03:38,600 --> 00:03:45,387
+On the right are the components: columns, text, pictures, menus, charts, reports and more.
+
+36
+00:03:45,467 --> 00:03:51,853
+Drag one onto the page. The blue line shows where it will land.
+
+37
+00:03:51,933 --> 00:03:59,520
+Its settings open beside it. Change the words, or fill the list from your own records.
+
+38
+00:03:59,600 --> 00:04:04,753
+Or double-click a text, and type right on the page.
+
+39
+00:04:04,833 --> 00:04:09,587
+Under Style you set colours, spacing, width and animation.
+
+40
+00:04:09,667 --> 00:04:14,420
+Visibility decides which pages, people and languages see it.
+
+41
+00:04:14,500 --> 00:04:19,253
+Check it on a phone before anyone else does.
+
+42
+00:04:19,333 --> 00:04:26,120
+Nothing changes for visitors until you publish. Undo and earlier versions are always there.
+
+43
+00:04:28,600 --> 00:04:35,787
+Sixty-nine components are built in: sliders, accordion menus, price plans, testimonials, charts and many more.
+
+44
+00:04:35,867 --> 00:04:41,020
+All of them adapt to the width of the screen.
+
+45
+00:04:41,100 --> 00:04:45,020
+Need something special? Create your own component.
+
+46
+00:04:45,100 --> 00:04:48,620
+First say what people fill in.
+
+47
+00:04:48,700 --> 00:04:55,087
+Then place those fields in the template. The preview follows as you type.
+
+48
+00:04:57,567 --> 00:05:03,520
+Thirty-four themes come with Karsh CMS, one for each kind of business.
+
+49
+00:05:03,600 --> 00:05:09,153
+Open Appearance, and choose Set default under the one you like.
+
+50
+00:05:09,233 --> 00:05:14,787
+To make your own, upload ordinary HTML, CSS and JavaScript files.
+
+51
+00:05:14,867 --> 00:05:22,887
+Karsh CMS turns the header, sections and footer into regions, and your other pages into real pages.
+
+52
+00:05:22,967 --> 00:05:30,653
+Or write a theme by hand. One folder, one theme.info file, one style sheet.
+
+53
+00:05:30,733 --> 00:05:38,420
+Base means it starts from another theme, so you only write what is different.
+
+54
+00:05:40,900 --> 00:05:46,053
+One account works in the website and in every product.
+
+55
+00:05:46,133 --> 00:05:53,320
+Roles decide who may do what. Tick a box, save, and it applies at once.
+
+56
+00:05:55,800 --> 00:06:01,353
+Core modules come first, then site building, then the business products.
+
+57
+00:06:01,433 --> 00:06:10,253
+Tick a product, such as CRM, and save. Its tables, menus, forms, reports and roles are made for you.
+
+58
+00:06:10,333 --> 00:06:16,720
+Turn it off, and its menus and pages disappear. Its data stays safe.
+
+59
+00:06:16,800 --> 00:06:23,187
+There are products for shops, schools, clinics, restaurants, farms, offices and many others.
+
+60
+00:06:23,267 --> 00:06:28,420
+Each product has a home page with figures and charts.
+
+61
+00:06:28,500 --> 00:06:34,453
+Records can be seen as a list, a board or a calendar.
+
+62
+00:06:36,933 --> 00:06:44,620
+A module is a folder. The info file gives its name, package and files.
+
+63
+00:06:44,700 --> 00:06:54,820
+The module file says what it keeps. Entity makes a record type, and each line below it is a field.
+
+64
+00:06:54,900 --> 00:07:02,987
+A rule does the work: when a loan is saved, one copy leaves the shelf.
+
+65
+00:07:03,067 --> 00:07:08,287
+Charts, reports and roles take one line each.
+
+66
+00:07:08,367 --> 00:07:16,787
+Turn it on, and Karsh CMS creates the tables, forms, lists, permissions and REST API from that file.
+
+67
+00:07:19,267 --> 00:07:26,453
+A visitor asks for an address. First Karsh CMS finds the site that owns it.
+
+68
+00:07:26,533 --> 00:07:32,087
+Then it checks who is asking, and what they may do.
+
+69
+00:07:32,167 --> 00:07:39,753
+The router finds the page. The module does the work, and reads or saves the data.
+
+70
+00:07:39,833 --> 00:07:46,620
+Blocks fill the regions, the theme draws the page, and the answer goes back.
+
+71
+00:07:46,700 --> 00:07:51,853
+Every minute, cron sends waiting mail and runs planned jobs.
+
+72
+00:07:54,333 --> 00:07:59,887
+Build a chart from any records. Choose the type of chart.
+
+73
+00:07:59,967 --> 00:08:05,120
+Then choose what to measure and how to group it.
+
+74
+00:08:05,200 --> 00:08:11,587
+The preview shows it straight away. Charts can also go on any page.
+
+75
+00:08:14,067 --> 00:08:18,387
+Configuration holds the settings for the whole site.
+
+76
+00:08:18,467 --> 00:08:22,387
+Add languages and currencies for your visitors.
+
+77
+00:08:22,467 --> 00:08:29,253
+Connect Razorpay for payments, an AI provider, and other programs through the REST API.
+
+78
+00:08:31,733 --> 00:08:38,120
+One installation can run many websites. Each has a folder of its own.
+
+79
+00:08:38,200 --> 00:08:45,787
+Modules and themes in the main folders, and in the default site, are shared by all.
+
+80
+00:08:45,867 --> 00:08:51,820
+What is inside a site’s own folder belongs to that site only.
+
+81
+00:08:51,900 --> 00:08:59,587
+The site.json file gives the name, the domains, the theme and the table prefix.
+
+82
+00:08:59,667 --> 00:09:06,520
+Or let one command make the whole folder: add-site, and the name.
+
+83
+00:09:06,600 --> 00:09:11,753
+Each site has its own address, people, settings and tables.
+
+84
+00:09:14,233 --> 00:09:19,787
+The same page fits a computer, a tablet and a phone.
+
+85
+00:09:19,867 --> 00:09:31,220
+One command opens the app of a site, or builds it for Windows and Android. On a Mac, it builds for iPhone too.
+
+86
+00:09:33,700 --> 00:09:37,620
+The status report shows what needs attention.
+
+87
+00:09:37,700 --> 00:09:46,120
+Before you go live: use https, back up the database and the sites folder, and set up email.
+
+88
+00:09:46,200 --> 00:09:55,987
+That is Karsh CMS. Install it, choose a theme, and publish your first page today.

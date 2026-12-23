@@ -55,7 +55,7 @@ public static class NodeApi
 {
     public static void Map()
     {
-        Router.Get("api/v1/node", "access content", List); Router.Get("api/v1/node/{id}", null, async c => { var n = await Nodes.Load(c.Site, c.Id); if (n == null || !Nodes.CanView(c, n)) throw new NotFound(); await c.Json(await Out(c, n)); return null; }); Router.Post("api/v1/node", null, c => Write(c, null)); Router.Add("PUT", "api/v1/node/{id}", null, async c => await Write(c, await Nodes.Load(c.Site, c.Id) ?? throw new NotFound()));
+        Router.Get("api/v1/node", "access content", List); Router.Get("api/v1/node/{id}", null, async c => { var n = await Nodes.Load(c.Site, c.Id); if (n == null || !Nodes.CanView(c, n)) throw new NotFound(); await c.Json(await Out(c, n)); return null; }); Router.Post("api/v1/node", null, c => Write(c, null)); Router.Add("PUT", "api/v1/node/{id}", null, async c => await Write(c, await Workflows.Working(c.Site, await Nodes.Load(c.Site, c.Id) ?? throw new NotFound())));
         Router.Add("DELETE", "api/v1/node/{id}", null, async c => { var n = await Nodes.Load(c.Site, c.Id) ?? throw new NotFound(); if (!Nodes.CanDelete(c, n)) throw new Forbidden(); await Nodes.Delete(c.Site, n.Id, c.Uid); await c.Json(new { ok = true }); return null; });
     }
     private static async Task<object> Out(Ctx c, Node n) => new { id = n.Id, type = n.Type, title = n.Title, status = n.Status, author = n.Author, language = n.Lang, created = n.Created, changed = n.Changed, promote = n.Promote, sticky = n.Sticky, url = c.BaseUrl + await Paths.Url(c, "node/" + n.Id), fields = n.F.ToDictionary(f => f.Key, f => f.Value.Select(r => r.ToDictionary(x => x.Key, x => Val.Str(x.Value)))) };

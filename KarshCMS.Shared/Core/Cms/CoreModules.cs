@@ -23,6 +23,7 @@ system|System|r||admin/config/system|Handles general site configuration for admi
 +view the administration theme|View the administration theme
 +access site reports|View site reports
 +block IP addresses|Block IP addresses
++back up database|Download a backup of the database
 user|User|r||admin/config/people/accounts|Manages the user registration and login system.
 +administer permissions|Administer permissions
 +administer users|Administer users
@@ -91,6 +92,9 @@ views|Views|s||admin/structure/views|Lists of content as pages, blocks and table
 web_editor|Web editor|s|block|admin/structure/components|Edit any region of a page on the page itself, with ready-made and your own components.
 +use web editor|Edit pages with the web editor
 +administer components|Create, change and import components
+workflow|Approval workflow|s|node|admin/config/workflow/approval|Content goes online only after the people you choose approve it. Works with every content type.
++administer content workflows|Create and change approval workflows
++bypass content workflow|Publish content without approval
 aggregator|Aggregator|||admin/config/services/aggregator|Collects news from other sites (RSS and Atom feeds).
 +administer news feeds|Administer news feeds
 +access news feeds|View news feeds
@@ -134,7 +138,7 @@ rest|REST API|||admin/config/services/rest|Lets other programs read and write re
         {
             if (line[0] == '+') { var p = line[1..].Split('|'); l[^1].Perms.Add((p[0], p[1])); continue; }
             var f = line.Split('|');
-            l.Add(new CoreModule { Name = f[0], Title = f[1], Required = f[2].Contains('r'), Standard = f[2] is "r" or "s", Depends = f[3].Split(',', StringSplitOptions.RemoveEmptyEntries), Configure = f[4], Description = f[5], Package = f[0] is "webform" or "views" or "date" or "link" or "entityreference" or "rules" or "connectors" or "currency" or "dashboards" or "rest" or "web_editor" ? "Site building" : "Core" });
+            l.Add(new CoreModule { Name = f[0], Title = f[1], Required = f[2].Contains('r'), Standard = f[2] is "r" or "s", Depends = f[3].Split(',', StringSplitOptions.RemoveEmptyEntries), Configure = f[4], Description = f[5], Package = f[0] is "webform" or "views" or "date" or "link" or "entityreference" or "rules" or "connectors" or "currency" or "dashboards" or "rest" or "web_editor" or "workflow" ? "Site building" : "Core" });
         }
         return l;
     }
@@ -210,6 +214,9 @@ webform|webform_submitted_data|id:pk,submission:int,component:int,delta:int,data
 web_editor|component|id:pk,name,title,grp,icon,about:text,kind,html:text,css:text,js:text,fields:text,sample:text,uid:int,created:int,changed:int|name|Components made on this site.
 web_editor|layout_draft|id:pk,theme,uid:int,seq:int,cur:int,tag,changed:int,data:text|uid+theme|Unpublished changes of the web editor, one row for each step of undo.
 web_editor|layout_revision|id:pk,theme,uid:int,created:int,note,data:text|theme|The blocks as they were before each publishing.
+workflow|workflow|id:pk,name,title,description:text,config:text,enabled:int|name|Approval workflows with their states and steps.
+workflow|workflow_node|id:pk,nid:int,wf,state,vid:int,uid:int,changed:int|nid,wf+state|The state of each piece of content, and the version that waits for approval.
+workflow|workflow_history|id:pk,nid:int,source,target,uid:int,note:text,created:int|nid|Every approval step: who, when and why.
 contact|contact|id:pk,category,recipients:text,reply:text,weight:int,selected:int||Contact form categories.
 aggregator|aggregator_feed|id:pk,title,url,refresh:int,checked:int,link,description:text||News feeds.
 aggregator|aggregator_item|id:pk,feed_id:int,title,link,author,description:text,created:int,guid|feed_id,guid|News items.

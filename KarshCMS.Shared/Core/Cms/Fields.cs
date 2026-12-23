@@ -121,17 +121,17 @@ public static class Fields
         return d;
     }
 
-    public static async Task Store(Site s, string type, string bundle, long id, long revision, Dictionary<string, List<Row>> values, string lang = "und")
+    public static async Task Store(Site s, string type, string bundle, long id, long revision, Dictionary<string, List<Row>> values, string lang = "und", bool live = true)
     {
         foreach (var i in await Of(s, type, bundle))
         {
             if (!values.TryGetValue(i.Field.Name, out var items)) continue; var f = i.Field;
-            await s.Db.Exec($"DELETE FROM {{{f.Table}}} WHERE [entity_type]=@t AND [entity_id]=@id", new { t = type, id }); await s.Db.Exec($"DELETE FROM {{{f.RevTable}}} WHERE [entity_type]=@t AND [entity_id]=@id AND [revision_id]=@r", new { t = type, id, r = revision }); var n = 0;
+            if (live) await s.Db.Exec($"DELETE FROM {{{f.Table}}} WHERE [entity_type]=@t AND [entity_id]=@id", new { t = type, id }); await s.Db.Exec($"DELETE FROM {{{f.RevTable}}} WHERE [entity_type]=@t AND [entity_id]=@id AND [revision_id]=@r", new { t = type, id, r = revision }); var n = 0;
             foreach (var it in items)
             {
                 var row = new Row { ["entity_type"] = type, ["bundle"] = bundle, ["deleted"] = 0, ["entity_id"] = id, ["revision_id"] = revision, ["language"] = lang, ["delta"] = n++ };
                 foreach (var c in Types[f.Type].Columns.Split(',').Select(c => c.Split(':'))) { var v = it.Get(c[0]); row[$"{f.Name}_{c[0]}"] = Val.Str(v) == "" ? null : (c.ElementAtOrDefault(1)) switch { "int" => Val.Lng(v), "dec" => Val.Dec(v), "text" => Val.Str(v), _ => Val.Str(v) is var x && x.Length > 255 ? x[..255] : x }; }
-                await s.Db.Insert(f.Table, row); await s.Db.Insert(f.RevTable, row);
+                if (live) await s.Db.Insert(f.Table, row); await s.Db.Insert(f.RevTable, row);
             }
         }
     }

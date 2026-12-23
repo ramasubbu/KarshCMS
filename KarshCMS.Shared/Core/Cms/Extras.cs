@@ -27,6 +27,7 @@ public static class Extras
         async Task Type(string type, string name, string about, Dictionary<string, string> set, string title = "Title") { if (!(await Nodes.Types(s)).ContainsKey(type)) await Nodes.SaveType(s, new NodeType { Type = type, Name = name, Description = about, TitleLabel = title, Custom = false, S = set }); }
         switch (module)
         {
+            case "workflow": await Workflows.Seed(s); break;
             case "blog": await Type("blog", "Blog entry", "Use for multi-user blogs. Every user gets a personal blog.", new() { ["status"] = "1", ["promote"] = "1", ["comment"] = "2", ["submitted"] = "1", ["url_pattern"] = "blog/[node:title]" }); await Menus.Add(s, "navigation", "Blogs", "blog", 0, 0, "blog"); break;
             case "book": await Type("book", "Book page", "Books have a built-in hierarchical navigation. Use for handbooks or tutorials.", new() { ["status"] = "1", ["revision"] = "1", ["submitted"] = "1", ["comment"] = "2" }); await Menus.Add(s, "navigation", "Books", "book", 0, 0, "book"); break;
             case "poll": await Type("poll", "Poll", "A poll is a question with a set of possible responses. A poll automatically provides a simple running count of the number of votes received for each response.", new() { ["status"] = "1", ["promote"] = "1", ["comment"] = "2", ["submitted"] = "1" }, "Question"); await Menus.Add(s, "navigation", "Polls", "poll", 0, 0, "poll"); break;
@@ -270,7 +271,7 @@ public static class Actions
     }
     public static async Task Run(Site s, Row a, object? what, long uid, string hook = "")
     {
-        var p = a.Has("params") ? JsonSerializer.Deserialize<Dictionary<string, string>>(a.S("params")) ?? [] : []; string P(string k) => p.GetValueOrDefault(k, ""); var n = what as Node; var r = what as Row; async Task Set(string col, long v) { if (n == null) return; await s.Db.Update("node", n.Id, new Row { [col] = v }); s.Invalidate(); }
+        var p = a.Has("params") ? JsonSerializer.Deserialize<Dictionary<string, string>>(a.S("params")) ?? [] : []; string P(string k) => p.GetValueOrDefault(k, ""); var n = what as Node; var r = what as Row; async Task Set(string col, long v) { if (n == null) return; if (col == "status" && v == 1 && await Workflows.For(s, n.Type) != null) { await s.Log("actions", $"{n.Title} wasn't published: it follows an approval workflow.", uid, "warning"); return; } await s.Db.Update("node", n.Id, new Row { [col] = v }); s.Invalidate(); }
         switch (a.S("type"))
         {
             case "publish": await Set("status", 1); break; case "unpublish": await Set("status", 0); break; case "sticky": await Set("sticky", 1); break; case "unsticky": await Set("sticky", 0); break; case "promote": await Set("promote", 1); break; case "demote": await Set("promote", 0); break;
