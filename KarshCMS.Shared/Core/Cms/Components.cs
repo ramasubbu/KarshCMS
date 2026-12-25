@@ -64,14 +64,24 @@ public static class Components
     public static async Task<string> Render(Ctx c, ComponentDef x, string data, long id)
     {
         Dictionary<string, object?> v; try { v = Template.FromJson(JsonDocument.Parse(data == "" ? "{}" : data).RootElement) as Dictionary<string, object?> ?? []; } catch (JsonException) { v = []; }
+        if (c.Told.Count > 0 && !c.Editing) I18n.Walk(x.Fields, v, (_, s) => c.Say("block", id, I18n.Mark(s), s, true));
+        if (x.Html.Contains("languages")) v["languages"] = await Tongues(c, v);
         var bound = false;
         if (x.Live != "" && v.GetValueOrDefault("live") is Dictionary<string, object?> live && Val.Str(live.GetValueOrDefault("from")) != "") { bound = true; v[x.Live] = await LiveData.Items(c, live); }
         await Prepare(c, x.Fields, v);
-        foreach (var (k, icon) in new[] { ("dl_svg", "download"), ("pin_svg", "pin"), ("phone_svg", "phone"), ("mail_svg", "mail"), ("clock_svg", "clock"), ("menu_svg", "menu"), ("chat_svg", "chat"), ("music_svg", "music") }) v.TryAdd(k, ComponentIcons.Svg(icon));
+        foreach (var (k, icon) in new[] { ("dl_svg", "download"), ("pin_svg", "pin"), ("phone_svg", "phone"), ("mail_svg", "mail"), ("clock_svg", "clock"), ("menu_svg", "menu"), ("chat_svg", "chat"), ("music_svg", "music"), ("globe_svg", "globe") }) v.TryAdd(k, ComponentIcons.Svg(icon));
         v["t_more"] = c.T("Read more"); v["uid"] = "c" + Math.Abs(id); v["signed_in"] = c.Uid > 0; v["user_name"] = c.User.Name;
         string html; try { html = Template.Render(x.Html, v); } catch (Exception e) when (e is not UserError) { throw new UserError($"The template of {x.Title} has a mistake: {e.Message}"); }
         if (!c.Editing) html = Regex.Replace(html, " data-edit=\"[^\"]*\"", ""); else if (bound) html = Regex.Replace(html, $" data-edit=\"{Regex.Escape(x.Live)}\\.[^\"]*\"", "");
         c.UsesComponents = true; return $"<div class=\"cmp cmp-{H(x.Name)}\">{html}</div>";
+    }
+
+    /// <summary>The languages of this page, for templates that let visitors change language. In the editor there is an example when the site has only one.</summary>
+    private static async Task<List<object?>> Tongues(Ctx c, Dictionary<string, object?> v)
+    {
+        var l = await I18n.Links(c); if (l.Count == 0 && c.Editing) l = [new("en", "English", "English", "#", true), new("hi", "Hindi", "हिन्दी", "#", false)]; var show = Val.Str(v.GetValueOrDefault("show")); v["language_now"] = l.FirstOrDefault(x => x.Now) is { } n ? Label(n) : "";
+        return l.Select(x => (object?)new Dictionary<string, object?> { ["code"] = x.Code, ["name"] = x.Name, ["native"] = x.Native, ["label"] = Label(x), ["url"] = x.Url, ["now"] = x.Now }).ToList();
+        string Label(I18n.Link x) => show switch { "english" => x.Name, "both" => x.Name == x.Native ? x.Native : $"{x.Native} ({x.Name})", "code" => x.Code.ToUpperInvariant(), _ => x.Native };
     }
 
     /// <summary>Adds what templates need beside the typed values: icons as pictures, video players, tidy links, lines as lists.</summary>
@@ -162,7 +172,7 @@ public static class LiveData
         var map = live.GetValueOrDefault("map") as Dictionary<string, object?> ?? [];
         if (from.StartsWith("node:"))
         {
-            if (!c.Can("access content")) return o; var type = from[5..]; var cond = "n.[status]=1" + When(type is not ("" or "*"), " AND n.[type]=@t"); var order = G("sort", "new") switch { "old" => "n.[created]", "title" => "n.[title]", _ => "n.[sticky] DESC, n.[created] DESC" };
+            if (!c.Can("access content")) return o; var type = from[5..]; var cond = "n.[status]=1" + When(type is not ("" or "*"), " AND n.[type]=@t") + Nodes.Only(c); var order = G("sort", "new") switch { "old" => "n.[created]", "title" => "n.[title]", _ => "n.[sticky] DESC, n.[created] DESC" };
             foreach (var n in await Nodes.Many(c.Site, cond, new { t = type }, order, size))
             {
                 var d = new Dictionary<string, object?>(); d["link"] = await Paths.Url(c, "node/" + n.Id); var fields = await Cms.Fields.Of(c.Site, "node", n.Type);

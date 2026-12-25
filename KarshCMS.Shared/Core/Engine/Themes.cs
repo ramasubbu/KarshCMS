@@ -160,12 +160,12 @@ public static class Themes
         if (c.Query("webedit") is { Length: > 0 } we && !c.IsPost && await WebEditor.May(c)) { c.NoCache = true; if (we == "1") c.Editing = true; else c.Drafting = true; }
         var t = await Active(c);
         var set = await Settings(c.Site, t);
-        var siteName = await c.Site.Var("site_name", "KarshCMS");
+        var siteName = c.Say("site", 0, "site_name", await c.Site.Var("site_name", "KarshCMS"), true);
         var regions = await Blocks.Regions(c, t, p);
         var head = await Head(c, t, p, siteName, set);
         var data = new Dictionary<string, object?>
         {
-            ["title"] = p.Title, ["site_name"] = siteName, ["slogan"] = await c.Site.Var("site_slogan"), ["lang"] = c.Lang, ["dir"] = c.Rtl ? "rtl" : "ltr", ["front"] = c.Path == "",
+            ["title"] = p.Title, ["site_name"] = siteName, ["slogan"] = c.Say("site", 0, "site_slogan", await c.Site.Var("site_slogan"), true), ["lang"] = c.Lang, ["dir"] = c.Rtl ? "rtl" : "ltr", ["front"] = c.Path == "",
             ["home"] = c.U(""), ["logo"] = await c.Site.Var("logo"), ["head"] = head, ["scripts"] = await Scripts(c, t) + (c.Editing ? await WebEditor.Meta(c, t, p) : ""), ["region"] = regions, ["messages"] = c.Messages(), ["settings"] = set.ToDictionary(k => k.Key, k => (object?)k.Value),
             ["body_class"] = $"theme-{t.Name} path-{(c.Path == "" ? "front" : EntityStore.Slug(c.Path))}{When(c.Uid > 0, " signed-in")}{When(p.Full, " full")}{When(c.Editing, " we-on")}", ["year"] = DateTime.Today.Year, ["path"] = c.Path,
             ["user"] = new Dictionary<string, object?> { ["id"] = c.Uid, ["name"] = c.User.Name }, ["admin_bar"] = await AdminShell.Toolbar(c, true), ["type"] = p.NodeType, ["breadcrumb"] = Trail(c, p), ["tabs"] = AdminShell.Tabs(c, p.Tabs)
@@ -206,15 +206,14 @@ public static class Themes
 
     private static async Task<string> Head(Ctx c, Theme t, Page p, string siteName, Dictionary<string, string> set)
     {
-        var desc = p.Description != "" ? p.Description : await c.Site.Var("site_description");
+        var desc = p.Description != "" ? p.Description : c.Say("site", 0, "site_description", await c.Site.Var("site_description"), true);
         var v = await ModuleFiles.Stamp(c.Site);
         var sb = new StringBuilder("<meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1,viewport-fit=cover\">");
         sb.Append($"<title>{H(p.Title == "" || p.Title == siteName ? siteName : p.Title + " | " + siteName)}</title>");
         if (desc != "") sb.Append($"<meta name=\"description\" content=\"{H(desc)}\"><meta property=\"og:description\" content=\"{H(desc)}\">");
         sb.Append($"<meta property=\"og:title\" content=\"{H(p.Title)}\"><meta property=\"og:site_name\" content=\"{H(siteName)}\">");
         if (p.Image != "") sb.Append($"<meta property=\"og:image\" content=\"{H(c.BaseUrl + p.Image)}\">");
-        foreach (var l in (await c.Site.SysRows("sys_language", "[weight],[id]")).Where(l => l.B("enabled")))
-            sb.Append($"<link rel=\"alternate\" hreflang=\"{H(l.S("code"))}\" href=\"{H(c.BaseUrl)}{(l.S("code") == c.DefaultLang ? "" : "/" + l.S("code"))}/{H(c.Path)}\">");
+        foreach (var l in await I18n.Links(c)) sb.Append($"<link rel=\"alternate\" hreflang=\"{H(l.Code)}\" href=\"{H(c.BaseUrl + l.Url)}\">");
         sb.Append($"<link rel=\"manifest\" href=\"/manifest.webmanifest\"><meta name=\"theme-color\" content=\"{H(await c.Site.Var("app_color", "#0b6e4f"))}\">");
         sb.Append(await Icons(c));
         sb.Append($"<link rel=\"stylesheet\" href=\"/theme/_core/karsh.css?v={v}\">");
@@ -474,7 +473,7 @@ public static class Blocks
                 if (b.S("kind") is not ("Main content" or "Section" or "Component"))
                 {
                     var tpl = await Themes.TemplateFile(c.Site, t, "block--" + EntityStore.Slug(b.S("kind")), "block") ?? "{{{body}}}";
-                    html = Template.Render(tpl, new Dictionary<string, object?> { ["title"] = b.B("show_title") ? c.T(b.S("title")) : "", ["body"] = html, ["kind"] = EntityStore.Slug(b.S("kind")), ["class"] = b.S("css_class"), ["id"] = b.L("id") });
+                    html = Template.Render(tpl, new Dictionary<string, object?> { ["title"] = b.B("show_title") ? c.Say("block", b.L("id"), "title", b.S("title")) : "", ["body"] = html, ["kind"] = EntityStore.Slug(b.S("kind")), ["class"] = b.S("css_class"), ["id"] = b.L("id") });
                 }
                 return WebEditor.Mark(c, b, Components.Box(c, b, html));
             }
@@ -494,21 +493,21 @@ public static class Blocks
 
     public static async Task<string> Render(Ctx c, Row b)
     {
-        var cfg = b.S("config"); var body = b.S("body");
+        var cfg = b.S("config"); var body = c.Say("block", b.L("id"), "body", b.S("body"), true);
         switch (b.S("kind"))
         {
             case "HTML": return body;
             case "Menu": return $"<nav class=\"menu\" aria-label=\"{H(b.S("title"))}\">{await Menu(c, cfg is "" or "main" ? "main-menu" : cfg)}</nav>";
             case "Site branding":
             {
-                var logo = await c.Site.Var("logo"); var name = await c.Site.Var("site_name", "KarshCMS");
+                var logo = await c.Site.Var("logo"); var name = c.Say("site", 0, "site_name", await c.Site.Var("site_name", "KarshCMS"), true);
                 return $"<a class=\"brand\" href=\"{c.U("")}\">{(logo == "" ? "" : $"<img src=\"{H(logo)}\" alt=\"\">")}<b>{H(name)}</b></a>";
             }
             case "Hero": return body;
             case "Language switcher":
             {
-                var ls = (await c.Site.SysRows("sys_language", "[weight],[id]")).Where(l => l.B("enabled")).ToList();
-                return ls.Count < 2 ? "" : $"<select class=\"switch\" data-go aria-label=\"{H(c.T("Language"))}\">{Join(ls, l => $"<option value=\"{(l.S("code") == c.DefaultLang ? "" : "/" + l.S("code"))}/{H(c.Path)}\"{When(l.S("code") == c.Lang, " selected")}>{H(l.S("native_name") == "" ? l.S("title") : l.S("native_name"))}</option>")}</select>";
+                var ls = await I18n.Links(c);
+                return ls.Count < 2 ? "" : $"<select class=\"switch\" data-go translate=\"no\" aria-label=\"{H(c.T("Language"))}\">{Join(ls, l => $"<option value=\"{H(l.Url)}\" lang=\"{H(l.Code)}\"{When(l.Now, " selected")}>{H(l.Native)}</option>")}</select>";
             }
             case "Currency switcher":
             {

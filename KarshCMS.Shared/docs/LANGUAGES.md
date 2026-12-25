@@ -4,6 +4,39 @@ The language is chosen on the **Choose language** page of the installer. The res
 
 More languages: **Configuration > Languages > Add language**. People choose their own under **My account** when that is allowed under **Detection and selection**.
 
+## Change the language of everything
+
+**Configuration > Site language**, or the globe in the black bar at the top. Choose a language and press **Change language**: the web site, the administration pages and the apps follow at once. When people may choose their own language, tick **Use it for everyone** to end that. Nothing that people wrote is changed, so you can always change back.
+
+## Several languages on one site
+
+1. Open **Configuration > Languages > Add languages** and tick every language you want. The installer has the same list under **Add more languages**. They are turned on for the web site, the administration pages and every application at once, and a language switcher is put in the header.
+2. Press the button on **Configuration > Translate automatically**, or translate by hand: open **Configuration > Translate content**. It has a tab for each kind of text and shows what is done per language.
+3. Add the **Language switcher** to the site: as a component in the web editor (group Menus; drop-down, links or buttons), or as a block under **Structure > Blocks**.
+
+It works as in Drupal 7:
+
+- **Content**: every language has a page of its own with its own text, pictures and address. The pages belong together (`tnid`), and the switcher leads from one to the other. Content from before the second language must be told its language once, on the first tab.
+- **Taxonomy, menus, blocks and components, views, content types, fields, forms and the site name**: the original stays, and each language gets a translation beside it (table `i18n_string`). Many of these pages have a **Translate** tab too.
+
+Lists show the version in the visitor's language. Content without that version is shown in the original language, so nothing is missing. A view can show every language instead. When an original is changed, its translation must be checked again. The web editor always shows the original texts.
+
+Every page has the language code in its address, such as `/hi/about`. The default language has no code. The black bar and the applications have a switcher too; an application opens in the language of the last page.
+
+## Translate automatically
+
+**Configuration > Translate automatically** makes the same content in every language: pages, taxonomy, menus, blocks, components, views, forms, public records of the applications, and the program's own texts. It shows what is left for each language. Three things can do the work:
+
+- **This browser**: Chrome or Edge on a computer, free. Keep the page open.
+- **A translation server** that works like LibreTranslate, such as your own.
+- **An AI key** (Configuration). The service charges for it.
+
+A server or an AI key also works from the phone and desktop app, and without an open page.
+
+Tick **Translate new and changed content automatically** to keep all languages up to date. What a person translated or corrected is never overwritten. Tags, links, code and replacements such as `[site:name]` are never sent, so they can't be damaged. Polls and forum topics are not copied. A content type with an approval workflow starts its translations in the first state.
+
+The code is in `Core/Cms/AutoTranslate.cs`.
+
 ## Where the words come from
 
 A later one wins:

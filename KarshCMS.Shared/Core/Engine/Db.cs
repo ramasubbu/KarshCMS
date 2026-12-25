@@ -247,7 +247,7 @@ public sealed class Db(DbKind kind, string connectionString, string prefix)
     private async Task<T> Keep<T>(string sql, object? args, Func<Task<T>> read, Func<T, T> copy, Func<T, bool> small)
     {
         var tables = Reads(sql); var a = _ambient.Value; if (tables.Length == 0 || a != null && tables.Any(a.Touched.Contains)) return await read();
-        var key = KeyOf(sql, args); var epoch = Interlocked.Read(ref _epoch); var seen = tables.Select(t => _writes.GetValueOrDefault(t)).ToArray();
+        var key = (typeof(T) == typeof(object) ? "1" : "") + KeyOf(sql, args); var epoch = Interlocked.Read(ref _epoch); var seen = tables.Select(t => _writes.GetValueOrDefault(t)).ToArray();
         if (_kept.TryGetValue(key, out var k) && k.Epoch == epoch && k.Until > DateTime.UtcNow && k.Seen.AsSpan().SequenceEqual(seen)) return copy((T)k.Value!);
         var v = await read(); if (a != null || !small(v)) return v;
         if (_kept.Count >= Most) { foreach (var old in _kept.Where(x => x.Value.Until < DateTime.UtcNow || x.Value.Epoch != epoch).Select(x => x.Key).ToList()) _kept.TryRemove(old, out _); if (_kept.Count >= Most) _kept.Clear(); }

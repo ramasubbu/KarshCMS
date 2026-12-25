@@ -6,7 +6,7 @@ namespace KarshCMS.Core.Pages;
 public static class InstallPage
 {
     private static readonly SemaphoreSlim Gate = new(1, 1);
-    private sealed class State { public string Profile = "standard", Lang = "en"; public bool Picked; public Site? Site; public Taken? Found; public int At; public List<(string Key, string Title)> Jobs = []; public int Tables; public string DbLabel = ""; public DateTime Seen = DateTime.UtcNow; }
+    private sealed class State { public string Profile = "standard", Lang = "en"; public bool Picked, Auto; public List<string> More = []; public Site? Site; public Taken? Found; public int At; public List<(string Key, string Title)> Jobs = []; public int Tables; public string DbLabel = ""; public DateTime Seen = DateTime.UtcNow; }
     /// <summary>A KarshCMS site that already lives in the database and prefix that were entered.</summary>
     private sealed class Taken(Site site, string name, long users, long pages, string since, string free) : Exception("This database already holds a KarshCMS site. Use another database or a table prefix.") { public Site Site => site; public string Name => name; public long Users => users; public long Pages => pages; public string Since => since; public string Free => free; }
     private static readonly ConcurrentDictionary<string, State> States = new();
@@ -28,7 +28,7 @@ public static class InstallPage
                 switch (step)
                 {
                     case "profile": st.Profile = G("profile") == "minimal" ? "minimal" : "standard"; Go("language"); return;
-                    case "language": st.Lang = Locale.Get(G("lang"))?.Code ?? "en"; st.Picked = true; await Locale.Fetch(st.Lang, 8); Go("requirements"); return;
+                    case "language": st.Lang = Locale.Get(G("lang"))?.Code ?? "en"; st.More = [.. form["add"].Select(x => Locale.Get(x ?? "")?.Code ?? "").Where(x => x != "" && x != st.Lang).Distinct()]; st.Auto = G("auto") == "1"; st.Picked = true; await Locale.Fetch(st.Lang, 8); Go("requirements"); return;
                     case "requirements": Go("database"); return;
                     case "database" when G("try") == "1": good = await Test(m, form); break;
                     case "database" when G("existing") == "use":
@@ -45,8 +45,8 @@ public static class InstallPage
                     }
                     case "configure":
                         if (st.Site == null || st.At < st.Jobs.Count) { Go("database"); return; } if (form["admin_password"].ToString() != form["admin_password2"].ToString()) throw new UserError("The specified passwords do not match.");
-                        await Installer.Finish(st.Site, new InstallRequest(G("site_name"), G("admin_name"), G("admin_email"), form["admin_password"].ToString(), form["m"].OfType<string>().Where(x => x != "").ToList(), G("currency") == "" ? "INR" : G("currency"), st.Lang, G("demo") == "1", "meridian", st.Profile, G("zone"), G("country") == "" ? "IN" : G("country"), G("site_mail"), true, Person(form))); States.TryRemove(id, out _);
-                        var c = new Ctx(h, st.Site); c.SignIn(1, (await st.Site.LoadUser(1)).Stamp); h.Response.Cookies.Delete("kc_install"); c.Msg($"Congratulations, you installed KarshCMS! {st.Tables} database tables were created."); h.Response.Redirect(st.Lang == "en" ? "/" : "/admin/config/regional/translate?lang=" + Url(st.Lang)); return;
+                        await Installer.Finish(st.Site, new InstallRequest(G("site_name"), G("admin_name"), G("admin_email"), form["admin_password"].ToString(), form["m"].OfType<string>().Where(x => x != "").ToList(), G("currency") == "" ? "INR" : G("currency"), st.Lang, G("demo") == "1", "meridian", st.Profile, G("zone"), G("country") == "" ? "IN" : G("country"), G("site_mail"), true, Person(form))); if (st.More.Count > 0) await Locale.Add(st.Site, st.More, true, st.Auto, 1); States.TryRemove(id, out _);
+                        var c = new Ctx(h, st.Site); c.SignIn(1, (await st.Site.LoadUser(1)).Stamp); h.Response.Cookies.Delete("kc_install"); c.Msg($"Congratulations, you installed KarshCMS! {st.Tables} database tables were created."); h.Response.Redirect(st.More.Count > 0 ? "/admin/config/regional/auto-translate" : st.Lang == "en" ? "/" : "/admin/config/regional/translate?lang=" + Url(st.Lang)); return;
                 }
             }
             catch (Taken t) { st.Found = t; taken = t; }
@@ -73,15 +73,7 @@ public static class InstallPage
     {
         string R(string v, string t, string d) => $"<label class=\"profile\"><input type=\"radio\" name=\"profile\" value=\"{v}\"{When(st.Profile == v, " checked")}><span><b>{t}</b><small>{d}</small></span></label>"; return R("standard", "Standard", "Install with commonly used features pre-configured: articles, basic pages, comments, tags, images, search, forms, menus and blocks.") + R("minimal", "Minimal", "Start with only a few modules enabled. For people who want to build everything themselves.") + "<p class=\"hint\">Both give you a plain content management system. Shops, schools, hospitals and the other business apps are optional modules you can add at the end or at any time later.</p>";
     }
-    /// <summary>Every language, the most spoken ones first. Each is written in its own language too, so people find theirs.</summary>
-    private static string Language(string now)
-    {
-        string One(Language l) => $"<label class=\"lang\" translate=\"no\" data-find=\"{H($"{l.Name} {l.Native} {l.Code}".ToLowerInvariant())}\"><input type=\"radio\" name=\"lang\" value=\"{H(l.Code)}\"{When(l.Code == now, " checked")}><span><b lang=\"{H(l.Code)}\" dir=\"auto\">{H(l.Native)}</b><small>{H(l.Name)}</small></span></label>";
-        var top = Locale.All.Where(l => l.Popular > 0).OrderBy(l => l.Popular).ToList(); if (Locale.Get(now) is { Popular: 0 } own) top.Insert(0, own);
-        return "<p>The whole site uses this language: menus, pages, forms and messages. You can add more later.</p><div class=\"field\"><label for=\"lang-find\">Search languages</label><input type=\"search\" id=\"lang-find\" autocomplete=\"off\"></div>"
-            + $"<fieldset class=\"langs\" data-langs-top><legend>Most spoken languages</legend><div>{Join(top, One)}</div></fieldset><fieldset class=\"langs\"><legend>All languages</legend><div>{Join(Locale.All.Except(top), One)}</div></fieldset>"
-            + "<script>document.getElementById('lang-find').addEventListener('input',e=>{const q=e.target.value.trim().toLowerCase();document.querySelectorAll('.lang').forEach(l=>l.hidden=!l.dataset.find.includes(q));document.querySelectorAll('.langs').forEach(f=>f.hidden=!f.querySelector('.lang:not([hidden])'))})</script>";
-    }
+    private static string Language(string now) => "<p>The whole site uses this language: menus, pages, forms and messages. You can add more later.</p>" + Locale.Picker(now) + "<details class=\"more\"><summary>Add more languages</summary><p class=\"hint\">Tick every language that people can switch to, on the website, in the administration and in the applications.</p>" + Locale.Picker("", []) + "<label class=\"check\"><input type=\"checkbox\" name=\"auto\" value=\"1\" checked> Translate everything into these languages automatically</label></details>";
 
     private static List<(string What, string Value, bool Bad, string Help)> Requirements(SiteManager m)
     {

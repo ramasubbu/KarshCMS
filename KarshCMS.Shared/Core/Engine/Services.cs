@@ -233,7 +233,7 @@ public static class CronService
                 await s.Db.InsertMany("sys_translation", words.Where(w => !have.Contains(w)).Select(w => new Row { ["title"] = w, ["source"] = w, ["target"] = "", ["lang_code"] = l.S("code"), ["published"] = 1L, ["created"] = Site.Now }).ToList());
             }
         }
-        var last = Val.Lng(await s.Var("cron_last", "0"));
+        await AutoTranslate.Cron(s); var last = Val.Lng(await s.Var("cron_last", "0"));
         var every = Val.Lng(await s.Var("cron_safe_threshold", "900")); if (!all && (every == 0 || Site.Now - last < every)) return done;
         await s.SetVar("cron_last", Site.Now.ToString());
         foreach (var a in (await s.SysRows("sys_api")).Where(a => a.B("enabled") && a.Has("import_to")))

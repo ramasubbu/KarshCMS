@@ -2,6 +2,8 @@
   "use strict";
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  // The complete applications open in the language of the last page. An address without a language stands for no choice.
+  if (!location.pathname.startsWith("/install")) { const l = document.documentElement.lang; document.cookie = `kc_lang=${location.pathname.split("/")[1] === l ? l : "-"}.${Math.floor(Date.now() / 1000)};path=/;max-age=31536000;samesite=lax`; }
   // On phones the menu in the header folds under one button, in every theme.
   window.karshNav = () => $$(".region-header nav.menu").forEach(n => { if (n.querySelector(":scope>.nav-open") || !n.querySelector(":scope>ul")) return; const b = document.createElement("button"); b.type = "button"; b.className = "nav-open"; b.textContent = "Menu"; b.setAttribute("aria-expanded", "false"); b.addEventListener("click", () => b.setAttribute("aria-expanded", n.classList.toggle("show"))); n.prepend(b); n.classList.add("nav-ready"); }); karshNav();
   // The administration menu stays on one line. Where a language or a narrow window makes it too long, it folds under one button.
@@ -99,10 +101,59 @@
   }
 
   // ---- installer
+  // ---- translating what people made: copy the original, or let the browser fill the empty boxes. Nothing is saved until Save is pressed.
+  $$("[data-copy-src]").forEach(b => b.addEventListener("click", () => { const t = $("textarea", b.parentNode); if (!t.value.trim() || confirm(b.textContent + "?")) t.value = t.dataset.src; }));
+  const tongue = c => ({ "zh-hans": "zh", "zh-hant": "zh-Hant", "zh-hk": "zh-Hant", "pt-br": "pt", "pt-pt": "pt", nb: "no", tl: "fil" }[c] || c.split("-")[0]);
+  // Only the words between the tags are translated. The tags, links and code stay as they are.
+  const markup = async (src, say) => {
+    if (!src.includes("<")) return say(src); const box = document.createElement("template"); box.innerHTML = src; const all = [], w = document.createTreeWalker(box.content, NodeFilter.SHOW_TEXT);
+    while (w.nextNode()) if (/\p{L}/u.test(w.currentNode.data) && !w.currentNode.parentElement?.closest("script,style,code,pre")) all.push(w.currentNode);
+    for (const n of all) { const [, a, x, z] = n.data.match(/^(\s*)([^]*?)(\s*)$/); n.data = a + await say(x) + z; } return box.innerHTML;
+  };
+  if ("Translator" in window) $$("[data-tr]").forEach(f => {
+    const pair = { sourceLanguage: tongue(f.dataset.trFrom), targetLanguage: tongue(f.dataset.tr) }, b = $("[data-tr-go]", f), say = $("[role=status]", f);
+    Translator.availability(pair).then(a => { b.hidden = a === "unavailable"; }).catch(() => { });
+    b.addEventListener("click", async () => {
+      b.disabled = true;
+      try { const t = await Translator.create({ ...pair, monitor: m => m.addEventListener("downloadprogress", e => { say.textContent = `${Math.round(e.loaded * 100)}%`; }) }); for (const i of $$("[data-src]", f)) if (!i.value.trim()) i.value = await markup(i.dataset.src, x => t.translate(x)); say.textContent = "✓"; }
+      catch (e) { say.textContent = e.message; } b.disabled = false;
+    });
+  });
+  // Translates everything of the site: in this browser, or round by round on the server. See Core/Cms/AutoTranslate.cs.
+  const whole = async ({ langs, token, here, quiet, say = () => { }, stop = () => false }) => {
+    const ask = async (what, body) => { const r = await fetch("/admin/config/regional/auto-translate/" + what, { method: "POST", headers: { "Content-Type": "application/json", "X-Token": token }, body: JSON.stringify(body) }), j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || r.status); return j; };
+    const made = {}, by = async (from, to) => made[from + to] ??= await (async () => { const pair = { sourceLanguage: tongue(from), targetLanguage: tongue(to) }, a = await Translator.availability(pair).catch(() => "unavailable"); if (a === "unavailable" || quiet && a !== "available") return null; return Translator.create({ ...pair, monitor: m => m.addEventListener("downloadprogress", e => say(to, `↓ ${Math.round(e.loaded * 100)}%`)) }); })() ?? 0;
+    let bad = 0;
+    for (const to of langs) {
+      const skip = []; let total = 0;
+      for (;;) {
+        if (stop()) return bad; const r = await ask(here ? "next" : "server", { lang: to, skip, quiet: !!quiet }); total = Math.max(total, r.left); say(to, total ? `${total - r.left} / ${total}` : "✓"); if (here ? !r.jobs.length : r.left <= r.skip.length) { bad += here ? 0 : r.skip.length; if (total) say(to, skip.length || !here && r.skip.length ? "–" : "✓"); break; }
+        if (!here) { skip.push(...r.skip); bad += r.skip.length; continue; }
+        let n = r.left;
+        for (const j of r.jobs) {
+          if (stop()) return bad;
+          try { const t = await by(j.from, to); if (!t) { if (!quiet) say(to, "This browser doesn't know this language."); skip.push(j.key); bad++; continue; } const words = []; for (const w of j.words) words.push((await t.translate(w)).trim() || w); await ask("save", { id: j.id, words }); say(to, `${total - --n} / ${total}`); }
+          catch (e) { if (e.name === "NotAllowedError") throw e; skip.push(j.key); bad++; }
+        }
+        if (r.jobs.every(j => made[j.from + to] === 0)) break;
+      }
+    }
+    return bad;
+  };
+  { const box = $("[data-auto]"), note = $("[data-auto-note]"), halt = $("[data-auto-stop]"); let off = false;
+    if (box && "Translator" in window) $("[data-auto-go=browser]").hidden = false;
+    halt?.addEventListener("click", () => { off = true; halt.disabled = true; });
+    $$("[data-auto-go]").forEach(b => b.addEventListener("click", async () => {
+      $$("[data-auto-go]").forEach(x => x.disabled = true); halt.hidden = false; note.textContent = "Translating…";
+      try { const bad = await whole({ langs: box.dataset.auto.split(","), token: box.dataset.token, here: b.dataset.autoGo === "browser", stop: () => off, say: (l, t) => { const at = $(`[data-at="${l}"]`); if (at) at.textContent = t; } }); if (bad) { note.textContent = `${bad} couldn't be translated.`; halt.hidden = true; $$("[data-auto-go]").forEach(x => x.disabled = false); } else location.reload(); }
+      catch (e) { note.textContent = e.message; halt.hidden = true; $$("[data-auto-go]").forEach(x => x.disabled = false); }
+    }));
+    const bar = $("[data-auto-tr]"); // new and changed texts, quietly, in one window at a time and only with languages the browser has already
+    if (bar && !box && "Translator" in window && navigator.locks) setTimeout(() => navigator.locks.request("kc-translate", { ifAvailable: true }, l => l && whole({ langs: bar.dataset.autoTr.split(","), token: bar.dataset.token, here: true, quiet: true }).catch(() => { })), 4000); }
   // Chrome on a computer has a translator of its own. It fills in the texts of the interface that have no translation yet.
   const auto = $("[data-fill]"), fillIn = auto?.closest("[data-fill-lang]"), note = $("[data-fill-note]");
   if (auto && "Translator" in window) {
-    const code = fillIn.dataset.fillLang, pair = { sourceLanguage: "en", targetLanguage: { "zh-hans": "zh", "zh-hant": "zh-Hant", "zh-hk": "zh-Hant", "pt-br": "pt", "pt-pt": "pt", nb: "no", tl: "fil" }[code] || code.split("-")[0] };
+    const code = fillIn.dataset.fillLang, pair = { sourceLanguage: "en", targetLanguage: tongue(code) };
     Translator.availability(pair).then(a => { auto.hidden = a === "unavailable"; }).catch(() => { });
     auto.addEventListener("click", async () => {
       auto.disabled = true; const at = location.pathname.replace(/\/$/, "") + "/missing?lang=" + encodeURIComponent(code); let n = 0;

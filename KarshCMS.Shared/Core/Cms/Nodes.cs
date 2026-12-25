@@ -25,6 +25,10 @@ public static class Nodes
     public static async Task<List<string>> Resting(Site s) { var on = await s.ModulesOn(); return Owned.Where(t => !on.Contains(t)).ToList(); }
     /// <summary>The same as a condition on node n.</summary>
     public static async Task<string> Shown(Site s) { var l = await Resting(s); return l.Count == 0 ? "" : $" AND n.[type] NOT IN ({string.Join(",", l.Select(t => $"'{t}'"))})"; }
+    /// <summary>
+    /// A condition on node n: of content in several languages, only the version for this visitor. Without one the original is listed, so nothing disappears.
+    /// </summary>
+    public static string Only(Ctx c) => !c.Multi || !Regex.IsMatch(c.Lang, "^[a-zA-Z0-9-]+$") ? "" : $" AND (n.[tnid]=0 OR n.[tnid] IS NULL OR n.[language]='{c.Lang}' OR n.[id]=n.[tnid] AND NOT EXISTS (SELECT 1 FROM {{node}} tr WHERE tr.[tnid]=n.[tnid] AND tr.[language]='{c.Lang}' AND tr.[status]=1))";
     public static Task<Dictionary<string, NodeType>> Types(Site s) => s.Cached("node_types_on", async () => { var rest = await Resting(s); return (await AllTypes(s)).Where(t => !rest.Contains(t.Key)).ToDictionary(t => t.Key, t => t.Value); });
     public static Task<Dictionary<string, NodeType>> AllTypes(Site s) => s.Cached("node_types", async () => (await s.Db.Query("SELECT * FROM {node_type} ORDER BY [name]")).ToDictionary(r => r.S("type"), r => new NodeType
     { Type = r.S("type"), Name = r.S("name"), Description = r.S("description"), Help = r.S("help"), TitleLabel = r.S("title_label") is { Length: > 0 } t ? t : "Title", Custom = r.B("custom"), Locked = r.B("locked"), S = r.Has("settings") ? JsonSerializer.Deserialize<Dictionary<string, string>>(r.S("settings")) ?? [] : [] }));
@@ -134,7 +138,7 @@ public static class NodeView
         var ul = links.Any(x => x != "") ? $"<ul class=\"links\">{Join(links.Where(x => x != ""), l => $"<li>{l}</li>")}</ul>" : "";
         var tpl = await Themes.TemplateFile(c.Site, await Themes.Active(c), $"node--{n.Id}", $"node--{n.Type}", "node") ?? "{{{ body }}}";
         var head = full ? "" : $"<h2 class=\"node-title\"><a href=\"{url}\">{H(n.Title)}</a></h2>";
-        return Template.Render(tpl, new Dictionary<string, object?> { ["type"] = n.Type + When(!full, " node-teaser") + When(n.Sticky, " sticky") + When(n.Promote, " promoted") + When(!n.Status, " unpublished"), ["type_label"] = t.Name, ["id"] = n.Id, ["title"] = n.Title, ["url"] = url, ["image"] = "", ["fields"] = "", ["content"] = content, ["submitted"] = submitted, ["links"] = ul, ["teaser"] = !full, ["page"] = full, ["body"] = head + submitted + content + ul });
+        return Template.Render(tpl, new Dictionary<string, object?> { ["type"] = n.Type + When(!full, " node-teaser") + When(n.Sticky, " sticky") + When(n.Promote, " promoted") + When(!n.Status, " unpublished"), ["type_label"] = c.Say("type", t.Type, "name", t.Name), ["id"] = n.Id, ["title"] = n.Title, ["url"] = url, ["image"] = "", ["fields"] = "", ["content"] = content, ["submitted"] = submitted, ["links"] = ul, ["teaser"] = !full, ["page"] = full, ["body"] = head + submitted + content + ul });
     }
     public static async Task<string> Who(Ctx c, long uid, string name)
     {
@@ -143,7 +147,7 @@ public static class NodeView
     }
     public static async Task<string> Teasers(Ctx c, string where, object? args, string order, int size, bool pager = true, string join = "")
     {
-        var page = pager ? (int)Math.Max(1, Val.Lng(c.Query("page"))) : 1; var list = await Nodes.Many(c.Site, where, args, order, size, page, join); if (list.Count == 0) return ""; var sb = new StringBuilder();
+        where = $"({where}){Nodes.Only(c)}"; var page = pager ? (int)Math.Max(1, Val.Lng(c.Query("page"))) : 1; var list = await Nodes.Many(c.Site, where, args, order, size, page, join); if (list.Count == 0) return ""; var sb = new StringBuilder();
         foreach (var n in list) sb.Append(await Render(c, n, "teaser")); return sb + (pager ? Ui.Pager(c, await Nodes.Count(c.Site, where, args, join), page, size) : "");
     }
 }
@@ -214,7 +218,10 @@ public static class Paths
     public static Task<(Dictionary<string, string> ToSource, Dictionary<string, string> ToAlias)> Map(Site s) => s.Cached("aliases", async () =>
     {
         var a = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase); var b = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var r in await s.Db.Query("SELECT * FROM {url_alias} ORDER BY [id]")) { var l = r.S("language") is "" or "und" ? "" : r.S("language") + "|"; a[l + r.S("alias")] = r.S("source"); b[l + r.S("source")] = r.S("alias"); } return (a, b);
+        foreach (var r in await s.Db.Query("SELECT * FROM {url_alias} ORDER BY [id]")) { var l = r.S("language") is "" or "und" ? "" : r.S("language") + "|"; a[l + r.S("alias")] = r.S("source"); b[l + r.S("source")] = r.S("alias"); }
+        // An address that was made in one language keeps working when the site changes to another.
+        foreach (var m in new[] { a, b }) foreach (var (k, v) in m.Where(x => x.Key.Contains('|')).ToList()) m.TryAdd(k[(k.IndexOf('|') + 1)..], v);
+        return (a, b);
     });
     public static async Task<string> Source(Ctx c, string path) { if (path == "") return ""; var m = (await Map(c.Site)).ToSource; return m.GetValueOrDefault(c.Lang + "|" + path) ?? m.GetValueOrDefault(path) ?? path; }
     public static async Task<string> Alias(Site s, string source, string lang = "") { var m = (await Map(s)).ToAlias; return m.GetValueOrDefault(lang + "|" + source) ?? m.GetValueOrDefault(source) ?? ""; }
@@ -283,7 +290,7 @@ public static class Menus
     {
         var all = (await Links(c.Site)).Where(m => m.S("menu_name") == menu && m.B("enabled") && Allowed(c, m.S("path"))).ToList(); if (all.Count == 0) return ""; var trail = new HashSet<long>();
         for (var x = all.FirstOrDefault(m => m.S("path").Trim('/') == c.Path || m.S("path") == "<front>" && c.Path == ""); x != null && trail.Add(x.L("id")); x = all.FirstOrDefault(m => m.L("id") == x.L("parent"))) { }
-        async Task<string> Item(Row m) { var kids = all.Where(k => k.L("parent") == m.L("id")).ToList(); var open = full || m.B("expanded") || trail.Contains(m.L("id")); return $"<li class=\"{(kids.Count == 0 ? "leaf" : open ? "expanded" : "collapsed")}{When(trail.Contains(m.L("id")), " active-trail")}\"><a href=\"{H(await Paths.Url(c, m.S("path")))}\"{When(m.Has("description"), $" title=\"{H(m.S("description"))}\"")}{When(m.S("path").Trim('/') == c.Path || m.S("path") == "<front>" && c.Path == "", " aria-current=\"page\"")}>{H(c.T(m.S("title")))}</a>{(kids.Count > 0 && open ? await Level(m.L("id")) : "")}</li>"; }
+        async Task<string> Item(Row m) { var kids = all.Where(k => k.L("parent") == m.L("id")).ToList(); var open = full || m.B("expanded") || trail.Contains(m.L("id")); return $"<li class=\"{(kids.Count == 0 ? "leaf" : open ? "expanded" : "collapsed")}{When(trail.Contains(m.L("id")), " active-trail")}\"><a href=\"{H(await Paths.Url(c, m.S("path")))}\"{When(m.Has("description"), $" title=\"{H(c.Say("menu", m.L("id"), "description", m.S("description")))}\"")}{When(m.S("path").Trim('/') == c.Path || m.S("path") == "<front>" && c.Path == "", " aria-current=\"page\"")}>{H(c.Say("menu", m.L("id"), "title", m.S("title")))}</a>{(kids.Count > 0 && open ? await Level(m.L("id")) : "")}</li>"; }
         async Task<string> Level(long p) { var sb = new StringBuilder(); foreach (var m in all.Where(m => m.L("parent") == p)) sb.Append(await Item(m)); return sb.Length == 0 ? "" : $"<ul class=\"menu-list\">{sb}</ul>"; }
         var top = all.Where(m => m.L("parent") == 0).ToList(); if (whole || menu != "main-menu" || top.Count <= 9) return await Level(0);
         // A long main menu folds its tail under "More" so the header stays one row.

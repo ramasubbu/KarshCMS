@@ -29,6 +29,12 @@ public sealed class Ctx(HttpContext http, Site site)
     public FormCollection Form => _form ??= Http.Request.HasFormContentType ? Http.Request.Form : FormCollection.Empty;
     private FormCollection? _form;
     public Dictionary<string, string> Strings = [];
+    /// <summary>Translations of what people made: terms, menus, blocks, components, views, fields and forms. See I18n.</summary>
+    public Dictionary<string, string> Told = [];
+    /// <summary>Content is translated on this site, and there is more than one language.</summary>
+    public bool Multi;
+    /// <summary>People or browsers may choose their language, so an address without a language can mean any of them.</summary>
+    public bool Choosy; private bool _said;
     public Row CurrencyRow = new();
     public Row BaseCurrency = new();
     public bool IsPost => Http.Request.Method == "POST";
@@ -58,7 +64,9 @@ public sealed class Ctx(HttpContext http, Site site)
     public bool Can(EntityDef e, string op) => e.Sql != "" ? op == "view" && User.Can(e.A("perm")) : User.Can($"{op} {e.Name}") || User.Can("administer " + e.Module) || op == "view" && e.Parent != "" && User.Can("view " + e.Parent);
     public bool CanOwn(EntityDef e, string op) => User.Id > 0 && User.Can($"{op} own {e.Name}");
 
-    public string U(string path) => (Lang == DefaultLang ? "" : "/" + Lang) + "/" + path.TrimStart('/');
+    public string U(string path) => (Lang == DefaultLang && !_said ? "" : "/" + Lang) + "/" + path.TrimStart('/');
+    /// <summary>A text of something that people made, in the visitor's language. The web editor always works on the original.</summary>
+    public string Say(string group, object id, string prop, string text, bool html = false) => !Editing && Told.Count > 0 && Told.TryGetValue($"{group}:{id}:{prop}", out var t) ? t : html ? text : T(text);
     public Page? Redirect(string path)
     {
         Http.Response.Redirect(path.StartsWith("http") ? path : U(path));
@@ -164,11 +172,12 @@ public sealed class Ctx(HttpContext http, Site site)
         DefaultLang = Lang = await Site.Var("lang", "en");
         var first = Path.Split('/')[0];
         if (User.Id > 0 && User.Lang != "" && await Site.Var("language_user") == "1" && langs.Any(l => l.S("code") == User.Lang)) Lang = User.Lang;
-        else if (await Site.Var("language_browser") == "1") foreach (var want0 in Http.Request.Headers.AcceptLanguage.ToString().Split(',').Select(x => x.Split(';')[0].Trim().Split('-')[0])) if (langs.Any(l => l.S("code") == want0)) { Lang = want0; break; }
-        if (langs.Any(l => l.S("code") == first)) { Lang = first; Path = Path.Length > first.Length ? Path[(first.Length + 1)..] : ""; }
+        else if (await Site.Var("language_browser") == "1") { NoCache = true; Lang = Locale.Browser(Http.Request.Headers.AcceptLanguage.ToString(), x => langs.Any(l => l.S("code") == x)) ?? Lang; } // one address, several languages: not for the page cache
+        Multi = langs.Count > 1 && await Site.On("translation"); Choosy = await Site.Var("language_user") == "1" || await Site.Var("language_browser") == "1";
+        if (langs.Any(l => l.S("code") == first)) { Lang = first; _said = Choosy; Path = Path.Length > first.Length ? Path[(first.Length + 1)..] : ""; }
         Alias = Path; Path = await Paths.Source(this, Path);
         Rtl = langs.FirstOrDefault(l => l.S("code") == Lang)?.B("rtl") ?? false;
-        if (Lang != "en") Strings = await Locale.Words(Site, Lang);
+        if (Lang != "en") Strings = await Locale.Words(Site, Lang); if (Multi) Told = await I18n.Words(Site, Lang);
         var cur = await Site.SysRows("sys_currency", "[id]");
         var bas = await Site.Var("currency", "INR");
         BaseCurrency = cur.FirstOrDefault(c => c.S("code") == bas) ?? new Row { ["code"] = bas, ["rate"] = 1m };

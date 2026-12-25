@@ -62,7 +62,7 @@ public static partial class Apps
     private static async Task<Page?> Translate(Ctx c)
     {
         var (m, e, b) = await Ent(c); if (!c.Can(e, "edit")) throw new Forbidden();
-        var r = await c.Store.Load(e.Name, c.Id) ?? throw new NotFound(); var def = await c.Site.Var("lang", "en");
+        var r = await c.Store.Load(e.Name, c.Id) ?? throw new NotFound(); var def = await I18n.Source(c.Site);
         var langs = (await c.Site.SysRows("sys_language", "[weight],[id]")).Where(l => l.B("enabled") && l.S("code") != def).ToList();
         if (langs.Count == 0) return new Page("Translate", $"<div class=\"empty\"><p>{H(c.T("Turn on a second language first."))}</p><a class=\"btn btn-primary\" href=\"{c.U("app/core/sys_language")}\">{H(c.T("Languages"))}</a></div>") { Crumbs = Crumbs(m, e) };
         var lang = langs.FirstOrDefault(l => l.S("code") == c.Query("to")) ?? langs[0]; var code = lang.S("code");

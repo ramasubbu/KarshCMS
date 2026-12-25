@@ -20,7 +20,7 @@ public sealed class CmsHost
         if (!_mapped)
         {
             _mapped = true;
-            NodePages.Map(); Workflows.Map(); BackupPages.Map(); UserPages.Map(); StructurePages.Map(); AdminPages.Map(); ConfigPages.Map(); Views.Map(); SearchPages.Map(); Forms.Map(); Extras.Map(); NodeApi.Map();
+            NodePages.Map(); Workflows.Map(); BackupPages.Map(); UserPages.Map(); StructurePages.Map(); AdminPages.Map(); ConfigPages.Map(); I18n.Map(); AutoTranslate.Map(); Views.Map(); SearchPages.Map(); Forms.Map(); Extras.Map(); NodeApi.Map();
             Content.Map(); Accounts.Map(); Apps.Map(); Admin.Map(); Look.Map(); Dash.Map(); Shop.Map(); Pos.Map(); Books.Map(); Talk.Map(); Social.Map(); RestApi.Map(); Connect.Map(); WebEditor.Map();
         }
         var sites = Path.Combine(dataDir, "sites"); Directory.CreateDirectory(sites);
@@ -34,7 +34,7 @@ public sealed class CmsHost
     public async Task<(Site Site, User User)?> Who(HttpContext h)
     {
         if (Sites.Resolve(h.Request) is not { Config.Installed: true } site) return null;
-        var user = await Ctx.Visitor(site, h);
+        var user = await Ctx.Visitor(site, h); if (Sites.OnDevice && h.Request.Cookies[Locale.Cookie] is { Length: > 0 } pick) Locale.Keep(pick);
         return user.Id > 0 ? (site, user) : null;
     }
 

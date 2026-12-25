@@ -42,7 +42,7 @@
     {
         // The pages call the application's scripts, so those come first. Without internet the pages still open.
         if (!firstRender) return;
-        await JS.InvokeVoidAsync("kcProduct.open", Product.Styles, Product.Scripts, Product.Body, _files != null ? _me : null, await Words());
+        await JS.InvokeVoidAsync("kcProduct.open", Product.Styles, Product.Scripts, Product.Body, _files != null ? _me : null, await Words(), _me);
         _loaded = true; StateHasChanged();
     }
 
@@ -52,10 +52,14 @@
         try
         {
             var site = await Session.Here(); var id = (await State.GetAuthenticationStateAsync()).User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-            return await Locale.Script(site, await Locale.For(site, long.TryParse(id, out var uid) ? await site.LoadUser(uid) : null));
+            return await Locale.AppScript(site, await Locale.For(site, long.TryParse(id, out var uid) ? await site.LoadUser(uid) : null, Locale.Device));
         }
         catch (UserError) { return ""; } // no site yet: the page stays in English
     }
+
+    /// <summary>Another language was chosen in the switcher. The page opens again in it.</summary>
+    [JSInvokable]
+    public void Speak(string pick) => Locale.Keep(pick);
 
     /// <summary>A page made a file, such as an Excel or PDF export, or something to print.</summary>
     [JSInvokable]

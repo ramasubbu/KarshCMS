@@ -28,8 +28,8 @@ public static class FrontController
         if (path == "locale.js")
         {
             // Pages of the CMS say which language they are in. The complete applications ask for the language of the person.
-            var l = h.Request.Query["l"].ToString(); var code = l != "" && Locale.Get(l) is { } known ? known.Code : l != "" && (await site.SysRows("sys_language", "[weight],[id]")).Any(x => x.S("code") == l) ? l : await Locale.For(site, await Ctx.Visitor(site, h));
-            h.Response.ContentType = "text/javascript; charset=utf-8"; h.Response.Headers.CacheControl = l != "" && h.Request.Query.ContainsKey("v") ? "public,max-age=31536000,immutable" : "no-store"; await h.Response.WriteAsync(await Locale.Script(site, code)); return;
+            var l = h.Request.Query["l"].ToString(); var code = l != "" && Locale.Get(l) is { } known ? known.Code : l != "" && (await site.SysRows("sys_language", "[weight],[id]")).Any(x => x.S("code") == l) ? l : "";
+            h.Response.ContentType = "text/javascript; charset=utf-8"; h.Response.Headers.CacheControl = l != "" && h.Request.Query.ContainsKey("v") ? "public,max-age=31536000,immutable" : "no-store"; await h.Response.WriteAsync(code != "" ? await Locale.Script(site, code) : await Locale.AppScript(site, await Locale.For(site, await Ctx.Visitor(site, h), h.Request.Cookies[Locale.Cookie] ?? "", h.Request.Headers.AcceptLanguage.ToString()))); return;
         }
         if (path == "favicon.ico") { if (await site.Var("app_icon") is { Length: > 0 } own) h.Response.Redirect(own); else await Themes.Serve(h, Path.Combine(sites.ThemesDir, "_core"), "favicon.ico"); return; }
         if (path is "app-icon.svg" or "app-splash.svg") { await Tinted(h, site, Path.Combine(sites.ThemesDir, "_core", path == "app-icon.svg" ? "icon.svg" : "splash.svg")); return; }
@@ -50,6 +50,8 @@ public static class FrontController
         try
         {
             await c.Init(); CultureInfo.CurrentUICulture = Locale.Culture(c.Lang); // names of months and days
+            // The complete applications have one address for all languages. A link such as /hi/apps/... opens them in Hindi.
+            if (c.Path.StartsWith("apps/") && !path.StartsWith("apps/")) { h.Response.Cookies.Append(Locale.Cookie, $"{c.Lang}.{Site.Now}", new CookieOptions { MaxAge = TimeSpan.FromDays(365) }); h.Response.Redirect("/" + c.Path + h.Request.QueryString); return; }
             if (path == "sitemap.xml") { await Sitemap(c); return; }
             if (c.Uid > 0 && site.Seen.GetValueOrDefault(c.Uid) < Site.Now - 180) { site.Seen[c.Uid] = Site.Now; var who = c.Uid; site.Aside(() => site.Db.Update("users", who, new Row { ["access"] = Site.Now })); }
             if (!api && !hook && await site.Var("maintenance_mode") == "1" && !c.Can("access site in maintenance mode") && !c.Path.StartsWith("user"))

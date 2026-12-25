@@ -161,9 +161,9 @@ public static class Fields
         if (w is "options_select" or "options_buttons" or "options_onoff")
         {
             var opts = await Options(c, i); var on = items.Select(x => x.S(key)).ToHashSet();
-            if (w == "options_onoff") return $"<div class=\"field check\">{Ui.Hidden(n + "__sent", 1)}<label><input type=\"checkbox\" name=\"{n}\" value=\"1\"{When(on.Contains("1"), " checked")}> {H(c.T(i.D.Label))}</label>{Help(c, i)}</div>";
+            if (w == "options_onoff") return $"<div class=\"field check\">{Ui.Hidden(n + "__sent", 1)}<label><input type=\"checkbox\" name=\"{n}\" value=\"1\"{When(on.Contains("1"), " checked")}> {H(c.Say("field", I18n.FieldId(i), "label", i.D.Label))}</label>{Help(c, i)}</div>";
             if (w == "options_select") body = $"<select id=\"f-{n}\" name=\"{n}\"{When(multi, " multiple size=\"6\"")}{req}>{When(!multi, $"<option value=\"\">{H(c.T(i.D.Required ? "- Select a value -" : "- None -"))}</option>")}{Join(opts, o => $"<option value=\"{H(o.Item1)}\"{When(on.Contains(o.Item1), " selected")}>{H(o.Item2)}</option>")}</select>";
-            else return $"<fieldset class=\"field choices\">{Ui.Hidden(n + "__sent", 1)}<legend>{H(c.T(i.D.Label))}{When(i.D.Required, " <b class=\"req\">*</b>")}</legend>{When(!multi && !i.D.Required, $"<label><input type=\"radio\" name=\"{n}\" value=\"\"{When(on.Count == 0, " checked")}> {H(c.T("N/A"))}</label>")}{Join(opts, o => $"<label><input type=\"{(multi ? "checkbox" : "radio")}\" name=\"{n}\" value=\"{H(o.Item1)}\"{When(on.Contains(o.Item1), " checked")}> {H(o.Item2)}</label>")}{Help(c, i)}</fieldset>";
+            else return $"<fieldset class=\"field choices\">{Ui.Hidden(n + "__sent", 1)}<legend>{H(c.Say("field", I18n.FieldId(i), "label", i.D.Label))}{When(i.D.Required, " <b class=\"req\">*</b>")}</legend>{When(!multi && !i.D.Required, $"<label><input type=\"radio\" name=\"{n}\" value=\"\"{When(on.Count == 0, " checked")}> {H(c.T("N/A"))}</label>")}{Join(opts, o => $"<label><input type=\"{(multi ? "checkbox" : "radio")}\" name=\"{n}\" value=\"{H(o.Item1)}\"{When(on.Contains(o.Item1), " checked")}> {H(o.Item2)}</label>")}{Help(c, i)}</fieldset>";
         }
         else if (w is "taxonomy_autocomplete" or "entityreference_autocomplete")
         {
@@ -175,9 +175,9 @@ public static class Fields
             var count = f.Cardinality > 0 ? f.Cardinality : Math.Max(items.Count + (items.Count == 0 ? 1 : f.Type is "file" or "image" ? 1 : 0), 1); if (f.Cardinality > 0 && f.Type is "file" or "image") count = Math.Min(items.Count + 1, Math.Max(f.Cardinality, 1));
             var rows = new List<string>(); for (var k = 0; k < count; k++) rows.Add(await One(c, i, items.ElementAtOrDefault(k) ?? new Row(), $"{n}.{k}", k == 0)); body = multi ? $"<div class=\"multi\" data-multi=\"{n}\"><div class=\"multi-items\">{Join(rows, r => $"<div class=\"multi-item\"><span class=\"handle\" aria-hidden=\"true\">⠿</span><div>{r}</div></div>")}</div>{When(f.Cardinality < 0, $"<template>{await One(c, i, new Row(), n + ".__k__", false)}</template><button type=\"button\" class=\"btn btn-sm\" data-another>{H(c.T("Add another item"))}</button>")}</div>" : rows[0];
         }
-        return $"<div class=\"field {When(w.Contains("textarea") || multi, "wide")}\"><label for=\"f-{n}{When(!w.StartsWith("options") && !w.EndsWith("autocomplete"), "-0")}\">{H(c.T(i.D.Label))}{When(i.D.Required, $" <b class=\"req\" title=\"{H(c.T("This field is required."))}\">*</b>")}</label>{Ui.Hidden(n + "__sent", 1)}{body}{Help(c, i)}</div>";
+        return $"<div class=\"field {When(w.Contains("textarea") || multi, "wide")}\"><label for=\"f-{n}{When(!w.StartsWith("options") && !w.EndsWith("autocomplete"), "-0")}\">{H(c.Say("field", I18n.FieldId(i), "label", i.D.Label))}{When(i.D.Required, $" <b class=\"req\" title=\"{H(c.T("This field is required."))}\">*</b>")}</label>{Ui.Hidden(n + "__sent", 1)}{body}{Help(c, i)}</div>";
     }
-    private static string Help(Ctx c, Instance i) => When(i.D.Description != "", $"<small>{Clean(c.T(i.D.Description))}</small>");
+    private static string Help(Ctx c, Instance i) => When(i.D.Description != "", $"<small>{Clean(c.Say("field", I18n.FieldId(i), "description", i.D.Description))}</small>");
 
     private static async Task<string> One(Ctx c, Instance i, Row v, string name, bool first)
     {
@@ -262,7 +262,7 @@ public static class Fields
         foreach (var i in (await Of(c.Site, type, bundle)).OrderBy(i => i.Show(mode).Weight))
         {
             var d = i.Show(mode); if (d.Type is "hidden" || values.GetValueOrDefault(i.Field.Name) is not { Count: > 0 } items) continue; var html = await Format(c, i, d, items); if (html.Count == 0) continue;
-            sb.Append($"<div class=\"field-out field-name-{i.Field.Name.Replace('_', '-')} field-type-{i.Field.Type.Replace('_', '-')} label-{d.Label}\">{When(d.Label != "hidden", $"<div class=\"field-label\">{H(c.T(i.D.Label))}:</div>")}<div class=\"field-items\">{Join(html, x => $"<div class=\"field-item\">{x}</div>")}</div></div>");
+            sb.Append($"<div class=\"field-out field-name-{i.Field.Name.Replace('_', '-')} field-type-{i.Field.Type.Replace('_', '-')} label-{d.Label}\">{When(d.Label != "hidden", $"<div class=\"field-label\">{H(c.Say("field", I18n.FieldId(i), "label", i.D.Label))}:</div>")}<div class=\"field-items\">{Join(html, x => $"<div class=\"field-item\">{x}</div>")}</div></div>");
         }
         return sb.ToString();
     }
@@ -281,7 +281,7 @@ public static class Fields
                 case "list_key": o.Add(H(x.S("value"))); break;
                 case "number_integer" or "number_decimal": { var v = x.D("value"); var dec = f.Type == "number_integer" ? "0" : S("scale", "2"); o.Add(H(i.Set("prefix")) + v.ToString((S("thousand", "1") == "1" ? "N" : "F") + dec, CultureInfo.InvariantCulture) + H(i.Set("suffix"))); break; }
                 case "number_unformatted": o.Add(H(x.S("value"))); break;
-                case "taxonomy_term_reference_link" or "taxonomy_term_reference_plain": if (await c.Db.One("SELECT [name] FROM {taxonomy_term_data} WHERE [id]=@id", new { id = x.L("tid") }) is { } t) o.Add(fm.EndsWith("plain") ? H(t.S("name")) : $"<a href=\"{await Paths.Url(c, "taxonomy/term/" + x.L("tid"))}\">{H(t.S("name"))}</a>"); break;
+                case "taxonomy_term_reference_link" or "taxonomy_term_reference_plain": if (await c.Db.One("SELECT [name] FROM {taxonomy_term_data} WHERE [id]=@id", new { id = x.L("tid") }) is { } t) o.Add(fm.EndsWith("plain") ? H(c.Say("term", x.L("tid"), "name", t.S("name"), true)) : $"<a href=\"{await Paths.Url(c, "taxonomy/term/" + x.L("tid"))}\">{H(c.Say("term", x.L("tid"), "name", t.S("name"), true))}</a>"); break;
                 case "image" or "file_default" or "file_url_plain":
                     if (await c.Db.One("SELECT * FROM {file_managed} WHERE [id]=@id", new { id = x.L("fid") }) is { } file)
                     {

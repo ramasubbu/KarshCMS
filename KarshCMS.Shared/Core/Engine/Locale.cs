@@ -31,14 +31,16 @@ public static class Locale
     public static Language? Get(string code) => All.FirstOrDefault(l => l.Code.Equals(code, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>The language of a browser, from its Accept-Language header, or English.</summary>
-    public static string Browser(string accept)
+    public static string Browser(string accept) => Browser(accept, c => Get(c) != null) ?? "en";
+    /// <summary>The first language that a browser asks for and that is there, or null.</summary>
+    public static string? Browser(string accept, Func<string, bool> has)
     {
         foreach (var w in accept.Split(',').Select(x => x.Split(';')[0].Trim().ToLowerInvariant()).Where(x => x != ""))
         {
             var want = w switch { "zh-tw" or "zh-hk" or "zh-mo" => "zh-hant", "no" => "nb", "or-in" => "or", _ => w.StartsWith("zh") ? "zh-hans" : w };
-            if (Get(want) is { } l || (l = Get(want.Split('-')[0])!) != null) return l.Code;
+            if (has(want)) return want; if (has(want.Split('-')[0])) return want.Split('-')[0];
         }
-        return "en";
+        return null;
     }
 
     /// <summary>The words that come with the program, and those from Drupal.</summary>
@@ -61,10 +63,72 @@ public static class Locale
     });
 
     /// <summary>The language for a person, when the address doesn't say one.</summary>
-    public static async Task<string> For(Site s, User? u)
+    /// <param name="pick">The language of the last page or the last choice in a switcher, as "hi.1766650000": see themes/_core/karsh.js and switch.js.</param>
+    public static async Task<string> For(Site s, User? u, string pick = "", string accept = "")
     {
-        var def = await s.Var("lang", "en"); if (u is not { Id: > 0, Lang.Length: > 0 } || await s.Var("language_user") != "1" || !await s.On("locale")) return def;
-        return (await s.SysRows("sys_language", "[weight],[id]")).Any(l => l.B("enabled") && l.S("code") == u.Lang) ? u.Lang : def;
+        var def = await s.Var("lang", "en"); if (!await s.On("locale")) return def; var on = (await s.SysRows("sys_language", "[weight],[id]")).Where(l => l.B("enabled")).Select(l => l.S("code")).ToHashSet();
+        var p = pick.Split('.'); if (on.Contains(p[0]) && Val.Lng(p.ElementAtOrDefault(1) ?? "") >= Val.Lng(await s.Var("lang_since"))) return p[0]; // a choice from before the whole site changed counts no more
+        if (u is { Id: > 0, Lang.Length: > 0 } && await s.Var("language_user") == "1" && on.Contains(u.Lang)) return u.Lang;
+        return accept != "" && await s.Var("language_browser") == "1" ? Browser(accept, on.Contains) ?? def : def;
+    }
+
+    /// <summary>The cookie that takes a person's language from the pages of the site to the complete applications.</summary>
+    public const string Cookie = "kc_lang";
+    /// <summary>The same for the phone and desktop app, where the applications have a window without cookies. The newest choice wins.</summary>
+    public static string Device { get; private set; } = "";
+    public static void Keep(string pick) { if (Val.Lng(pick.Split('.').ElementAtOrDefault(1) ?? "") >= Val.Lng(Device.Split('.').ElementAtOrDefault(1) ?? "")) Device = pick; }
+
+    /// <summary>
+    /// Changes the language of the whole site: the web pages, the administration, the applications and the app that shows this site.
+    /// Nothing that people wrote is changed, so it can be done at any time, and undone by choosing the old language again.
+    /// </summary>
+    /// <param name="everyone">Also for people who chose a language of their own, and for visitors whose browser asks for another one. Their choices are kept, not deleted.</param>
+    public static async Task Switch(Site s, Language to, bool everyone, long uid)
+    {
+        if (await s.Var("i18n_source") == "") await s.SetVar("i18n_source", await s.Var("lang", "en")); // what is there now was written in the old language
+        if (to.Code != "en") await Installer.EnableCore(s, ["locale", "translation"]); await TurnOn(s, to.Code); await Fetch(to.Code, 8);
+        await s.SetVar("lang", to.Code); await s.SetVar("lang_since", Site.Now.ToString()); if (everyone) { await s.SetVar("language_user", "0"); await s.SetVar("language_browser", "0"); }
+        s.Invalidate(); await s.Log("locale", $"The language of the site was changed to {to.Name}.", uid);
+        // A slow download goes on in the background. The words appear as soon as they are there.
+        if (to.Code != "en" && !File.Exists(Got(to.Code))) s.Aside(async () => { await Fetch(to.Code, 60); s.Invalidate(); });
+    }
+
+    /// <summary>Turns several languages on in one go, for the website, the administration pages and every application.</summary>
+    /// <param name="switcher">Also puts a language switcher on the website, unless it has one.</param>
+    public static async Task Add(Site s, IReadOnlyCollection<string> codes, bool switcher, bool auto, long uid)
+    {
+        await Installer.EnableCore(s, ["locale"]); foreach (var code in codes) await TurnOn(s, code); await Added(s, [.. codes]); if (switcher) await Place(s); if (auto) await s.SetVar("i18n_auto", "1");
+        s.Invalidate(); await s.Log("locale", $"Languages added: {string.Join(", ", codes.Select(x => Get(x)?.Name ?? x))}.", uid);
+    }
+    private static async Task<(string Theme, List<Row> Mine)> Switchers(Site s)
+    {
+        var all = await s.SysRows("sys_block", "[weight],[id]"); var theme = await s.Var("theme", "meridian"); if (!all.Any(b => b.S("theme") == theme)) theme = "meridian";
+        return (theme, all.Where(b => b.S("theme") == theme && (b.S("kind") == "Language switcher" || b.S("kind") == "Component" && b.S("config") == "languages")).ToList());
+    }
+    public static async Task<bool> HasSwitcher(Site s) => (await Switchers(s)).Mine.Any(b => b.B("enabled"));
+    private static async Task Place(Site s)
+    {
+        var (theme, mine) = await Switchers(s); if (mine.Any(b => b.B("enabled"))) return; if (mine.Count > 0) { await s.Db.Update("sys_block", mine[0].L("id"), new Row { ["enabled"] = 1 }); return; }
+        await s.Db.Insert("sys_block", new Row { ["title"] = "Language switcher", ["kind"] = "Language switcher", ["region"] = "header", ["weight"] = 9, ["theme"] = theme, ["body"] = "", ["config"] = "", ["pages"] = "", ["pages_mode"] = "All pages except these", ["enabled"] = 1, ["show_title"] = 0, ["audience"] = "Everyone", ["published"] = 1, ["created"] = Site.Now, ["changed"] = Site.Now });
+    }
+
+    /// <summary>Another language was turned on: content can be translated from now on, and its words are fetched while people go on working.</summary>
+    public static async Task Added(Site s, params string[] codes)
+    {
+        await Installer.EnableCore(s, ["translation"]); if (await s.Var("i18n_source") == "") await s.SetVar("i18n_source", await s.Var("lang", "en"));
+        s.Aside(async () => { foreach (var code in codes) await Fetch(code, 60); s.Invalidate(); });
+    }
+
+    /// <summary>Every language, the most spoken ones first. Each is written in its own language too, so people find theirs.</summary>
+    /// <param name="have">Set to tick several languages instead of choosing one. These are on already and aren't offered.</param>
+    public static string Picker(string now, HashSet<string>? have = null)
+    {
+        var name = have == null ? "lang" : "add"; var list = All.Where(l => have?.Contains(l.Code) != true).ToList();
+        string One(Language l) => $"<label class=\"lang\" translate=\"no\" data-find=\"{H($"{l.Name} {l.Native} {l.Code}".ToLowerInvariant())}\"><input type=\"{(have == null ? "radio" : "checkbox")}\" name=\"{name}\" value=\"{H(l.Code)}\"{When(l.Code == now, " checked")}><span><b lang=\"{H(l.Code)}\" dir=\"auto\">{H(l.Native)}</b><small>{H(l.Name)}</small></span></label>";
+        var top = list.Where(l => l.Popular > 0).OrderBy(l => l.Popular).ToList(); if (have == null && Get(now) is { Popular: 0 } own) top.Insert(0, own);
+        return $"<div data-langs><div class=\"field\"><label for=\"{name}-find\">Search languages</label><input type=\"search\" id=\"{name}-find\" autocomplete=\"off\"></div>"
+            + $"<fieldset class=\"langs\" data-langs-top><legend>Most spoken languages</legend><div>{Join(top, One)}</div></fieldset><fieldset class=\"langs\"><legend>All languages</legend><div>{Join(list.Except(top), One)}</div></fieldset>"
+            + "<script>(b=>b.querySelector('[type=search]').addEventListener('input',e=>{const q=e.target.value.trim().toLowerCase();b.querySelectorAll('.lang').forEach(l=>l.hidden=!l.dataset.find.includes(q));b.querySelectorAll('.langs').forEach(f=>f.hidden=!f.querySelector('.lang:not([hidden])'))}))(document.currentScript.parentElement)</script></div>";
     }
 
     // ---- dates ----------------------------------------------------------------------------------------------------
@@ -131,6 +195,14 @@ public static class Locale
         if (code == "en") return ""; var file = Path.Combine(s.Manager.ThemesDir, "_core", "translate.js"); if (!File.Exists(file)) return "";
         var rtl = (await s.SysRows("sys_language", "[weight],[id]")).FirstOrDefault(l => l.S("code") == code)?.B("rtl") ?? Get(code)?.Rtl ?? false;
         return "window.kcWords=" + JsonSerializer.Serialize(new { lang = code, rtl, words = await PageWords(s, code) }) + ";\n" + await File.ReadAllTextAsync(file);
+    }
+
+    /// <summary>For the complete applications: their words, and a language switcher when the site has more than one language.</summary>
+    public static async Task<string> AppScript(Site s, string code)
+    {
+        var words = await Script(s, code); var on = await s.On("locale") ? (await s.SysRows("sys_language", "[weight],[id]")).Where(l => l.B("enabled")).ToList() : []; var file = Path.Combine(s.Manager.ThemesDir, "_core", "switch.js"); if (on.Count < 2 || !File.Exists(file)) return words;
+        var plain = code == await s.Var("lang", "en") && await s.Var("language_user") != "1" && await s.Var("language_browser") != "1";
+        return words + "\nwindow.kcLangs=" + JsonSerializer.Serialize(new { now = code, home = plain ? "/" : "/" + code + "/", label = (await Words(s, code)).GetValueOrDefault("Language", "Language"), list = on.Select(l => new { code = l.S("code"), name = l.S("native_name") is { Length: > 0 } own ? own : l.S("title") }) }) + ";\n" + await File.ReadAllTextAsync(file);
     }
 
     // ---- filling in the rest ----------------------------------------------------------------------------------------

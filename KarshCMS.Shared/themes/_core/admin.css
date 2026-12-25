@@ -65,3 +65,7 @@ main>.table-wrap,main>.form>.table-wrap{background:var(--paper);border:1px solid
 /* The language step of the installer */
 .langs>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:.5rem}.langs:not([data-langs-top])>div{max-height:380px;overflow-y:auto;padding:3px}.lang{display:flex;gap:.6rem;align-items:center;min-height:52px;padding:.45rem .7rem;margin:0;border:1px solid var(--line);border-radius:8px;background:var(--paper);cursor:pointer;font-weight:400}.lang[hidden],.langs[hidden]{display:none}.lang:has(:checked){border-color:var(--accent);background:var(--tint)}.lang:has(:focus-visible){outline:3px solid var(--accent);outline-offset:1px}.lang input{flex:none;margin:0}.lang span{min-width:0}.lang b{display:block;line-height:1.35;overflow-wrap:anywhere}.lang small{display:block;color:var(--soft);line-height:1.3}
 .actions.fill{margin:1rem 0 .6rem;justify-content:flex-start}
+
+/* Translating content */
+.tr-src{display:block;margin:.1rem 0 .4rem;padding:.4rem .7rem;border-inline-start:3px solid var(--line);color:var(--soft);white-space:pre-line}[data-tr]{scroll-margin-top:90px}[data-tr] .field .btn{margin-top:.4rem}
+[data-auto]{margin-top:1rem}

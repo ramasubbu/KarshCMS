@@ -217,6 +217,7 @@ web_editor|layout_revision|id:pk,theme,uid:int,created:int,note,data:text|theme|
 workflow|workflow|id:pk,name,title,description:text,config:text,enabled:int|name|Approval workflows with their states and steps.
 workflow|workflow_node|id:pk,nid:int,wf,state,vid:int,uid:int,changed:int|nid,wf+state|The state of each piece of content, and the version that waits for approval.
 workflow|workflow_history|id:pk,nid:int,source,target,uid:int,note:text,created:int|nid|Every approval step: who, when and why.
+translation|i18n_string|id:pk,grp,objid,prop,lang_code,source:text,target:text,changed:int|lang_code,grp+objid|Translations of terms, menus, blocks, views, forms and other things that people made.
 contact|contact|id:pk,category,recipients:text,reply:text,weight:int,selected:int||Contact form categories.
 aggregator|aggregator_feed|id:pk,title,url,refresh:int,checked:int,link,description:text||News feeds.
 aggregator|aggregator_item|id:pk,feed_id:int,title,link,author,description:text,created:int,guid|feed_id,guid|News items.

@@ -60,9 +60,15 @@ public static class Content
 
     public static async Task<Dictionary<string, string>> Translated(Ctx c, string entity, long id)
     {
-        if (c.Lang == c.DefaultLang) return [];
+        if (await c.Site.Var("i18n_source") is var src && c.Lang == (src == "" ? c.DefaultLang : src)) return [];
         var t = await c.Db.One("SELECT [data] FROM {entity_tr} WHERE [entity]=@e AND [record_id]=@id AND [lang_code]=@l", new { e = entity, id, l = c.Lang });
         return t == null ? [] : JsonSerializer.Deserialize<Dictionary<string, string>>(t.S("data")) ?? [];
+    }
+
+    /// <summary>Shows a record in its translation. A title that is made of other fields is made again.</summary>
+    private static async Task Put(Ctx c, EntityDef e, Row r, Dictionary<string, string> words)
+    {
+        var any = false; foreach (var (k, v) in words) if (v != "") { r[k] = v; any = true; } if (any && e.F("title") == null) r["title"] = await c.Store.TitleOf(e, r);
     }
 
     public static async Task<Page> Record(Ctx c, EntityDef e, Row r)
@@ -70,7 +76,7 @@ public static class Content
         if (!c.Can(e, "view") && !(c.CanOwn(e, "view") && await c.Store.Owns(e, r.L("id"), c.Uid))) throw new Forbidden();
         if (!c.Can(e, "edit") && !await c.Store.IsPublic(e, r)) throw new NotFound();
         await c.Store.AddRefTitles(e, [r]); if (e.Name == "catalog_product") await Connect.Offers(c.Site, [r]);
-        foreach (var (k, v) in await Translated(c, e.Name, r.L("id"))) if (v != "") r[k] = v;
+        await Put(c, e, r, await Translated(c, e.Name, r.L("id")));
         var img = e.Fields.FirstOrDefault(f => f.Type == "image" && r.Has(f.Name)); var body = e.Fields.FirstOrDefault(f => f.Type == "html") ?? e.Fields.FirstOrDefault(f => f.Type == "long");
         var fields = Join(e.Fields.Where(f => f != img && f != body && f.Name is not ("title" or "markup" or "hide_title") && f.Type is not ("secret" or "code") && !f.Has("hidden") && !f.Has("private") && r.Has(f.Name)), f => $"<div><dt>{H(c.T(f.Label))}</dt><dd>{(f.Money ? H(c.Money(r.D(f.Name))) : Ui.Show(c, f, r, false))}</dd></div>");
         var tpl = await Themes.TemplateFile(c.Site, await Themes.Active(c), "node--" + e.Name, "node") ?? "{{{ body }}}{{{ fields }}}";
@@ -136,6 +142,7 @@ public static class Content
         var pub = e.A("publicwhere"); if (pub != "") q.Where = q.Where == "" ? pub : q.Where + " and " + pub;
         var (rows, total) = await c.Store.List(e, q);
         if (rows.Count == 0) return $"<div class=\"empty\">{H(c.T("Nothing here yet."))}</div>";
+        if (await c.Site.On("locale")) foreach (var t in await c.Db.Query($"SELECT [record_id],[data] FROM {{entity_tr}} WHERE [entity]=@e AND [lang_code]=@l AND [record_id] IN ({string.Join(",", rows.Select(r => r.L("id")))})", new { e = e.Name, l = c.Lang })) if (rows.FirstOrDefault(r => r.L("id") == t.L("record_id")) is { } r) await Put(c, e, r, JsonSerializer.Deserialize<Dictionary<string, string>>(t.S("data")) ?? []);
         var img = e.Fields.FirstOrDefault(f => f.Type == "image"); var sum = e.F("summary") ?? e.Fields.FirstOrDefault(f => f.Type is "long" or "html"); var price = e.Fields.FirstOrDefault(f => f.Type == "money" && !f.Has("private"));
         var meta = e.Fields.Where(f => f != img && f != sum && f != price && f.Name != "title" && f.Name != e.A("title") && f.Type is "select" or "ref" or "date" or "datetime" or "text" && !f.Has("private") && !f.Has("hidden")).Where(f => f != price && f != img && f.Name != "title" && f.Name != e.A("title")).Take(3).ToList();
         string Card(Row r)

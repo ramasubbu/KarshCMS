@@ -1,0 +1,13 @@
+; Language switcher
+name = Language switcher
+description = Lets visitors read the page in another language of this site. Pages that are translated open in their translation.
+group = Menus
+icon = globe
+
+; What people fill in: field[key] = Label | type | options | help
+field[style] = Style | select | list:Drop-down list,links:Links in a row,buttons:Buttons
+field[show] = Show languages as | select | native:Their own name,both:Both names,english:English name,code:Short code
+field[title] = Text before | text
+field[align] = Align | select | start:Left,center:Centre,end:Right
+
+sample = {"style": "list", "show": "native", "title": "", "align": "start"}
