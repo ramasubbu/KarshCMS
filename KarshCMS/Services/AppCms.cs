@@ -16,17 +16,29 @@ namespace KarshCMS.Services
         /// <summary>A product's own application was opened: which one, and at which of its pages.</summary>
         public event Action<ProductApp, string>? Opened;
 
-        /// <summary>Addresses below /apps/{module} open the product's own window. Everything else is a CMS page.</summary>
+        /// <summary>Applications and Blazor pages open in their own window. Everything else is a CMS page. Who may open what is decided in KarshCMS.Shared, as on the web.</summary>
         private async Task Handle(CmsHost cms, HttpContext h)
         {
-            var product = ProductList.All.FirstOrDefault(a => h.Request.Path == a.Address || h.Request.Path.StartsWith(a.Address + "/"));
-            if (product == null || cms.Sites.Resolve(h.Request) is not { Config.Installed: true } site || !await site.On(product.Module)) { await cms.Handle(h); return; }
-            if (await cms.Who(h) is not var (_, user)) { h.Response.Redirect("/user/login?back=" + Uri.EscapeDataString(h.Request.Path)); return; }
-            if (!user.Can("use " + product.Module)) { h.Response.StatusCode = 403; await h.Response.WriteAsync("Your account can't use this product. Ask an administrator for a role in it."); return; }
+            var path = h.Request.Path; var product = SitePages.Has(path) ? SitePages.One : ProductGate.Find(ProductList.All, path);
+            if (product == null) { await cms.Handle(h); return; }
+            var site = cms.Sites.Resolve(h.Request); var user = (await cms.Who(h))?.User;
+            switch (product == SitePages.One ? Door.Open : await ProductGate.Check(product, site, user))
+            {
+                case Door.Off: await cms.Handle(h); return;
+                case Door.SignIn: h.Response.Redirect(ProductGate.SignIn(path + h.Request.QueryString)); return;
+                case Door.Denied: h.Response.StatusCode = 403; await h.Response.WriteAsync(ProductGate.Refusal); return;
+            }
             signIn.Set(site, user);
             h.Response.ContentType = "text/html; charset=utf-8";
             await h.Response.WriteAsync($"<!DOCTYPE html><meta name=\"viewport\" content=\"width=device-width\"><title>{product.Title}</title><body style=\"font:16px/1.5 system-ui;display:grid;place-items:center;min-height:90vh\"><a href=\"/\">{product.Title} is open. Go to KarshCMS</a>");
-            Opened?.Invoke(product, h.Request.Path[product.Address.Length..] + h.Request.QueryString);
+            Opened?.Invoke(product, path[product.Address.Length..] + h.Request.QueryString);
+        }
+
+        /// <summary>Keeps a file that a page of an application made, and offers to save or share it like any other download.</summary>
+        public async Task KeepAsync(string name, byte[] data)
+        {
+            var folder = Path.Combine(FileSystem.CacheDirectory, "karsh", "downloads"); Directory.CreateDirectory(folder);
+            var file = Path.Combine(folder, name); await File.WriteAllBytesAsync(file, data); Downloaded?.Invoke(file);
         }
 
         /// <summary>Starts the CMS and returns the address of the first page.</summary>

@@ -27,11 +27,14 @@ public abstract class ProductApp
     /// <summary>Runs before the first page of a visit: creates the application's tables and tells it who is here.</summary>
     public virtual Task Start(IServiceProvider services, ProductAccount account) => Task.CompletedTask;
     public abstract void Services(IServiceCollection services);
-    public string Address => "/apps/" + Module;
+    public virtual string Address => "/apps/" + Module;
 }
 
 /// <summary>Leaves an application and opens a page of the CMS.</summary>
 public interface IProductExit { void Go(string path); }
+
+/// <summary>Saves or shares a file that an application made. Only an app whose window can't do that by itself has this: phones and Mac.</summary>
+public interface IProductFiles { Task Keep(string name, byte[] data); }
 
 /// <summary>Who is using the application, and on which site. Everyone signs in once, with a KarshCMS account.</summary>
 public sealed class ProductSession(AuthenticationStateProvider state, CmsHost cms, Microsoft.AspNetCore.Components.NavigationManager nav)
@@ -40,6 +43,9 @@ public sealed class ProductSession(AuthenticationStateProvider state, CmsHost cm
 
     public static ClaimsPrincipal Principal(Site site, User user) => new(new ClaimsIdentity(
         [new(SiteClaim, site.Config.Host), new(ClaimTypes.NameIdentifier, user.Id.ToString()), new(ClaimTypes.Name, user.Name), new(ClaimTypes.Email, user.Email), new(StampClaim, user.Stamp)], Scheme));
+
+    /// <summary>Somebody who isn't signed in, on a site. The app has no address of its own that tells which site is open.</summary>
+    public static ClaimsPrincipal Visitor(Site site) => new(new ClaimsIdentity([new Claim(SiteClaim, site.Config.Host)]));
 
     /// <summary>The site this address belongs to, also for visitors who aren't signed in.</summary>
     public async Task<Site> Here() => (await state.GetAuthenticationStateAsync()).User.FindFirst(SiteClaim)?.Value is { } host && cms.Sites.Get(host) is { } site ? site : cms.Sites.Resolve(new HostName(new Uri(nav.Uri).Authority)) ?? throw new UserError("This site isn't installed yet.");

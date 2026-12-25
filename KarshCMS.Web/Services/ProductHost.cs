@@ -36,7 +36,7 @@ public static class ProductHost
         var who = await cms.Who(WebBridge.Read(h)); h.Items[nameof(ProductHost)] = who; return who;
     }
 
-    public static string SignIn(HttpRequest r) => "/user/login?back=" + Uri.EscapeDataString(r.PathBase + r.Path + r.QueryString);
+    public static string SignIn(HttpRequest r) => ProductGate.SignIn(r.PathBase + r.Path + r.QueryString);
 
     public static void AddProductHost(this IServiceCollection s)
     {
@@ -59,10 +59,13 @@ public static class ProductHost
                 branch.Use(async (h, next) =>
                 {
                     var who = await Who(h, cms); var site = cms.Sites.Resolve(new KarshCMS.Core.Http.HostName(h.Request.Host.Value ?? ""));
-                    if (site is not { Config.Installed: true } || !await site.On(product.Module)) { await Hand(h, cms); return; } // turned off: the CMS answers "not found"
-                    if (who is not var (_, user)) { if (product.Public) { await next(); return; } if (h.Request.Path.StartsWithSegments("/_blazor")) h.Response.StatusCode = 401; else h.Response.Redirect(SignIn(h.Request)); return; }
-                    if (!product.Public && !user.Can("use " + product.Module)) { h.Response.StatusCode = 403; await h.Response.WriteAsync("Your account can't use this product. Ask an administrator for a role in it."); return; }
-                    await next();
+                    switch (await ProductGate.Check(product, site, who?.User))
+                    {
+                        case Door.Off: await Hand(h, cms); break;
+                        case Door.SignIn: if (h.Request.Path.StartsWithSegments("/_blazor")) h.Response.StatusCode = 401; else h.Response.Redirect(SignIn(h.Request)); break;
+                        case Door.Denied: h.Response.StatusCode = 403; await h.Response.WriteAsync(ProductGate.Refusal); break;
+                        default: await next(); break;
+                    }
                 });
                 branch.UseRouting(); branch.UseAuthentication(); branch.UseAuthorization(); branch.UseAntiforgery();
                 branch.UseEndpoints(e =>

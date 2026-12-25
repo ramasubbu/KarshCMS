@@ -30,6 +30,7 @@ namespace KarshCMS
             builder.Services.AddSingleton<AuthenticationStateProvider>(s => s.GetRequiredService<NativeSignIn>());
             builder.Services.AddSingleton<NativeProductExit>();
             builder.Services.AddSingleton<IProductExit>(s => s.GetRequiredService<NativeProductExit>());
+            if (DeviceInfo.Platform != DevicePlatform.WinUI) builder.Services.AddSingleton<IProductFiles, NativeFiles>();
             builder.Services.AddAuthorizationCore();
             builder.Services.AddProducts(ProductList.All);
 

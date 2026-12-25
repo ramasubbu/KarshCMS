@@ -5,17 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>KarshCMS</title>
     <base href="/" />
-    <link rel="stylesheet" href="KarshCMS.styles.css" />
+    <link rel="stylesheet" href="KarshCMS.styles.css" data-last />
+    <link rel="stylesheet" href="_content/KarshCMS.Shared/product.css" />
     <link rel="icon" href="data:,">
 </head>
 <body>
-    <div id="app">Opening…</div>
-    <script>
-        window.kcLoad = async (scripts, body) => {
-            if (body) { const t = document.createElement('template'); t.innerHTML = body; for (const n of [...t.content.childNodes]) { if (n.nodeName === 'SCRIPT') { const s = document.createElement('script'); s.textContent = n.textContent; document.body.append(s); } else document.body.append(n); } }
-            for (const src of scripts) await new Promise(done => { const s = document.createElement('script'); s.src = src; s.onload = s.onerror = done; document.body.append(s); setTimeout(done, 8000); });
-        };
-    </script>
+    <!-- Everything below comes from KarshCMS.Shared: Core/Products/ProductWindow.razor and wwwroot/product.js. -->
+    <div id="app"></div><div class="kc-opening" role="status">Opening…</div>
+    <div id="blazor-error-ui" role="alert">Something went wrong on this page. <a href="" class="reload">Open it again</a></div>
+    <script src="_content/KarshCMS.Shared/product.js"></script>
     <script src="_framework/blazor.webview.js" autostart="false"></script>
 </body>
 </html>

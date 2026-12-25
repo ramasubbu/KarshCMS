@@ -1,0 +1,55 @@
+@namespace KarshCMS.Core.Products
+@using Microsoft.AspNetCore.Components
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Components.Routing
+@using Microsoft.Extensions.DependencyInjection
+@using Microsoft.JSInterop
+@implements IDisposable
+@inject IJSRuntime JS
+@inject IProductExit Exit
+@inject IServiceProvider Provider
+@inject NavigationManager Nav
+@* An application in its own window of the phone and desktop app. ProductShell is the same on the web. *@
+@if (_loaded)
+{
+    <CascadingAuthenticationState>
+        <DynamicComponent Type="Product.Pages" />
+    </CascadingAuthenticationState>
+}
+
+@code {
+    [Parameter, EditorRequired] public ProductApp Product { get; set; } = null!;
+    private bool _loaded;
+    private IProductFiles? _files;
+    private IDisposable? _watch;
+    private DotNetObjectReference<ProductWindow>? _me;
+
+    protected override void OnInitialized()
+    {
+        _files = Provider.GetService<IProductFiles>(); _me = DotNetObjectReference.Create(this);
+        _watch = Nav.RegisterLocationChangingHandler(c =>
+        {
+            // On the web these links leave the application, so they do here too.
+            var path = new Uri(new Uri(Nav.BaseUri), c.TargetLocation).PathAndQuery; var bare = path.Split('?')[0];
+            if (path.StartsWith("/apps/") || Product is SitePages && !SitePages.Has(bare)) { c.PreventNavigation(); Exit.Go(path); }
+            return ValueTask.CompletedTask;
+        });
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // The pages call the application's scripts, so those come first. Without internet the pages still open.
+        if (!firstRender) return;
+        await JS.InvokeVoidAsync("kcProduct.open", Product.Styles, Product.Scripts, Product.Body, _files != null ? _me : null);
+        _loaded = true; StateHasChanged();
+    }
+
+    /// <summary>A page made a file, such as an Excel or PDF export, or something to print.</summary>
+    [JSInvokable]
+    public Task Keep(string name, byte[] data)
+    {
+        name = Regex.Replace(name, @"[^\w.\- ]", "_").Trim('.', ' '); return _files?.Keep(name == "" ? "download" : name, data) ?? Task.CompletedTask;
+    }
+
+    public void Dispose() { _watch?.Dispose(); _me?.Dispose(); }
+}

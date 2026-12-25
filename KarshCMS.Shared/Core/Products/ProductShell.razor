@@ -15,16 +15,7 @@
         <link rel="stylesheet" href="@style" />
     }
     <link rel="stylesheet" href="/KarshCMS.Web.styles.css" />
-    <style>
-        #app:not(:empty) + .kc-opening { display: none }
-        .kc-opening { position: fixed; inset: 0; display: grid; place-items: center; font: 15px/1.5 system-ui, sans-serif; color: #55606b }
-        .kc-home { position: fixed; right: 12px; bottom: 12px; z-index: 900; padding: 7px 14px; border-radius: 99px; background: #0b6e4f; color: #fff !important; font: 600 13px/1.4 system-ui, sans-serif; text-decoration: none; box-shadow: 0 2px 10px #0003 }
-        .kc-home:hover { background: #085a40 }
-        .kc-home:focus-visible { outline: 3px solid #f2b632; outline-offset: 2px }
-        #blazor-error-ui { display: none; position: fixed; inset: auto 0 0; z-index: 2000; padding: 14px 18px; background: #fff4e0; color: #5a3a00; border-top: 1px solid #f2b632; font: 15px/1.5 system-ui, sans-serif }
-        #blazor-error-ui .reload { color: inherit; font-weight: 700; text-decoration: underline }
-        @@media print { .kc-home { display: none } }
-    </style>
+    <link rel="stylesheet" href="/_content/KarshCMS.Shared/product.css" />
     <HeadOutlet @rendermode="Live" />
 </head>
 <body>
