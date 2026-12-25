@@ -76,14 +76,17 @@ public static class Admin
     }
     private static async Task<Page?> AiTranslate(Ctx c)
     {
-        await CronService.Run(c.Site, false); var n = 0;
-        foreach (var l in (await c.Site.SysRows("sys_language", "[weight],[id]")).Where(l => l.B("enabled") && l.S("code") != "en"))
+        await CronService.Run(c.Site, false); var n = 0; var only = c.F("lang");
+        foreach (var l in (await c.Site.SysRows("sys_language", "[weight],[id]")).Where(l => l.B("enabled") && l.S("code") != "en" && (only == "" || l.S("code") == only)))
+        {
+            await Locale.Prepare(c.Site, l.S("code"));
             foreach (var chunk in (await c.Db.Query($"SELECT [id],[source] FROM {{sys_translation}} WHERE [lang_code]=@l AND ([target]='' OR [target] IS NULL) ORDER BY [id]{c.Db.Limit(400)}", new { l = l.S("code") })).Chunk(80))
             {
                 var ans = await Ai.Ask(c.Site, null, $"Translate interface text to {l.S("title")}. You get a JSON object of id to English text. Reply with only a JSON object of id to translation. Keep {{placeholders}}.", JsonSerializer.Serialize(chunk.ToDictionary(r => r.S("id"), r => r.S("source"))), 8000);
                 var m = Regex.Match(ans, @"\{.*\}", RegexOptions.Singleline); if (!m.Success) continue;
                 try { foreach (var kv in JsonNode.Parse(m.Value)!.AsObject()) if (long.TryParse(kv.Key, out var id) && kv.Value != null) { await c.Db.Exec("UPDATE {sys_translation} SET [target]=@t WHERE [id]=@id", new { t = kv.Value.ToString(), id }); n++; } } catch (JsonException) { /* skip a malformed batch; it stays untranslated */ }
             }
+        }
         c.Site.Invalidate(); c.Msg(n == 0 ? c.T("Nothing to translate. Turn on another language and browse a few pages first.") : $"{n} texts translated."); return c.Redirect("admin/config/regional/translate");
     }
     private static async Task<Page?> ExportTr(Ctx c)

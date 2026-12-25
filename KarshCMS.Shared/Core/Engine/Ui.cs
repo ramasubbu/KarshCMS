@@ -90,8 +90,8 @@ public static class Ui
             case "bool": return r.B(f.Name) ? $"<span class=\"badge good\">{H(c.T("Yes"))}</span>" : $"<span class=\"badge\">{H(c.T("No"))}</span>";
             case "status": return Badge(c, v);
             case "percent": return H(v) + "%";
-            case "date": return DateTime.TryParse(v, out var d) ? H(d.ToString("d MMM yyyy")) : H(v);
-            case "datetime": return DateTime.TryParse(v, out var dt) ? H(dt.ToString("d MMM yyyy, h:mm tt")) : H(v);
+            case "date": return DateTime.TryParse(v, out var d) ? H(d.ToString("d MMM yyyy", Locale.Now)) : H(v);
+            case "datetime": return DateTime.TryParse(v, out var dt) ? H(dt.ToString("d MMM yyyy, h:mm tt", Locale.Now)) : H(v);
             case "ref": return link ? $"<a href=\"{c.U($"record/{f.Arg}/{v}")}\">{H(r.S(f.Name + "__title"))}</a>" : H(r.S(f.Name + "__title"));
             case "user": return H(r.S(f.Name + "__title"));
             case "image": return $"<img class=\"thumb\" src=\"{H(v)}\" alt=\"\" loading=\"lazy\">";

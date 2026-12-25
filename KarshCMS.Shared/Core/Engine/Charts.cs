@@ -255,9 +255,9 @@ public static class WidgetData
         var values = series.Select(s => labels.Select(l => Pick(look[(l, sp.Item1 == "" ? "" : s)])).ToList()).ToList();
         string Pretty(string l) => !g.Time ? l : period switch
         {
-            "Month" => DateTime.TryParse(l + "-01", out var m) ? m.ToString("MMM yyyy") : l,
+            "Month" => DateTime.TryParse(l + "-01", out var m) ? m.ToString("MMM yyyy", Locale.Now) : l,
             "Quarter" or "Year" => l,
-            _ => DateTime.TryParse(l, out var dd) ? dd.ToString("d MMM") : l
+            _ => DateTime.TryParse(l, out var dd) ? dd.ToString("d MMM", Locale.Now) : l
         };
         return new(labels.Select(Pretty).ToList(), series, values, money, w.D("target"));
     }

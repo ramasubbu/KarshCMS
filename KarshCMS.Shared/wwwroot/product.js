@@ -1,7 +1,8 @@
 // Gets an application ready in its own window of the phone and desktop app, and gives its pages what a browser has there:
 // windows to print from everywhere, and on phones and Mac also downloads and printing.
 window.kcProduct = {
-  async open(styles, scripts, body, files) {
+  async open(styles, scripts, body, files, words) {
+    if (words) { const s = document.createElement("script"); s.textContent = words; document.body.append(s); }
     const wait = (el, put) => new Promise(done => { el.onload = el.onerror = done; put(el); setTimeout(done, 8000); });
     // As on the web: the application's own styles first, then the styles that belong to single components.
     const last = document.querySelector("link[data-last]");

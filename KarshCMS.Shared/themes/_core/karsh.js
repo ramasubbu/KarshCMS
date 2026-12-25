@@ -99,6 +99,21 @@
   }
 
   // ---- installer
+  // Chrome on a computer has a translator of its own. It fills in the texts of the interface that have no translation yet.
+  const auto = $("[data-fill]"), fillIn = auto?.closest("[data-fill-lang]"), note = $("[data-fill-note]");
+  if (auto && "Translator" in window) {
+    const code = fillIn.dataset.fillLang, pair = { sourceLanguage: "en", targetLanguage: { "zh-hans": "zh", "zh-hant": "zh-Hant", "zh-hk": "zh-Hant", "pt-br": "pt", "pt-pt": "pt", nb: "no", tl: "fil" }[code] || code.split("-")[0] };
+    Translator.availability(pair).then(a => { auto.hidden = a === "unavailable"; }).catch(() => { });
+    auto.addEventListener("click", async () => {
+      auto.disabled = true; const at = location.pathname.replace(/\/$/, "") + "/missing?lang=" + encodeURIComponent(code); let n = 0;
+      const save = async words => { const r = await fetch(at, { method: "POST", headers: { "Content-Type": "application/json", "X-Token": fillIn.dataset.token }, body: JSON.stringify(words) }); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.status); };
+      try {
+        const t = await Translator.create({ ...pair, monitor: m => m.addEventListener("downloadprogress", e => { note.textContent = `${Math.round(e.loaded * 100)}%`; }) }), list = (await (await fetch(at)).json()).filter(x => !x.includes("<"));
+        for (let i = 0; i < list.length; i += 40) { const words = {}; for (const x of list.slice(i, i + 40)) { const y = (await t.translate(x)).trim(); if (y) words[x] = y; } await save(words); n += Object.keys(words).length; note.textContent = `${n} / ${list.length}`; }
+        location.reload();
+      } catch (e) { note.textContent = e.message; auto.disabled = false; }
+    });
+  }
   $("[data-test-db]")?.addEventListener("click", async e => {
     e.preventDefault(); const b = e.target, f = b.form, d = new URLSearchParams(new FormData(f)); d.set("try", "1"); b.disabled = true; let m = $(".msg", f.parentNode); if (!m) { m = document.createElement("div"); f.before(m); } m.className = "msg"; m.setAttribute("role", "status"); m.textContent = "Checking…";
     try { const r = await fetch(f.action, { method: "POST", headers: { "X-Install": "1", "Content-Type": "application/x-www-form-urlencoded" }, body: d.toString() }), j = await r.json(); m.className = "msg " + (r.ok ? "msg-ok" : "msg-error"); m.textContent = r.ok ? j.good : j.error; } catch { m.className = "msg msg-error"; m.textContent = "The installer didn't answer. Check that the site is still running."; }

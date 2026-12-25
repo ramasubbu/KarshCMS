@@ -19,6 +19,18 @@ Each item keeps its own licence. When you pass on Karsh CMS or an app made with 
 | UglyToad.PdfPig | Reading PDF files | Apache 2.0 |
 | Bootstrap | Style of the product applications | MIT |
 
+## Translations
+
+| Taken from | Where | Licence |
+|---|---|---|
+| Django, Wagtail, django CMS, django-oscar | Part of the words in `KarshCMS.Shared/languages` | BSD 3-Clause |
+| django-allauth | The same | MIT |
+| Home Assistant frontend | The same | Apache 2.0 |
+| Unicode CLDR | Names of languages | Unicode Licence |
+| Drupal 7 translations | Not in this repository. Each site fetches them from drupal.org | GPL 2 or later |
+
+The full licence texts are in `KarshCMS.Shared/languages/LICENSES.txt`.
+
 ## Loaded from the internet by some product applications
 
 | Library | Licence |

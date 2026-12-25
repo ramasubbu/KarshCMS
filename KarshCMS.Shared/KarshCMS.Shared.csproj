@@ -25,11 +25,12 @@
 
   <!-- Built into the program, so the phone and desktop app carries them too. -->
   <ItemGroup>
-    <Content Remove="modules\**;themes\**;docs\**" />
-    <None Remove="modules\**;themes\**;docs\**" />
+    <Content Remove="modules\**;themes\**;docs\**;languages\**" />
+    <None Remove="modules\**;themes\**;docs\**;languages\**" />
     <EmbeddedResource Include="modules\**" Exclude="modules\*\app\**;modules\apps\**;modules\*.cs;modules\*.props" LogicalName="cms/modules/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
     <EmbeddedResource Include="sites\**" Exclude="sites\**\*.props;sites\**\*.cs" LogicalName="cms/sites/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
     <EmbeddedResource Include="themes\**" LogicalName="cms/themes/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
+    <EmbeddedResource Include="languages\**" LogicalName="cms/languages/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
     <EmbeddedResource Include="docs\**" LogicalName="cms/docs/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
   </ItemGroup>
 

@@ -25,6 +25,12 @@ public static class FrontController
         if (path is "components.css" or "components.js") { h.Response.ContentType = path.EndsWith("css") ? "text/css; charset=utf-8" : "text/javascript; charset=utf-8"; h.Response.Headers.CacheControl = "public,max-age=" + (h.Request.Query.ContainsKey("v") ? "31536000,immutable" : "0"); await h.Response.WriteAsync(path.EndsWith("css") ? await Components.Css(site) : await Components.Script(site)); return; }
         if (path == "manifest.webmanifest") { await Manifest(h, site); return; }
         if (path == "sw.js") { await Themes.Serve(h, Path.Combine(sites.ThemesDir, "_core"), "sw.js"); return; }
+        if (path == "locale.js")
+        {
+            // Pages of the CMS say which language they are in. The complete applications ask for the language of the person.
+            var l = h.Request.Query["l"].ToString(); var code = l != "" && Locale.Get(l) is { } known ? known.Code : l != "" && (await site.SysRows("sys_language", "[weight],[id]")).Any(x => x.S("code") == l) ? l : await Locale.For(site, await Ctx.Visitor(site, h));
+            h.Response.ContentType = "text/javascript; charset=utf-8"; h.Response.Headers.CacheControl = l != "" && h.Request.Query.ContainsKey("v") ? "public,max-age=31536000,immutable" : "no-store"; await h.Response.WriteAsync(await Locale.Script(site, code)); return;
+        }
         if (path == "favicon.ico") { if (await site.Var("app_icon") is { Length: > 0 } own) h.Response.Redirect(own); else await Themes.Serve(h, Path.Combine(sites.ThemesDir, "_core"), "favicon.ico"); return; }
         if (path is "app-icon.svg" or "app-splash.svg") { await Tinted(h, site, Path.Combine(sites.ThemesDir, "_core", path == "app-icon.svg" ? "icon.svg" : "splash.svg")); return; }
         if (path == "robots.txt" && await site.Var("robots_txt") is { Length: > 0 } robots) { await h.Response.WriteAsync(robots); return; }
@@ -43,7 +49,7 @@ public static class FrontController
         var api = path.StartsWith("api/"); var hook = path.StartsWith("pay/webhook");
         try
         {
-            await c.Init();
+            await c.Init(); CultureInfo.CurrentUICulture = Locale.Culture(c.Lang); // names of months and days
             if (path == "sitemap.xml") { await Sitemap(c); return; }
             if (c.Uid > 0 && site.Seen.GetValueOrDefault(c.Uid) < Site.Now - 180) { site.Seen[c.Uid] = Site.Now; var who = c.Uid; site.Aside(() => site.Db.Update("users", who, new Row { ["access"] = Site.Now })); }
             if (!api && !hook && await site.Var("maintenance_mode") == "1" && !c.Can("access site in maintenance mode") && !c.Path.StartsWith("user"))

@@ -16,7 +16,7 @@ public sealed class CmsHost
     public CmsHost(string dataDir, string? sourceDir, ILogger log)
     {
         // Dates and numbers are stored in one fixed format, whatever the region settings of the device.
-        CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture = CultureInfo.InvariantCulture; _log = log;
+        CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture = CultureInfo.InvariantCulture; CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.InvariantCulture; _log = log;
         if (!_mapped)
         {
             _mapped = true;
@@ -25,6 +25,7 @@ public sealed class CmsHost
         }
         var sites = Path.Combine(dataDir, "sites"); Directory.CreateDirectory(sites);
         Sites = new SiteManager(sites, sourceDir != null && Directory.Exists(Path.Combine(sourceDir, "modules")) ? sourceDir : Unpack(Path.Combine(sites, "_core")));
+        Locale.Load(Sites.Root, sites);
     }
 
     public Task Handle(HttpContext h) => FrontController.Handle(h, Sites, _log);
@@ -45,7 +46,7 @@ public sealed class CmsHost
     {
         var asm = typeof(CmsHost).Assembly; var id = asm.ManifestModule.ModuleVersionId.ToString("N"); var stamp = Path.Combine(dir, ".version");
         if (File.Exists(stamp) && File.ReadAllText(stamp) == id) return dir;
-        foreach (var part in new[] { "modules", "themes", "docs", "sites" }) if (Directory.Exists(Path.Combine(dir, part))) Directory.Delete(Path.Combine(dir, part), true);
+        foreach (var part in new[] { "modules", "themes", "docs", "sites", "languages" }) if (Directory.Exists(Path.Combine(dir, part))) Directory.Delete(Path.Combine(dir, part), true);
         foreach (var name in asm.GetManifestResourceNames().Where(n => n.StartsWith("cms/")))
         {
             var to = Path.Combine(dir, name[4..].Replace('\\', '/').Replace('/', Path.DirectorySeparatorChar)); Directory.CreateDirectory(Path.GetDirectoryName(to)!);

@@ -6,12 +6,12 @@ namespace KarshCMS.Core.Pages;
 public static class InstallPage
 {
     private static readonly SemaphoreSlim Gate = new(1, 1);
-    private sealed class State { public string Profile = "standard", Lang = "en"; public Site? Site; public Taken? Found; public int At; public List<(string Key, string Title)> Jobs = []; public int Tables; public string DbLabel = ""; public DateTime Seen = DateTime.UtcNow; }
+    private sealed class State { public string Profile = "standard", Lang = "en"; public bool Picked; public Site? Site; public Taken? Found; public int At; public List<(string Key, string Title)> Jobs = []; public int Tables; public string DbLabel = ""; public DateTime Seen = DateTime.UtcNow; }
     /// <summary>A KarshCMS site that already lives in the database and prefix that were entered.</summary>
     private sealed class Taken(Site site, string name, long users, long pages, string since, string free) : Exception("This database already holds a KarshCMS site. Use another database or a table prefix.") { public Site Site => site; public string Name => name; public long Users => users; public long Pages => pages; public string Since => since; public string Free => free; }
     private static readonly ConcurrentDictionary<string, State> States = new();
     private static readonly (string Key, string Title)[] Steps = [("profile", "Choose profile"), ("language", "Choose language"), ("requirements", "Verify requirements"), ("database", "Set up database"), ("install", "Install profile"), ("configure", "Configure site"), ("done", "Finished")];
-    private static readonly (string, string)[] Langs = [("en", "English"), ("hi", "Hindi (हिन्दी)"), ("ta", "Tamil (தமிழ்)"), ("te", "Telugu (తెలుగు)")];
+    private static IEnumerable<(string, string)> Langs => Locale.All.OrderBy(l => l.Popular == 0 ? 999 : l.Popular).ThenBy(l => l.Name).Select(l => (l.Code, l.Label));
 
     public static async Task Handle(HttpContext h, SiteManager m)
     {
@@ -28,7 +28,7 @@ public static class InstallPage
                 switch (step)
                 {
                     case "profile": st.Profile = G("profile") == "minimal" ? "minimal" : "standard"; Go("language"); return;
-                    case "language": st.Lang = Langs.Any(l => l.Item1 == G("lang")) ? G("lang") : "en"; Go("requirements"); return;
+                    case "language": st.Lang = Locale.Get(G("lang"))?.Code ?? "en"; st.Picked = true; await Locale.Fetch(st.Lang, 8); Go("requirements"); return;
                     case "requirements": Go("database"); return;
                     case "database" when G("try") == "1": good = await Test(m, form); break;
                     case "database" when G("existing") == "use":
@@ -41,12 +41,12 @@ public static class InstallPage
                     case "install":
                     {
                         if (st.Site == null) throw new UserError("Set up the database first."); var made = new List<string>(); var title = ""; do { if (st.At >= st.Jobs.Count) break; var j = st.Jobs[st.At]; title = j.Title; made.AddRange(await Installer.Job(st.Site, j.Key, st.Profile)); st.At++; } while (G("all") == "1"); st.Tables += made.Count; if (G("all") == "1") { Go("configure"); return; }
-                        await h.Response.WriteAsJsonAsync(new { done = st.At, total = st.Jobs.Count, title, tables = made.Select(t => st.Site.Db.Prefix + t), count = st.Tables }); return;
+                        await h.Response.WriteAsJsonAsync(new { done = st.At, total = st.Jobs.Count, title = Locale.Pack(st.Lang).GetValueOrDefault(title, title), tables = made.Select(t => st.Site.Db.Prefix + t), count = st.Tables }); return;
                     }
                     case "configure":
                         if (st.Site == null || st.At < st.Jobs.Count) { Go("database"); return; } if (form["admin_password"].ToString() != form["admin_password2"].ToString()) throw new UserError("The specified passwords do not match.");
                         await Installer.Finish(st.Site, new InstallRequest(G("site_name"), G("admin_name"), G("admin_email"), form["admin_password"].ToString(), form["m"].OfType<string>().Where(x => x != "").ToList(), G("currency") == "" ? "INR" : G("currency"), st.Lang, G("demo") == "1", "meridian", st.Profile, G("zone"), G("country") == "" ? "IN" : G("country"), G("site_mail"), true, Person(form))); States.TryRemove(id, out _);
-                        var c = new Ctx(h, st.Site); c.SignIn(1, (await st.Site.LoadUser(1)).Stamp); h.Response.Cookies.Delete("kc_install"); c.Msg($"Congratulations, you installed KarshCMS! {st.Tables} database tables were created."); h.Response.Redirect("/"); return;
+                        var c = new Ctx(h, st.Site); c.SignIn(1, (await st.Site.LoadUser(1)).Stamp); h.Response.Cookies.Delete("kc_install"); c.Msg($"Congratulations, you installed KarshCMS! {st.Tables} database tables were created."); h.Response.Redirect(st.Lang == "en" ? "/" : "/admin/config/regional/translate?lang=" + Url(st.Lang)); return;
                 }
             }
             catch (Taken t) { st.Found = t; taken = t; }
@@ -54,17 +54,17 @@ public static class InstallPage
             catch (System.Data.Common.DbException e) { err = Explain(e, G("db_server"), G("db_port"), G("db_name")); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { err = "A file couldn't be written: " + e.Message; }
             finally { Gate.Release(); }
-            if (step is "install" or "database" && h.Request.Headers.ContainsKey("X-Install")) { h.Response.StatusCode = err == "" ? 200 : 400; await h.Response.WriteAsJsonAsync(new { error = err, good }); return; }
+            if (step is "install" or "database" && h.Request.Headers.ContainsKey("X-Install")) { h.Response.StatusCode = err == "" ? 200 : 400; await h.Response.WriteAsJsonAsync(new { error = Locale.Pack(st.Lang).GetValueOrDefault(err, err), good }); return; }
         }
         if (step is "install" or "configure" && st.Site == null) { h.Response.Redirect("/install?step=database"); return; } if (step == "configure" && st.At < st.Jobs.Count) { h.Response.Redirect("/install?step=install"); return; } if (step == "done") { h.Response.Redirect("/"); return; }
-        var ctx = new Ctx(new HttpContext(), null!); var body = step switch { "language" => Language(ctx, st), "requirements" => Verify(m), "database" => $"<p>KarshCMS keeps everything in one database. SQLite needs nothing else. For the others, fill in the details your database administrator or web host gave you.</p>{DbFields(ctx, G)}", "install" => Progress(st), "configure" => Configure(ctx, m, st, G, form["m"].OfType<string>().ToHashSet()), _ => Profile(st) }; var now = Array.FindIndex(Steps, s => s.Key == step);
+        var lang = Locale.Get(st.Lang)!; var ctx = new Ctx(new HttpContext(), null!) { Lang = st.Lang, Strings = Locale.Pack(st.Lang) }; var body = step switch { "language" => Language(st.Picked ? st.Lang : Locale.Browser(h.Request.Headers.AcceptLanguage.ToString())), "requirements" => Verify(m), "database" => $"<p>KarshCMS keeps everything in one database. SQLite needs nothing else. For the others, fill in the details your database administrator or web host gave you.</p>{DbFields(ctx, G)}", "install" => Progress(st), "configure" => Configure(ctx, m, st, G, form["m"].OfType<string>().ToHashSet()), _ => Profile(st) }; var now = Array.FindIndex(Steps, s => s.Key == step);
         var button = step switch { "install" => "", "requirements" when Requirements(m).Any(r => r.Bad) => "<a class=\"btn btn-primary\" href=\"/install?step=requirements\">Try again</a>", "configure" => "<button class=\"btn btn-primary\">Save and continue</button>", "database" => "<button class=\"btn btn-primary\">Save and continue</button> <button class=\"btn\" name=\"try\" value=\"1\" data-test-db>Test connection</button>", _ => "<button class=\"btn btn-primary\">Save and continue</button>" };
         h.Response.ContentType = "text/html; charset=utf-8"; h.Response.Headers.CacheControl = "no-store";
-        await h.Response.WriteAsync($"""
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{H(Steps[now].Title)} | KarshCMS</title><link rel="icon" href="/theme/_core/icon.svg" type="image/svg+xml"><link rel="alternate icon" href="/favicon.ico" sizes="48x48"><link rel="apple-touch-icon" href="/theme/_core/apple-touch-icon.png"><meta name="theme-color" content="#0b6e4f"><link rel="stylesheet" href="/theme/_core/karsh.css"><link rel="stylesheet" href="/theme/_core/admin.css"></head>
+        await h.Response.WriteAsync(Locale.Html($"""
+<!DOCTYPE html><html lang="{st.Lang}" dir="{(lang.Rtl ? "rtl" : "ltr")}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{H(Steps[now].Title)} | KarshCMS</title><link rel="icon" href="/theme/_core/icon.svg" type="image/svg+xml"><link rel="alternate icon" href="/favicon.ico" sizes="48x48"><link rel="apple-touch-icon" href="/theme/_core/apple-touch-icon.png"><meta name="theme-color" content="#0b6e4f"><link rel="stylesheet" href="/theme/_core/karsh.css"><link rel="stylesheet" href="/theme/_core/admin.css"></head>
 <body class="installer steps-install"><div class="install-grid"><aside><img src="/theme/_core/splash.svg" alt="KarshCMS"><ol>{Join(Steps.Select((s, i) => (s, i)), x => $"<li class=\"{(x.i < now ? "done" : x.i == now ? "now" : "")}\"{When(x.i == now, " aria-current=\"step\"")}>{H(x.s.Title)}</li>")}</ol></aside>
 <main><h1>{H(step == "profile" ? "Select an installation profile" : Steps[now].Title)}</h1>{When(err != "", $"<div class=\"msg msg-error\" role=\"alert\">{H(err)}</div>")}{When(good != "", $"<div class=\"msg msg-ok\" role=\"status\">{H(good)}</div>")}{(taken == null ? "" : Choice(taken))}<form method="post" class="form" action="/install?step={step}">{body}{When(button != "", $"<div class=\"form-actions\">{button}</div>")}</form></main></div><script src="/theme/_core/karsh.js" defer></script></body></html>
-"""); return;
+""", Locale.PackPageWords(st.Lang))); return;
         void Go(string s) => h.Response.Redirect("/install?step=" + s);
         void Begin() { st.DbLabel = NameOf(st.Site!.Config.Kind); st.Jobs = Installer.Jobs(st.Profile); st.At = 0; st.Tables = 0; Go("install"); }
     }
@@ -73,7 +73,15 @@ public static class InstallPage
     {
         string R(string v, string t, string d) => $"<label class=\"profile\"><input type=\"radio\" name=\"profile\" value=\"{v}\"{When(st.Profile == v, " checked")}><span><b>{t}</b><small>{d}</small></span></label>"; return R("standard", "Standard", "Install with commonly used features pre-configured: articles, basic pages, comments, tags, images, search, forms, menus and blocks.") + R("minimal", "Minimal", "Start with only a few modules enabled. For people who want to build everything themselves.") + "<p class=\"hint\">Both give you a plain content management system. Shops, schools, hospitals and the other business apps are optional modules you can add at the end or at any time later.</p>";
     }
-    private static string Language(Ctx c, State st) => Ui.Select(c, "lang", "Language", st.Lang, Langs, "The site's main language. You can add more later.");
+    /// <summary>Every language, the most spoken ones first. Each is written in its own language too, so people find theirs.</summary>
+    private static string Language(string now)
+    {
+        string One(Language l) => $"<label class=\"lang\" translate=\"no\" data-find=\"{H($"{l.Name} {l.Native} {l.Code}".ToLowerInvariant())}\"><input type=\"radio\" name=\"lang\" value=\"{H(l.Code)}\"{When(l.Code == now, " checked")}><span><b lang=\"{H(l.Code)}\" dir=\"auto\">{H(l.Native)}</b><small>{H(l.Name)}</small></span></label>";
+        var top = Locale.All.Where(l => l.Popular > 0).OrderBy(l => l.Popular).ToList(); if (Locale.Get(now) is { Popular: 0 } own) top.Insert(0, own);
+        return "<p>The whole site uses this language: menus, pages, forms and messages. You can add more later.</p><div class=\"field\"><label for=\"lang-find\">Search languages</label><input type=\"search\" id=\"lang-find\" autocomplete=\"off\"></div>"
+            + $"<fieldset class=\"langs\" data-langs-top><legend>Most spoken languages</legend><div>{Join(top, One)}</div></fieldset><fieldset class=\"langs\"><legend>All languages</legend><div>{Join(Locale.All.Except(top), One)}</div></fieldset>"
+            + "<script>document.getElementById('lang-find').addEventListener('input',e=>{const q=e.target.value.trim().toLowerCase();document.querySelectorAll('.lang').forEach(l=>l.hidden=!l.dataset.find.includes(q));document.querySelectorAll('.langs').forEach(f=>f.hidden=!f.querySelector('.lang:not([hidden])'))})</script>";
+    }
 
     private static List<(string What, string Value, bool Bad, string Help)> Requirements(SiteManager m)
     {
@@ -168,7 +176,7 @@ public static class InstallPage
         var users = Val.Lng(await s.Db.Scalar("SELECT COUNT(*) FROM {users}")); if (users == 0) return s;
         var free = ""; if (cfg.Kind != DbKind.Sqlite) { var stem = cfg.Prefix == "" ? "cms" : cfg.Prefix.TrimEnd('_').TrimEnd('0', '1', '2', '3', '4', '5', '6', '7', '8', '9'); if (stem == "") stem = "cms"; if (stem.Length > 14) stem = stem[..14]; for (var i = 2; i < 100 && free == ""; i++) if (await new Db(cfg.Kind, s.Db.Text, $"{stem}{i}_").Columns("users") == null) free = $"{stem}{i}_"; }
         var pages = await s.Db.Columns("node") == null ? 0 : Val.Lng(await s.Db.Scalar("SELECT COUNT(*) FROM {node}")); var at = Val.Lng(await s.Var("install_time")); var name = await s.Var("site_name");
-        throw new Taken(s, name == "" ? "KarshCMS" : name, users, pages, at == 0 ? "" : DateTimeOffset.FromUnixTimeSeconds(at).ToLocalTime().ToString("d MMMM yyyy"), free);
+        throw new Taken(s, name == "" ? "KarshCMS" : name, users, pages, at == 0 ? "" : DateTimeOffset.FromUnixTimeSeconds(at).ToLocalTime().ToString("d MMMM yyyy", Locale.Now), free);
     }
 
     /// <summary>Connects this installation to a site that is already in the database. New tables are added on its next start; nothing is removed.</summary>

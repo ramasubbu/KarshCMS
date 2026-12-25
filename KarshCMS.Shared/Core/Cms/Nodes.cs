@@ -254,11 +254,11 @@ public static class Dates
     /// <summary>The same format letters as Drupal and PHP: d j D l m n M F y Y a A g G h H i s.</summary>
     public static string Php(DateTime d, string f)
     {
-        var sb = new StringBuilder(); var ci = CultureInfo.InvariantCulture;
+        var sb = new StringBuilder(); var ci = CultureInfo.InvariantCulture; var names = Locale.Now;
         for (var i = 0; i < f.Length; i++)
             sb.Append(f[i] switch
             {
-                '\\' => ++i < f.Length ? f[i].ToString() : "", 'd' => d.ToString("dd", ci), 'j' => d.Day.ToString(), 'D' => d.ToString("ddd", ci), 'l' => d.ToString("dddd", ci), 'S' => d.Day is 1 or 21 or 31 ? "st" : d.Day is 2 or 22 ? "nd" : d.Day is 3 or 23 ? "rd" : "th", 'm' => d.ToString("MM", ci), 'n' => d.Month.ToString(), 'M' => d.ToString("MMM", ci), 'F' => d.ToString("MMMM", ci),
+                '\\' => ++i < f.Length ? f[i].ToString() : "", 'd' => d.ToString("dd", ci), 'j' => d.Day.ToString(), 'D' => d.ToString("ddd", names), 'l' => d.ToString("dddd", names), 'S' => d.Day is 1 or 21 or 31 ? "st" : d.Day is 2 or 22 ? "nd" : d.Day is 3 or 23 ? "rd" : "th", 'm' => d.ToString("MM", ci), 'n' => d.Month.ToString(), 'M' => d.ToString("MMM", names), 'F' => d.ToString("MMMM", names),
                 'y' => d.ToString("yy", ci), 'Y' => d.ToString("yyyy", ci), 'a' => d.Hour < 12 ? "am" : "pm", 'A' => d.Hour < 12 ? "AM" : "PM", 'g' => (d.Hour % 12 == 0 ? 12 : d.Hour % 12).ToString(), 'G' => d.Hour.ToString(), 'h' => d.ToString("hh", ci), 'H' => d.ToString("HH", ci), 'i' => d.ToString("mm", ci), 's' => d.ToString("ss", ci), 'z' => (d.DayOfYear - 1).ToString(), 'U' => new DateTimeOffset(d).ToUnixTimeSeconds().ToString(), var x => x.ToString()
             });
         return sb.ToString();

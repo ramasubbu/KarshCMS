@@ -9,6 +9,8 @@
 @inject IProductExit Exit
 @inject IServiceProvider Provider
 @inject NavigationManager Nav
+@inject ProductSession Session
+@inject AuthenticationStateProvider State
 @* An application in its own window of the phone and desktop app. ProductShell is the same on the web. *@
 @if (_loaded)
 {
@@ -40,8 +42,19 @@
     {
         // The pages call the application's scripts, so those come first. Without internet the pages still open.
         if (!firstRender) return;
-        await JS.InvokeVoidAsync("kcProduct.open", Product.Styles, Product.Scripts, Product.Body, _files != null ? _me : null);
+        await JS.InvokeVoidAsync("kcProduct.open", Product.Styles, Product.Scripts, Product.Body, _files != null ? _me : null, await Words());
         _loaded = true; StateHasChanged();
+    }
+
+    /// <summary>The words of the person's language, as /locale.js gives them on the web.</summary>
+    private async Task<string> Words()
+    {
+        try
+        {
+            var site = await Session.Here(); var id = (await State.GetAuthenticationStateAsync()).User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            return await Locale.Script(site, await Locale.For(site, long.TryParse(id, out var uid) ? await site.LoadUser(uid) : null));
+        }
+        catch (UserError) { return ""; } // no site yet: the page stays in English
     }
 
     /// <summary>A page made a file, such as an Excel or PDF export, or something to print.</summary>

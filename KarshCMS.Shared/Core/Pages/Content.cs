@@ -102,7 +102,7 @@ public static class Content
     public static string Ago(Ctx c, long unix)
     {
         var s = Site.Now - unix;
-        return s < 60 ? H(c.T("just now")) : s < 3600 ? $"{s / 60} min" : s < 86400 ? $"{s / 3600} h" : s < 604800 ? $"{s / 86400} d" : DateTimeOffset.FromUnixTimeSeconds(unix).ToString("d MMM yyyy");
+        return s < 60 ? H(c.T("just now")) : s < 3600 ? $"{s / 60} min" : s < 86400 ? $"{s / 3600} h" : s < 604800 ? $"{s / 86400} d" : DateTimeOffset.FromUnixTimeSeconds(unix).ToString("d MMM yyyy", Locale.Now);
     }
 
     private static async Task<Page?> Comment(Ctx c)

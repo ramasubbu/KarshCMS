@@ -26,6 +26,7 @@ One server holds every site, and each site can have its own app. `add-site shop 
 | `KarshCMS.Shared/Core/Pages` | Installer, admin, apps, shop, till, books, chat, meetings, feed, notebook, API |
 | `KarshCMS.Shared/Core/Http` | Requests and responses, and the server inside the app |
 | `KarshCMS.Shared/modules` | One text file per app. See `docs/MODULES.md` to write your own. |
+| `KarshCMS.Shared/languages` | Every language and its words. See `docs/LANGUAGES.md`. |
 | `KarshCMS.Shared/themes` | Built-in themes. Uploaded ones go in `sites/<site>/themes`. |
 | `KarshCMS.Shared/sites` | Every site described once, for the web server and the apps. See `docs/MULTISITE.md`. |
 | `KarshCMS.Web/sites` | Settings, database, uploads and keys each website made while running. Not in Git. Back this up. |

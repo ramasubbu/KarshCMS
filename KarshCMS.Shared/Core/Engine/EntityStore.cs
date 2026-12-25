@@ -163,7 +163,7 @@ public sealed class EntityStore(Site site)
             var from = DateTime.Today.AddDays(-13);
             var day = Db.Kind == DbKind.SqlServer ? $"LEFT([{f.Name}],10)" : $"SUBSTR([{f.Name}],1,10)";
             var got = (await Db.Query($"SELECT {day} AS k, {val} AS v FROM {e.From} WHERE [{f.Name}]>=@d GROUP BY {day}", new { d = from.ToString("yyyy-MM-dd") })).ToDictionary(r => r.S("k"), r => r.D("v"));
-            return Enumerable.Range(0, 14).Select(i => from.AddDays(i)).Select(d => (d.ToString("d MMM"), got.GetValueOrDefault(d.ToString("yyyy-MM-dd")))).ToList();
+            return Enumerable.Range(0, 14).Select(i => from.AddDays(i)).Select(d => (d.ToString("d MMM", Locale.Now), got.GetValueOrDefault(d.ToString("yyyy-MM-dd")))).ToList();
         }
         var rows = await Db.Query($"SELECT [{f.Name}], {val} AS v FROM {e.From} GROUP BY [{f.Name}] ORDER BY v DESC{Db.Limit(8)}");
         await AddRefTitles(new EntityDef { Fields = [f] }, rows);

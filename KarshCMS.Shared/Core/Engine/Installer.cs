@@ -105,8 +105,10 @@ public static class Installer
         await s.Db.Insert("users", new Row { ["name"] = r.AdminName.Trim(), ["email"] = r.AdminEmail.Trim().ToLowerInvariant(), ["init"] = r.AdminEmail.Trim().ToLowerInvariant(), ["pass"] = Passwords.Hash(r.AdminPassword), ["active"] = 1, ["stamp"] = Passwords.Random(8), ["created"] = Site.Now, ["last_login"] = 0, ["access"] = 0, ["lang"] = "", ["picture"] = "", ["phone"] = "" }); if (r.Profile == "standard") await s.Db.Insert("users_roles", new Row { ["uid"] = 1L, ["role_id"] = 3L });
         await PersonFields(s); await SavePerson(s, 1, r.Person);
         foreach (var (k, v) in new[] { ("site_name", r.SiteName.Trim()), ("site_mail", r.SiteMail.Contains('@') ? r.SiteMail.Trim() : r.AdminEmail.Trim()), ("currency", r.Currency), ("lang", r.Lang), ("theme", r.Theme), ("page_cache", "1"), ("demo", r.Demo ? "1" : "0"), ("cron_key", Passwords.Random(12)), ("currency_url", "https://open.er-api.com/v6/latest/USD"), ("date_default_timezone", r.Zone), ("site_default_country", r.Country), ("install_time", Site.Now.ToString()), ("install_profile", r.Profile) }) await s.SetVar(k, v);
-        await s.Db.Exec("UPDATE {sys_language} SET [enabled]=1 WHERE [code]=@l", new { l = r.Lang }); if (r.Lang != "en") await EnableCore(s, ["locale"]); if (r.Modules.Count > 0) { await EnableCore(s, ["dashboards", "currency", "rest", "rules"]); await Enable(s, r.Modules, 1); }
+        await Locale.TurnOn(s, r.Lang); if (r.Lang != "en") await EnableCore(s, ["locale"]); if (r.Modules.Count > 0) { await EnableCore(s, ["dashboards", "currency", "rest", "rules"]); await Enable(s, r.Modules, 1); }
         s.Config.Installed = true; s.Config.Version = SiteConfig.Current; s.Manager.Save(s); s.Invalidate(); await s.Log("system", $"KarshCMS was installed with the {r.Profile} profile.", 1);
+        // Drupal's volunteers translated much of the same text. It is fetched quietly; without internet the built-in words are used.
+        if (r.Lang != "en") s.Aside(async () => { await Locale.Fetch(r.Lang, 60); s.Invalidate(); s.PageCache.Clear(); });
     }
 
     private static async Task Profile(Site s, string profile)

@@ -75,7 +75,7 @@ public sealed class Ctx(HttpContext http, Site site)
     {
         if (Lang == "en" || s == "") return s;
         if (Strings.TryGetValue(s, out var t) && t != "") return t;
-        if (Site.Untranslated.Count < 3000 && s.Length < 250) Site.Untranslated.TryAdd(s, 0);
+        if (Site is { } site && site.Untranslated.Count < 3000 && s.Length < 250) site.Untranslated.TryAdd(s, 0); // the installer has no site yet
         return s;
     }
 
@@ -168,9 +168,7 @@ public sealed class Ctx(HttpContext http, Site site)
         if (langs.Any(l => l.S("code") == first)) { Lang = first; Path = Path.Length > first.Length ? Path[(first.Length + 1)..] : ""; }
         Alias = Path; Path = await Paths.Source(this, Path);
         Rtl = langs.FirstOrDefault(l => l.S("code") == Lang)?.B("rtl") ?? false;
-        if (Lang != "en")
-            Strings = await Site.Cached("tr:" + Lang, async () => (await Db.Query("SELECT [source],[target] FROM {sys_translation} WHERE [lang_code]=@l", new { l = Lang }))
-                .GroupBy(r => r.S("source")).ToDictionary(g => g.Key, g => g.First().S("target")));
+        if (Lang != "en") Strings = await Locale.Words(Site, Lang);
         var cur = await Site.SysRows("sys_currency", "[id]");
         var bas = await Site.Var("currency", "INR");
         BaseCurrency = cur.FirstOrDefault(c => c.S("code") == bas) ?? new Row { ["code"] = bas, ["rate"] = 1m };

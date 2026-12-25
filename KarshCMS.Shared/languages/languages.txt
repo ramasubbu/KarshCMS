@@ -1,0 +1,212 @@
+# Every language that can be chosen: code | English name | own name | rtl | order among the most spoken
+ab|Abkhazian|Аԥсшәа||
+aa|Afar|Qafar af||
+af|Afrikaans|Afrikaans||
+ak|Akan|Akan||
+sq|Albanian|Shqip||
+am|Amharic|አማርኛ||
+ar|Arabic|العربية|rtl|6
+hy|Armenian|Հայերեն||
+as|Assamese|অসমীয়া||
+ast|Asturian|Asturianu||
+av|Avar|Авар мацӀ||
+ae|Avestan|Avesta||
+ay|Aymara|Aymar aru||
+az|Azerbaijani|Azərbaycan||
+bm|Bambara|Bamanankan||
+ba|Bashkir|Башҡорт теле||
+eu|Basque|Euskara||
+be|Belarusian|Беларуская||
+bn|Bengali|বাংলা||7
+bho|Bhojpuri|भोजपुरी||
+bh|Bihari|भोजपुरी||
+bi|Bislama|Bislama||
+bs|Bosnian|Bosanski||
+br|Breton|Brezhoneg||
+bg|Bulgarian|Български||
+my|Burmese|မြန်မာ||
+yue|Cantonese|粵語||
+ca|Catalan|Català||
+ceb|Cebuano|Cebuano||
+ch|Chamorro|Chamoru||
+ce|Chechen|Нохчийн||
+ny|Chichewa|Chichewa||
+zh-hk|Chinese, Hong Kong|繁體中文（香港）||
+zh-hans|Chinese, Simplified|简体中文||2
+zh-hant|Chinese, Traditional|繁體中文||28
+cv|Chuvash|Чӑваш||
+kw|Cornish|Kernewek||
+co|Corsican|Corsu||
+cr|Cree|ᓀᐦᐃᔭᐍᐏᐣ||
+hr|Croatian|Hrvatski||
+cs|Czech|Čeština||
+da|Danish|Dansk||
+prs|Dari|دری|rtl|
+dv|Dhivehi|ދިވެހި|rtl|
+doi|Dogri|डोगरी||
+nl|Dutch|Nederlands||31
+dz|Dzongkha|རྫོང་ཁ||
+en|English|English||1
+en-gb|English, British|English (UK)||
+eo|Esperanto|Esperanto||
+et|Estonian|Eesti||
+ee|Ewe|Ɛʋɛ||
+fo|Faroese|Føroyskt||
+fj|Fiji|Na Vosa Vakaviti||
+fil|Filipino|Filipino||
+fi|Finnish|Suomi||
+fr|French|Français||5
+fr-ca|French, Canada|Français (Canada)||
+fy|Frisian|Frysk||
+ff|Fulah|Fulfulde||
+gl|Galician|Galego||
+ka|Georgian|Ქართული||
+de|German|Deutsch||12
+el|Greek|Ελληνικά||
+kl|Greenlandic|Kalaallisut||
+gn|Guarani|Avañe’ẽ||
+gu|Gujarati|ગુજરાતી||23
+ht|Haitian Creole|Kreyòl ayisyen||
+ha|Hausa|Hausa||
+haw|Hawaiian|ʻŌlelo Hawaiʻi||
+he|Hebrew|עברית|rtl|
+hz|Herero|Otjiherero||
+hi|Hindi|हिन्दी||3
+ho|Hiri Motu|Hiri Motu||
+hmn|Hmong|Hmoob||
+hu|Hungarian|Magyar||
+is|Icelandic|Íslenska||
+io|Ido|Ido||
+ig|Igbo|Igbo||
+id|Indonesian|Bahasa Indonesia||11
+ia|Interlingua|Interlingua||
+ie|Interlingue|Interlingue||
+iu|Inuktitut|ᐃᓄᒃᑎᑐᑦ||
+ik|Inupiak|Iñupiatun||
+ga|Irish|Gaeilge||
+it|Italian|Italiano||22
+ja|Japanese|日本語||13
+jv|Javanese|Basa Jawa||
+kab|Kabyle|Taqbaylit||
+kn|Kannada|ಕನ್ನಡ||24
+kr|Kanuri|Kanuri||
+ks|Kashmiri|کٲشُر|rtl|
+kk|Kazakh|Қазақ||
+km|Khmer|ខ្មែរ||
+ki|Kikuyu|Gikuyu||
+rw|Kinyarwanda|Ikinyarwanda||
+rn|Kirundi|Ikirundi||
+kv|Komi|Коми кыв||
+kg|Kongo|Kikongo||
+kok|Konkani|कोंकणी||
+ko|Korean|한국어||19
+ku|Kurdish|Kurdî||
+ckb|Kurdish, Central|کوردیی ناوەندی|rtl|
+kj|Kwanyama|Kuanyama||
+ky|Kyrgyz|Кыргызча||
+lo|Lao|ລາວ||
+la|Latin|Latina||
+lv|Latvian|Latviešu||
+ln|Lingala|Lingála||
+lt|Lithuanian|Lietuvių||
+xx-lolspeak|Lolspeak|LOLspeak||
+dsb|Lower Sorbian|Dolnoserbšćina||
+lg|Luganda|Luganda||
+lb|Luxembourgish|Lëtzebuergesch||
+mk|Macedonian|Македонски||
+mai|Maithili|मैथिली||
+mg|Malagasy|Malagasy||
+ms|Malay|Bahasa Melayu||
+ml|Malayalam|മലയാളം||25
+mt|Maltese|Malti||
+mni|Manipuri|মৈতৈলোন্||
+gv|Manx|Gaelg||
+mr|Marathi|मराठी||14
+mh|Marshallese|Kajin M̧ajeļ||
+mo|Moldavian|Moldovenească||
+mn|Mongolian|Монгол||
+me|Montenegrin|Crnogorski||
+mi|Māori|Māori||
+na|Nauru|Dorerin Naoero||
+nv|Navajo|Diné Bizaad||
+ng|Ndonga|Owambo||
+ne|Nepali|नेपाली||
+nd|North Ndebele|IsiNdebele||
+se|Northern Sami|Davvisámegiella||
+nb|Norwegian Bokmål|Bokmål||
+nn|Norwegian Nynorsk|Nynorsk||
+oc|Occitan|Occitan||
+or|Odia|ଓଡ଼ିଆ||26
+cu|Old Slavonic|Словѣньскъ||
+om|Oromo|Oromoo||
+os|Ossetian|Ирон||
+pi|Pali|पालि||
+ps|Pashto|پښتو|rtl|
+fa|Persian|فارسی|rtl|20
+pl|Polish|Polski||29
+pt-br|Portuguese, Brazil|Português (Brasil)||8
+pt|Portuguese, International|Português||
+pt-pt|Portuguese, Portugal|Português (Portugal)||
+pa|Punjabi|ਪੰਜਾਬੀ||27
+qu|Quechua|Runasimi||
+raj|Rajasthani|राजस्थानी||
+rm|Rhaeto-Romance|Rumantsch||
+ro|Romanian|Română||
+ru|Russian|Русский||9
+sm|Samoan|Gagana Samoa||
+sg|Sango|Sängö||
+sa|Sanskrit|संस्कृतम्||
+sat|Santali|ᱥᱟᱱᱛᱟᱲᱤ||
+sc|Sardinian|Sardu||
+sco|Scots|Scots||
+gd|Scots Gaelic|Gàidhlig||
+sr|Serbian|Српски||
+sr-latn|Serbian, Latin|Srpski||
+sh|Serbo-Croatian|Srpskohrvatski||
+st|Sesotho|Sesotho||
+tn|Setswana|Setswana||
+sn|Shona|ChiShona||
+scn|Sicilian|Sicilianu||
+sd|Sindhi|سنڌي|rtl|
+si|Sinhala|සිංහල||
+ss|Siswati|SiSwati||
+sk|Slovak|Slovenčina||
+sl|Slovenian|Slovenščina||
+so|Somali|Soomaali||
+nr|South Ndebele|IsiNdebele||
+es|Spanish|Español||4
+es-mx|Spanish, Mexico|Español (México)||
+su|Sundanese|Basa Sunda||
+sw|Swahili|Kiswahili||21
+sv|Swedish|Svenska||
+gsw-berne|Swiss German|Schwiizerdütsch||
+tl|Tagalog|Tagalog||
+ty|Tahitian|Reo Tahiti||
+tg|Tajik|Тоҷикӣ||
+ta|Tamil|தமிழ்||17
+tt|Tatar|Татарча||
+te|Telugu|తెలుగు||15
+tet|Tetum|Tetun||
+th|Thai|ไทย||32
+bo|Tibetan|བོད་ཡིག||
+ti|Tigrinya|ትግርኛ||
+to|Tonga|Lea fakatonga||
+ts|Tsonga|Xitsonga||
+tr|Turkish|Türkçe||16
+tk|Turkmen|Türkmen dili||
+tw|Twi|Twi||
+udm|Udmurt|Удмурт||
+uk|Ukrainian|Українська||30
+hsb|Upper Sorbian|Hornjoserbšćina||
+ur|Urdu|اردو|rtl|10
+ug|Uyghur|ئۇيغۇرچە|rtl|
+uz|Uzbek|Oʻzbek||
+ve|Venda|Tshivenḓa||
+vi|Vietnamese|Tiếng Việt||18
+cy|Welsh|Cymraeg||
+wo|Wolof|Wolof||
+xh|Xhosa|IsiXhosa||
+yi|Yiddish|ייִדיש|rtl|
+yo|Yoruba|Yorùbá||
+za|Zhuang|Vahcuengh||
+zu|Zulu|IsiZulu||

@@ -134,15 +134,23 @@ public static class Themes
     {
         c.Http.Response.StatusCode = status;
         c.Http.Response.ContentType = "text/html; charset=utf-8";
-        if (p.Bare) { await c.Http.Response.WriteAsync(p.Body); return; }
+        if (p.Bare) { await c.Http.Response.WriteAsync(await Speak(c, p.Body)); return; }
         p = await ModuleFiles.Dress(c, p);
         if (p.NodeType != "") c.PageType = p.NodeType; if (p.Tabs.Count > 0 || p.Actions != "") c.NoCache = true;
         var admin = p.Admin || c.Path.Split('/')[0] is "admin" or "app" or "record";
-        var html = admin ? await AdminShell.Render(c, p) : await Public(c, p);
+        var html = await Speak(c, admin ? await AdminShell.Render(c, p) : await Public(c, p));
         if (!c.NoCache && c.Uid == 0 && !c.IsPost && status == 200 && await c.Site.Var("page_cache", "1") == "1")
             c.Site.PageCache[CacheKey(c)] = (DateTime.UtcNow.AddSeconds(Val.Lng(await c.Site.Var("page_cache_ttl", "300"))), html);
         if (c.Cost.Asked > 0) c.Http.Response.Headers["Server-Timing"] = string.Create(CultureInfo.InvariantCulture, $"db;desc=\"{c.Cost.Asked} queries\";dur={c.Cost.Ms:0.0}");
         await c.Http.Response.WriteAsync(html);
+    }
+
+    /// <summary>Puts a finished page in the visitor's language. A page that is open in the web editor is left alone, because its text is saved again.</summary>
+    private static async Task<string> Speak(Ctx c, string html)
+    {
+        if (c.Lang == "en" || c.Editing || c.Drafting || !html.StartsWith("<")) return html; var words = await Locale.PageWords(c.Site, c.Lang); if (words.Count == 0) return html;
+        html = Locale.Html(html, words); var end = html.LastIndexOf("</body>", StringComparison.Ordinal); if (end < 0) return html;
+        var mark = words.Aggregate(17u, (h, w) => h * 31 + (uint)w.Value.Length * 7 + w.Value[0]); return html[..end] + $"<script src=\"/locale.js?l={H(c.Lang)}&amp;v={words.Count}-{mark:x}\" defer></script>" + html[end..];
     }
 
     public static string CacheKey(Ctx c) => c.Http.Request.Path + c.Http.Request.QueryString.ToString() + "|" + (c.Http.Request.Cookies["kc_cur"] ?? "") + "|" + (c.Http.Request.Cookies["kc_theme"] ?? "");
